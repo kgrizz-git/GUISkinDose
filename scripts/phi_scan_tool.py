@@ -175,6 +175,12 @@ def _uvx_argv(uvx: str, project: Path | None, version: str, args: list[str]) -> 
         if in_ci():
             raise PhiScanUnavailableError(f"{detail}; a CI checkout must include it")
         print(f"WARNING: {detail}; running the pinned version without it.", file=sys.stderr)
+    else:
+        print(
+            "WARNING: uv not found; running the pinned phi-scan through uvx, whose dependencies are not "
+            "the hash-locked ones. Install uv to use the locked tool project.",
+            file=sys.stderr,
+        )
     return [uvx, "--from", f"{EXECUTABLE}=={version}", EXECUTABLE, *args]
 
 

@@ -390,8 +390,33 @@ def report_missing_tool_environment(root: Path, rule: ScannerRule) -> bool:
     return True
 
 
+_PHI_SCAN_TOOL_FILES = ("tools/phi-scan/pyproject.toml", "tools/phi-scan/uv.lock")
+
+
+def _phi_scan_tool_matches_snapshot(root: Path, snapshot: Path) -> bool:
+    """True when the working-tree tool lock is the one the receipt records.
+
+    The scanner environment is built from the working tree, while the receipt's
+    ``policy_config_sha256`` binds the staged (or HEAD) tool files in *snapshot*.
+    """
+    for rel_path in _PHI_SCAN_TOOL_FILES:
+        try:
+            if (root / rel_path).read_bytes() != (snapshot / rel_path).read_bytes():
+                return False
+        except OSError:
+            return False
+    return True
+
+
 def _run_phi_scan(root: Path, snapshot: Path, environment: dict[str, str]) -> int:
     """Run the hash-locked phi-scan and reduce a missing environment to a clean failure."""
+    if not _phi_scan_tool_matches_snapshot(root, snapshot):
+        print(
+            "ERROR: phi-scan did not run: the working-tree tools/phi-scan/pyproject.toml or uv.lock differs "
+            "from the revision being scanned. Stage those files (or restore them) and retry.",
+            file=sys.stderr,
+        )
+        return 1
     environment = phi_scan_tool.tool_environment(environment, root=root)
     try:
         command = phi_scan_tool.phi_scan_argv(

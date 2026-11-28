@@ -67,6 +67,7 @@ def _run_scanner_capture(scanner_id: str, tmp_path: Path) -> mock.Mock:
     _fake_synced_env(tmp_path)
     if scanner_id == "phi-scan":
         _fake_phi_tool_project(tmp_path)
+        _fake_phi_tool_project(tmp_path / "snap")  # the scanned revision carries the same tool lock
     with (
         mock.patch.object(privacy_admission, "git_path_directory", return_value=tmp_path / "cache"),
         mock.patch.object(privacy_admission.subprocess, "run", return_value=completed) as run,
@@ -104,6 +105,27 @@ def test_run_scanner_phi_scan_uses_the_locked_tool_project(tmp_path: Path) -> No
     assert env["UV_PROJECT_ENVIRONMENT"] == str(tmp_path / "tools/phi-scan/.venv")
     assert "UV_PYTHON" not in env
     assert "UV_CACHE_DIR" in env
+
+
+def test_run_scanner_phi_scan_refuses_a_tool_lock_that_differs_from_the_scanned_revision(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rule = privacy_admission.ScannerRule(
+        scanner_id="phi-scan", version="v", trigger_extensions=frozenset(), trigger_prefixes=(),
+        input_extensions=frozenset(), input_prefixes=(), scope="all_matching", config_paths=(),
+        diff_regex=None,
+    )
+    _fake_phi_tool_project(tmp_path)
+    _fake_phi_tool_project(tmp_path / "snap")
+    (tmp_path / "tools/phi-scan/uv.lock").write_text("version = 1\n# unstaged edit\n", encoding="utf-8")
+    with (
+        mock.patch.object(privacy_admission, "git_path_directory", return_value=tmp_path / "cache"),
+        mock.patch.object(privacy_admission.subprocess, "run") as run,
+        mock.patch.object(phi_scan_tool.shutil, "which", lambda name: "/bin/uv" if name == "uv" else None),
+    ):
+        assert privacy_admission.run_scanner(tmp_path, tmp_path / "snap", rule, ["a.md"]) == 1
+    run.assert_not_called()
+    assert "differs from the revision being scanned" in capsys.readouterr().err
 
 
 def _floors(path: Path) -> dict[str, Version]:

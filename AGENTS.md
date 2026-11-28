@@ -234,7 +234,8 @@ and CI share one environment. `.envrc` provisions `tools/phi-scan/.venv` (gitign
 `direnv allow`, and `scripts/setup-dev.sh` / `setup-dev.bat` print the manual sync command. The
 bare `uvx --from phi-scan==<pin>` route is a **warned local fallback** when `uv` or the lock is
 missing; in CI every non-locked route fails rather than running an unverified dependency tree.
-Bumping means editing the inventory *and* re-running `uv lock --project tools/phi-scan`; the
+To bump it, set the same version in `dev-docs/privacy_tool_inventory.json` and
+`tools/phi-scan/pyproject.toml`, then run `uv lock --project tools/phi-scan`; the
 resolver refuses an inventory/manifest mismatch before `--locked` is reached.
 `dependency-audit.yml` audits the lock weekly.
 

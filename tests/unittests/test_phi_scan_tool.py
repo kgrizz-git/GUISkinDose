@@ -128,6 +128,18 @@ class TestPhiScanArgv:
         assert argv == ["/bin/uvx", "--from", "phi-scan==1.2.3", "phi-scan", "scan", "."]
         assert "hash-verified" in capsys.readouterr().err
 
+    def test_uvx_warns_even_when_the_lock_exists_but_uv_is_missing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        root = _inventory(tmp_path, [{"id": "phi-scan", "version": "1.2.3"}])
+        _locked_project(root)
+        monkeypatch.delenv("CI", raising=False)
+        monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+        monkeypatch.setattr(phi_scan_tool.shutil, "which", _which(uvx="/bin/uvx"))
+        argv = phi_scan_argv(["scan", "."], root=root)
+        assert argv[:3] == ["/bin/uvx", "--from", "phi-scan==1.2.3"]
+        assert "not the hash-locked ones" in capsys.readouterr().err
+
     def test_uvx_is_refused_in_ci_when_the_lock_is_missing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
