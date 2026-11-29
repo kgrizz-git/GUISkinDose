@@ -77,9 +77,7 @@ def test_stops_after_the_hop_limit(tmp_path: Path) -> None:
 
 
 def test_retries_a_transport_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import scripts.fetch_public_pack as module
-
-    monkeypatch.setattr(module.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr("scripts.fetch_public_pack.time.sleep", lambda _seconds: None)
     opener = _Opener([urllib.error.URLError("down"), _Response(b"pack")])
     fetch(_URL, tmp_path / "pack.zip", opener=opener, attempts=2)
     assert opener.urls == [_URL, _URL]
