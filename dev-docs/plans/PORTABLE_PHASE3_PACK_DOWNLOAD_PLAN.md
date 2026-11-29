@@ -241,8 +241,8 @@ New workflow `.github/workflows/phantom-pack-release.yml`. It attaches assets **
 | `dev-docs/glossary.json` | Extend the `phantom pack` entry with the release download. |
 | `packaging/portable/guiskindose.spec` | Collect `certifi` CA data in the frozen app. |
 | `packaging/portable/selfcheck.py` | Report `certifi_ca_bundle` as a boolean; never the path. |
-| `scripts/build_phantom_pack.py` | Add `--verify PATH` and `--manifest-sha256 PATH`; optional `--update-pin` deferred. |
-| `scripts/fetch_public_pack.py` | New. Follows approved redirect hops with the app's own host set, bounds each attempt, and writes the asset only when complete. Used by the public verification job. |
+| `scripts/build_phantom_pack.py` | Add `--verify PATH` and `--manifest-sha256 PATH` (both apply the installer's archive preflight and capped reads); optional `--update-pin` deferred. |
+| `scripts/fetch_public_pack.py` | New. Follows approved redirect hops with the app's own host set, shrinks each read to the attempt deadline, requires the body to match `Content-Length`, retries incomplete reads, and writes the asset only when complete. Used by the public verification job. |
 | `.github/workflows/phantom-pack-release.yml` | New draft-release attach-and-verify workflow plus read-only public re-check on publication. |
 | `dev-docs/RELEASES_AND_DISTRIBUTION.md` | Draft-release checklist, per-release pack note, distribution table. |
 | `dev-docs/plans/PORTABLE_APP_PLAN.md` | Tick Phase 3 boxes only as behavior lands; link this plan from the Phase 3 heading. |
@@ -362,6 +362,7 @@ Follow `tests/gui/test_phantom_pack_settings.py` (temp shipped dir, temp library
 - The fetcher follows an allowed redirect, keeps the signed query, and passes a finite per-request timeout.
 - A redirect to any host outside `PACK_REDIRECT_HOSTS` fails before a second request.
 - The hop limit stops a redirect chain, transport errors retry with backoff, and a start URL outside the release host is refused before any request.
+- Each read is bounded by the attempt deadline (a best-effort socket timeout), a body shorter than `Content-Length` is retried and never published, and `http.client.IncompleteRead` is retried like a transport error.
 
 ### `tests/unittests/test_build_phantom_pack.py` (extend)
 
@@ -370,7 +371,7 @@ Follow `tests/gui/test_phantom_pack_settings.py` (temp shipped dir, temp library
 - `--verify` goes through `validate_phantom_pack`: it rejects a manifest over the 256 KiB cap (via the member cap, not the parser), a manifest member with unsupported compression, trailing data, an oversized stream, an over-counted EOCD, and a decompression error, each with the fixed sentence.
 - `validate_phantom_pack` returns a plan (stems plus the shipped-skip count) and never takes or touches a library path.
 - The wrong-pin test spies on `ZipFile.open` and proves the STL member is never opened, and a `_open_pack_zip` spy proves the size and entry-count preflights reject an otherwise valid archive before it is opened.
-- `--manifest-sha256` prints the canonical digest of an existing pack without a path and returns 1 for an unreadable file.
+- `--manifest-sha256` prints the canonical digest of an existing pack without a path and returns 1 for an unreadable file; it applies the same archive preflight and capped manifest read as an install, so an oversized manifest or trailing data is refused.
 
 ### Verification commands
 

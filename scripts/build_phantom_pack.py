@@ -152,11 +152,12 @@ def verify_pack_zip(pack_path: Path, *, app_version: str) -> int:
 
 def read_pack_manifest_sha256(pack_path: Path) -> str | None:
     """Return the canonical manifest digest of an existing zip, or ``None`` when it cannot be read."""
-    from guiskindose.phantom_pack import PhantomPackError, manifest_sha256, parse_pack_manifest
+    from guiskindose.phantom_pack import PhantomPackError
+    from guiskindose.phantom_pack_install import read_pack_manifest_sha256 as read_digest
 
     try:
-        with zipfile.ZipFile(pack_path) as zf:
-            return manifest_sha256(parse_pack_manifest(zf.read("manifest.json")))
+        with pack_path.open("rb") as source:
+            return read_digest(source)
     except (OSError, KeyError, zipfile.BadZipFile, zlib.error, RuntimeError, PhantomPackError):
         return None
 

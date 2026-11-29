@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import http.client
 import io
+import socket
+import time
 import urllib.error
 from email.message import Message
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Self
 
 import pytest
@@ -17,8 +21,9 @@ _CDN = "https://release-assets.githubusercontent.com/pack.zip?X-Amz-Signature=ab
 
 
 class _Response:
-    def __init__(self, body: bytes) -> None:
+    def __init__(self, body: bytes, *, headers: Message | None = None) -> None:
         self._stream = io.BytesIO(body)
+        self.headers = headers
 
     def read(self, size: int = -1) -> bytes:
         return self._stream.read(size)
@@ -28,6 +33,21 @@ class _Response:
 
     def __exit__(self, *_exc: object) -> None:
         return None
+
+
+class _SlowResponse(_Response):
+    def __init__(self, body: bytes, *, delay: float) -> None:
+        super().__init__(body)
+        self._delay = delay
+
+    def read(self, size: int = -1) -> bytes:
+        time.sleep(self._delay)
+        return super().read(size)
+
+
+class _IncompleteResponse(_Response):
+    def read(self, size: int = -1) -> bytes:
+        raise http.client.IncompleteRead(b"", 5)
 
 
 class _Opener:
@@ -90,3 +110,49 @@ def test_rejects_a_start_url_outside_the_release_host(tmp_path: Path) -> None:
         fetch("https://evil.example/pack.zip", tmp_path / "pack.zip", opener=opener, attempts=1)
     assert opener.urls == []
     assert not (tmp_path / "pack.zip").exists()
+
+
+def test_read_timeout_is_shrunk_to_the_remaining_deadline(tmp_path: Path) -> None:
+    reader, writer = socket.socketpair()
+    try:
+        response = _Response(b"pack")
+        response.fp = SimpleNamespace(raw=SimpleNamespace(_sock=reader))  # type: ignore[attr-defined]
+        fetch(_URL, tmp_path / "pack.zip", opener=_Opener([response]), attempts=1, attempt_seconds=10)
+        timeout = reader.gettimeout()
+        assert timeout is not None
+        assert 0 < timeout <= 10
+        assert (tmp_path / "pack.zip").read_bytes() == b"pack"
+    finally:
+        reader.close()
+        writer.close()
+
+
+def test_slow_body_cannot_overrun_the_attempt_deadline(tmp_path: Path) -> None:
+    output = tmp_path / "pack.zip"
+    opener = _Opener([_SlowResponse(b"pack", delay=0.05)])
+    with pytest.raises(FetchError, match="could not be downloaded"):
+        fetch(_URL, output, opener=opener, attempts=1, attempt_seconds=0.01)
+    assert not output.exists()
+    assert not any(tmp_path.glob("*.part"))
+
+
+def test_short_body_against_content_length_is_retried_and_not_published(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("scripts.fetch_public_pack.time.sleep", lambda _seconds: None)
+    headers = Message()
+    headers["Content-Length"] = "10"
+    short = _Response(b"pack", headers=headers)
+    output = tmp_path / "pack.zip"
+    with pytest.raises(FetchError, match="could not be downloaded"):
+        fetch(_URL, output, opener=_Opener([short, short]), attempts=2)
+    assert not output.exists()
+    assert not any(tmp_path.glob("*.part"))
+
+
+def test_incomplete_read_is_retried(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("scripts.fetch_public_pack.time.sleep", lambda _seconds: None)
+    opener = _Opener([_IncompleteResponse(b""), _Response(b"pack")])
+    fetch(_URL, tmp_path / "pack.zip", opener=opener, attempts=2)
+    assert opener.urls == [_URL, _URL]
+    assert (tmp_path / "pack.zip").read_bytes() == b"pack"

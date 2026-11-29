@@ -11,6 +11,7 @@ a path, URL, or signed query.
 from __future__ import annotations
 
 import argparse
+import http.client
 import ssl
 import sys
 import time
@@ -37,6 +38,10 @@ _BACKOFF_SECONDS = (2, 4, 8, 16, 32)
 
 class FetchError(Exception):
     """A fixed failure sentence for the workflow log; never carries a path or URL."""
+
+
+class _RetryableBodyError(Exception):
+    """A truncated or mis-sized body; the attempt is retried and its partial file discarded."""
 
 
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -77,6 +82,33 @@ def _remaining(deadline: float) -> float:
     return remaining
 
 
+def _declared_length(headers: Any) -> int | None:
+    """Return a non-negative ``Content-Length``, or ``None`` when absent or malformed."""
+    raw = headers.get("Content-Length") if headers is not None else None
+    try:
+        value = int(raw) if raw is not None else None
+    except (TypeError, ValueError):
+        return None
+    return value if value is not None and value >= 0 else None
+
+
+def _shrink_read_timeout(response: Any, seconds: float) -> None:
+    """Bound the next read by the attempt deadline, when the socket is reachable.
+
+    Best effort: a response without a socket (test doubles) keeps the socket
+    timeout the opener applied, so one read can overshoot by at most that.
+    """
+    from guiskindose.phantom_pack_download import _response_socket
+
+    sock = _response_socket(response)
+    if sock is None:
+        return
+    try:
+        sock.settimeout(max(seconds, 0.001))
+    except OSError:
+        return
+
+
 def _next_hop(url: str, error: urllib.error.HTTPError) -> str:
     """Return the checked redirect target for *error*, or raise a fixed failure."""
     from guiskindose.phantom_pack_release import is_allowed_redirect_url
@@ -90,8 +122,8 @@ def _next_hop(url: str, error: urllib.error.HTTPError) -> str:
     return target
 
 
-def _copy_body(response: Any, output: Path, *, deadline: float) -> None:
-    """Stream the body into *output* under the pack size cap, replacing it only when complete."""
+def _copy_body(response: Any, output: Path, *, deadline: float, expected: int | None) -> None:
+    """Stream the body into *output* under the pack size cap, publishing it only when complete."""
     from guiskindose.phantom_pack_install import MAX_COMPRESSED_PACK_BYTES
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -100,7 +132,7 @@ def _copy_body(response: Any, output: Path, *, deadline: float) -> None:
     try:
         with partial.open("wb") as handle:
             while True:
-                _remaining(deadline)
+                _shrink_read_timeout(response, _remaining(deadline))
                 chunk = response.read(_READ_CHUNK_BYTES)
                 if not chunk:
                     break
@@ -108,10 +140,13 @@ def _copy_body(response: Any, output: Path, *, deadline: float) -> None:
                 if received > MAX_COMPRESSED_PACK_BYTES:
                     raise FetchError("the public pack is larger than the size limit")
                 handle.write(chunk)
+        if expected is not None and received != expected:
+            raise _RetryableBodyError("the body did not match its declared length")
+        _remaining(deadline)
+        partial.replace(output)
     except BaseException:
         partial.unlink(missing_ok=True)
         raise
-    partial.replace(output)
 
 
 def _download_once(start_url: str, output: Path, *, opener: Any, attempt_seconds: float) -> None:
@@ -135,7 +170,12 @@ def _download_once(start_url: str, output: Path, *, opener: Any, attempt_seconds
             url = _next_hop(url, exc)
             continue
         with response:
-            _copy_body(response, output, deadline=deadline)
+            _copy_body(
+                response,
+                output,
+                deadline=deadline,
+                expected=_declared_length(getattr(response, "headers", None)),
+            )
         return
     raise FetchError("the download redirected too many times")
 
@@ -156,7 +196,7 @@ def fetch(
             return
         except FetchError:
             raise
-        except OSError as exc:
+        except (OSError, http.client.HTTPException, _RetryableBodyError) as exc:
             last_error = exc
         if attempt + 1 < attempts:
             time.sleep(_BACKOFF_SECONDS[min(attempt, len(_BACKOFF_SECONDS) - 1)])

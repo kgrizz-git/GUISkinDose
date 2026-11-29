@@ -22,6 +22,7 @@ from guiskindose.phantom_library import (
 from guiskindose.phantom_pack import (
     MAX_MANIFEST_BYTES,
     PhantomPackError,
+    manifest_sha256,
     parse_pack_manifest,
     validate_manifest_for_install,
     verify_manifest_pin,
@@ -512,6 +513,20 @@ def validate_phantom_pack(
         safe_error_event(_LOG, _OPERATION_INSTALL, exc)
         raise PhantomPackError(_BAD_ARCHIVE) from None
     return PackPlan(to_install=tuple(to_install), skipped_shipped=skipped)
+
+
+def read_pack_manifest_sha256(source: IO[bytes]) -> str:
+    """Return an open pack stream's canonical manifest digest under the install preflight and caps.
+
+    Applies the same archive-stream checks and capped manifest read as an
+    install, without touching a library, so a maintainer tool cannot be made to
+    decompress an unbounded member just to read the manifest.
+    """
+    _validate_zip_archive_stream(source)
+    with _open_pack_zip(source) as zf:
+        manifest_info, _stl_infos = _classify_members(zf)
+        manifest_raw, _running = _read_manifest_member(zf, manifest_info)
+    return manifest_sha256(parse_pack_manifest(manifest_raw))
 
 
 def _publish_all(

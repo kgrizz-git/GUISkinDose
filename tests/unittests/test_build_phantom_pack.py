@@ -368,6 +368,20 @@ def test_manifest_sha256_mode_reads_the_pack(tmp_path: Path, capsys) -> None:
     assert read_pack_manifest_sha256(tmp_path / "missing.zip") is None
 
 
+def test_manifest_sha256_mode_applies_the_archive_preflight(tmp_path: Path) -> None:
+    from scripts.build_phantom_pack import read_pack_manifest_sha256
+
+    pack = tmp_path / "pack.zip"
+    # An oversized manifest is refused by the capped reader, and trailing data by
+    # the archive preflight, instead of an unbounded zf.read().
+    pack.write_bytes(
+        _zip_with_raw_manifest(b"{" * (MAX_MANIFEST_BYTES + 1), compression=zipfile.ZIP_STORED)
+    )
+    assert read_pack_manifest_sha256(pack) is None
+    pack.write_bytes(_zip_with_raw_manifest(b'{"format":1}') + b"trailing")
+    assert read_pack_manifest_sha256(pack) is None
+
+
 def test_written_pack_is_byte_reproducible(tmp_path: Path) -> None:
 
     from scripts.build_phantom_pack import write_pack_zip
