@@ -19,6 +19,21 @@ from typing import Final
 TOOL_PROJECT: Final = Path("tools/privacy-scan")
 _TOOL_ENV_DIRNAME: Final = ".venv"
 
+# Ambient uv variables that can retarget or bypass the locked invocation. The command
+# line supplies `--project` and `--no-sync`, but these can still change the interpreter,
+# force a throwaway environment, or change the working directory. `UV_CACHE_DIR` and
+# `UV_OFFLINE` are deliberately kept. Names verified against `uv help run` for uv
+# 0.13.5; `UV_WORKING_DIRECTORY` is not a uv variable.
+_DROPPED_UV_PROJECT_VARS: Final = (
+    "UV_NO_SYNC",
+    "UV_FROZEN",
+    "UV_LOCKED",
+    "UV_ISOLATED",
+    "UV_PROJECT",
+    "UV_NO_PROJECT",
+    "UV_WORKING_DIR",
+)
+
 
 def repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
@@ -29,11 +44,15 @@ def tool_environment(environ: Mapping[str, str] | None = None, *, root: Path | N
 
     ``.envrc`` exports ``UV_PYTHON`` and ``UV_PROJECT_ENVIRONMENT`` (and activates a
     ``VIRTUAL_ENV``) for the root project. Left in place they would make
-    ``uv run --project tools/privacy-scan`` use the root ``.venv``.
+    ``uv run --project tools/privacy-scan`` use the root ``.venv``. Ambient uv variables
+    that can retarget or bypass the run are dropped too; ``UV_CACHE_DIR`` and
+    ``UV_OFFLINE`` survive.
     """
     source = dict(os.environ if environ is None else environ)
     source.pop("UV_PYTHON", None)
     source.pop("VIRTUAL_ENV", None)
+    for name in _DROPPED_UV_PROJECT_VARS:
+        source.pop(name, None)
     base = repo_root() if root is None else root
     source["UV_PROJECT_ENVIRONMENT"] = str(base / TOOL_PROJECT / _TOOL_ENV_DIRNAME)
     return source

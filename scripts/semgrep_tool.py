@@ -22,8 +22,9 @@ tracked source of truth for scanner versions and validated by
 must repeat the pin because uv needs a literal requirement; the two are checked
 against each other by ``tests/unittests/test_semgrep_tool.py``.
 
-Follows the ``uvx --from 'phi-scan==0.7.0'`` pattern already used for the PHI
-scanner (``.github/workflows/phi-scan.yml``, ``scripts/privacy_admission.py``).
+The PHI text scanner follows the same pattern: ``tools/phi-scan`` is the hash-locked
+environment and ``scripts/phi_scan_tool.py`` resolves it (see that module for the
+``uv run --locked`` preference and CI refusal to use an unverified ``uvx`` fallback).
 """
 
 from __future__ import annotations
@@ -72,6 +73,21 @@ _CI_ENV_VARS: Final = ("CI", "GITHUB_ACTIONS")
 _TRUTHY: Final = frozenset({"1", "true", "yes", "on"})
 
 _VERSION_PROBE_TIMEOUT_S: Final = 60
+
+# Ambient uv variables that can retarget or bypass the locked invocation. The command
+# line supplies `--project` and `--locked`, but these can still change the interpreter,
+# skip the locked sync, force a throwaway environment, or change the working directory.
+# `UV_CACHE_DIR` and `UV_OFFLINE` are deliberately kept. Names verified against
+# `uv help run` for uv 0.13.5; `UV_WORKING_DIRECTORY` is not a uv variable.
+_DROPPED_UV_PROJECT_VARS: Final = (
+    "UV_NO_SYNC",
+    "UV_FROZEN",
+    "UV_LOCKED",
+    "UV_ISOLATED",
+    "UV_PROJECT",
+    "UV_NO_PROJECT",
+    "UV_WORKING_DIR",
+)
 
 # The gate must be unauthenticated, must fetch its rules from a known host, and must send
 # nothing incidental. `tool_environment()` inherits the ambient environment, so each of these
@@ -199,10 +215,15 @@ def tool_environment(environ: dict[str, str] | None = None, *, root: Path | None
     ``UV_PROJECT_ENVIRONMENT`` points at the project's own ``.venv``. Left in place,
     ``uv run --project tools/semgrep`` would install Semgrep and its pinned
     dependencies straight into the environment this change exists to keep them out of.
+
+    Ambient uv variables that can retarget or bypass the locked run are also dropped;
+    see ``_DROPPED_UV_PROJECT_VARS``. ``UV_CACHE_DIR`` and ``UV_OFFLINE`` survive.
     """
     source = dict(os.environ if environ is None else environ)
     source.pop("UV_PYTHON", None)
     source.pop("VIRTUAL_ENV", None)
+    for name in _DROPPED_UV_PROJECT_VARS:
+        source.pop(name, None)
     base = repo_root() if root is None else root
     tool_env = base / TOOL_PROJECT / _TOOL_ENV_DIRNAME
     source["UV_PROJECT_ENVIRONMENT"] = str(tool_env)
