@@ -8,6 +8,7 @@ import hashlib
 import sys
 import tomllib
 import zipfile
+import zlib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +16,14 @@ PHANTOM_DATA = REPO_ROOT / "src" / "guiskindose" / "phantom_data"
 # Run from a fresh clone without installing: import guiskindose from the checkout.
 if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
+
+# The zip is byte-reproducible so a re-dispatch can compare a rebuilt asset with
+# the one already on the release. Every entry gets the ZIP epoch, a fixed unix
+# mode, and an explicit deflate level instead of the build machine's clock,
+# file mtimes, umask, and archive default.
+_ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)
+_ZIP_FILE_MODE = 0o644
+_ZIP_COMPRESSLEVEL = 9
 
 
 def _load_version() -> str:
@@ -63,15 +72,27 @@ def build_pack_manifest(paths: list[Path], *, app_version: str) -> dict:
 
 
 def write_pack_zip(manifest: dict, paths: list[Path], out_zip: Path) -> None:
-    """Write the canonical manifest and the STLs, named by stem, into a deflated zip at *out_zip*."""
+    """Write the canonical manifest and the STLs, named by stem, into a deflated zip at *out_zip*.
+
+    Entry metadata is fixed, so the same inputs and Python build produce the
+    same bytes on any machine; only the entry contents and their order matter.
+    """
     from guiskindose.phantom_pack import canonical_manifest_bytes
 
     out_zip.parent.mkdir(parents=True, exist_ok=True)
-    manifest_name = "manifest.json"
-    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr(manifest_name, canonical_manifest_bytes(manifest))
+    with zipfile.ZipFile(out_zip, "w") as zf:
+        _write_member(zf, "manifest.json", canonical_manifest_bytes(manifest))
         for path in paths:
-            zf.write(path, arcname=f"{path.stem}.stl")
+            _write_member(zf, f"{path.stem}.stl", path.read_bytes())
+
+
+def _write_member(zf: zipfile.ZipFile, arcname: str, body: bytes) -> None:
+    """Write one deflated member with fixed timestamps and permissions."""
+    info = zipfile.ZipInfo(arcname, date_time=_ZIP_EPOCH)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3
+    info.external_attr = _ZIP_FILE_MODE << 16
+    zf.writestr(info, body, compresslevel=_ZIP_COMPRESSLEVEL)
 
 
 def _parse_args() -> argparse.Namespace:
@@ -98,27 +119,26 @@ def _parse_args() -> argparse.Namespace:
 
 
 def verify_pack_zip(pack_path: Path, *, app_version: str) -> int:
-    """Verify an existing zip's manifest pin and app-version gate without extracting members."""
-    from guiskindose.phantom_pack import (
-        PhantomPackError,
-        manifest_sha256,
-        parse_pack_manifest,
-        validate_manifest_for_install,
-    )
+    """Verify an existing zip with the installer's full validation, without writing to the library."""
+    from guiskindose.phantom_pack import PhantomPackError, PhantomPackPinMismatchError
+    from guiskindose.phantom_pack_install import validate_phantom_pack
     from guiskindose.phantom_pack_pin import EXPECTED_PHANTOM_PACK_SHA256
 
     if not EXPECTED_PHANTOM_PACK_SHA256:
         print("EXPECTED_PHANTOM_PACK_SHA256 is empty; verify refused.", file=sys.stderr)
         return 1
     try:
-        with zipfile.ZipFile(pack_path) as zf:
-            manifest = parse_pack_manifest(zf.read("manifest.json"))
-        validate_manifest_for_install(manifest, app_version=app_version)
-    except (OSError, KeyError, zipfile.BadZipFile, PhantomPackError):
-        print("Phantom pack zip could not be verified.", file=sys.stderr)
-        return 1
-    if manifest_sha256(manifest) != EXPECTED_PHANTOM_PACK_SHA256:
+        with pack_path.open("rb") as source:
+            validate_phantom_pack(
+                source,
+                expected_manifest_sha256=EXPECTED_PHANTOM_PACK_SHA256,
+                app_version=app_version,
+            )
+    except PhantomPackPinMismatchError:
         print("Phantom pack manifest pin mismatch.", file=sys.stderr)
+        return 1
+    except (OSError, KeyError, zipfile.BadZipFile, zlib.error, RuntimeError, PhantomPackError):
+        print("Phantom pack zip could not be verified.", file=sys.stderr)
         return 1
     print("Phantom pack zip verifies against the committed manifest pin.")
     return 0

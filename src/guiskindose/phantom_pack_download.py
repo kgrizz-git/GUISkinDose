@@ -100,16 +100,31 @@ class DownloadProgress:
 
 
 class DownloadControl:
-    """Cancel flag plus the response handle a cancel may close to unblock a read."""
+    """Cancel flag plus the response handle a cancel may close to unblock a read.
+
+    ``begin_install`` and ``cancel`` share the lock, so the hand-off from the
+    cancellable download to the install is one step: either a cancel already
+    landed and no install starts, or the install owns the control and later
+    cancel requests are refused instead of being silently swallowed.
+    """
 
     def __init__(self) -> None:
         self._event = threading.Event()
         self._lock = threading.Lock()
         self._closer: Callable[[], None] | None = None
+        self._install_started = False
 
     @property
     def cancelled(self) -> bool:
         return self._event.is_set()
+
+    def begin_install(self) -> bool:
+        """Leave the cancellable phase atomically; False when a cancel already landed."""
+        with self._lock:
+            if self._event.is_set():
+                return False
+            self._install_started = True
+            return True
 
     def bind_response(self, closer: Callable[[], None] | None) -> None:
         """Register the response's close callable; close immediately if already cancelled."""
@@ -119,13 +134,20 @@ class DownloadControl:
         if cancelled and closer is not None:
             _close_quietly(closer)
 
-    def cancel(self) -> None:
-        """Set the flag and close the live response, if any."""
-        self._event.set()
+    def cancel(self) -> bool:
+        """Set the flag and close the live response, unless the install has begun.
+
+        Returns ``True`` when the request was accepted, ``False`` when the
+        install already owns the control and cannot be stopped.
+        """
         with self._lock:
+            if self._install_started:
+                return False
+            self._event.set()
             closer = self._closer
         if closer is not None:
             _close_quietly(closer)
+        return True
 
 
 def _close_quietly(closer: Callable[[], None]) -> None:
@@ -304,8 +326,11 @@ def _download_from(
     with tempfile.SpooledTemporaryFile(max_size=_SPOOL_MAX_BYTES, prefix="guiskindose-pack-") as spool:
         with response:
             _read_body(response, spool, control=control, progress=progress)
-        # A cancel that lands after the last chunk but before publish must not install.
-        if control.cancelled:
+        # Take the cancel decision and the phase flip as one step. A cancel that
+        # lands after the last chunk must stop the install; a cancel that lands
+        # after this point is refused by ``DownloadControl.cancel`` instead of
+        # reporting "cancelling" while the install completes.
+        if not control.begin_install():
             raise PhantomPackDownloadCancelled(DOWNLOAD_CANCELLED)
         progress.update(phase="installing")
         return install_phantom_pack(

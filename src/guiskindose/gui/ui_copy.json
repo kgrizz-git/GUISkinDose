@@ -165,6 +165,10 @@
       "text": "Cancelling download…",
       "owner": "gui/phantom_pack_download_controller.py"
     },
+    "settings.phantom_catalog.download_installing": {
+      "text": "Installing phantom meshes…",
+      "owner": "gui/phantom_pack_download_controller.py"
+    },
     "settings.phantom_catalog.download_busy": {
       "text": "A phantom pack download is still finishing. Try again in a moment.",
       "owner": "gui/phantom_pack_download_controller.py"

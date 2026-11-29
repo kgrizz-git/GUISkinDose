@@ -160,6 +160,38 @@ def test_cancel_requests_control_cancellation(monkeypatch: pytest.MonkeyPatch, t
     assert "Cancelling" in status.text
 
 
+def test_cancel_is_refused_once_install_has_started(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    installed: list[InstallResult] = []
+    controller, status, _button, _progress, _notes, _timer = _controller(monkeypatch, tmp_path, installed)
+    control = DownloadControl()
+    assert control.begin_install()
+    controller._control = control  # type: ignore[attr-defined]
+    controller.cancel()
+    assert control.cancelled is False
+    assert "Cancelling" not in status.text
+    assert "Installing" in status.text
+
+
+def test_poll_reports_installing_and_disables_cancel(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from guiskindose.phantom_pack_download import DownloadProgress
+
+    installed: list[InstallResult] = []
+    controller, status, _button, progress, _notes, _timer = _controller(monkeypatch, tmp_path, installed)
+    download_progress = DownloadProgress()
+    download_progress.update(phase="installing")
+    controller._progress = download_progress  # type: ignore[attr-defined]
+    cancel = controller._cancel_button  # type: ignore[attr-defined]
+    cancel.enable()
+    controller._poll()
+    assert progress.value == 1.0
+    assert cancel.enabled is False
+    assert "Installing" in status.text
+
+
 def test_catalog_complete_hides_both_actions(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from guiskindose.gui.tabs import _phantom_catalog as catalog
     from guiskindose.phantom_mesh_names import _CLINICAL_SORT_ORDER, _PREVIEW_REDUCED_SUFFIXES

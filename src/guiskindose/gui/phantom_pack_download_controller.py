@@ -145,10 +145,13 @@ class PhantomPackDownloadController:
             _release_active(control)
 
     def cancel(self) -> None:
-        """Request cancellation; the worker closes its response to unblock a read."""
+        """Request cancellation; once an install owns the control the request is refused and the true state is shown."""
         if self._control is None:
             return
-        self._control.cancel()
+        if not self._control.cancel():
+            self._cancel_button.disable()
+            self._status_label.set_text(copy_text("settings.phantom_catalog.download_installing"))
+            return
         self._cancel_button.disable()
         self._status_label.set_text(copy_text("settings.phantom_catalog.download_cancelling"))
 
@@ -157,7 +160,11 @@ class PhantomPackDownloadController:
             return
         received, total, phase = self._progress.snapshot()
         if phase == "installing":
+            # The library write has begun and cannot be interrupted, so stop
+            # offering cancel and say what is actually happening.
             self._progress_bar.set_value(1.0)
+            self._cancel_button.disable()
+            self._status_label.set_text(copy_text("settings.phantom_catalog.download_installing"))
             return
         if total:
             fraction = min(1.0, received / total)

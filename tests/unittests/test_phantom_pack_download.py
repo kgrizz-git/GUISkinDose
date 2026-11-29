@@ -357,6 +357,52 @@ def test_cancel_after_body_before_install_leaves_library_untouched(
     assert not library.exists()
 
 
+def test_control_refuses_cancel_once_install_begins() -> None:
+    control = DownloadControl()
+    assert control.begin_install() is True
+    assert control.cancel() is False
+    assert control.cancelled is False
+
+
+def test_control_refuses_install_after_a_cancel() -> None:
+    control = DownloadControl()
+    assert control.cancel() is True
+    assert control.begin_install() is False
+
+
+def test_cancel_during_install_is_refused_not_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from guiskindose import phantom_pack_download as download
+    from guiskindose.phantom_pack_install import InstallResult
+
+    raw, pin = _pack()
+    shipped = tmp_path / "shipped"
+    library = tmp_path / "library"
+    shipped.mkdir()
+    control = DownloadControl()
+    accepted: list[bool] = []
+
+    def _install(*_args, **_kwargs):
+        accepted.append(control.cancel())
+        return InstallResult(1, 0, ("senior_male",))
+
+    monkeypatch.setattr(download, "install_phantom_pack", _install)
+    result = download._download_from(
+        _RELEASE_URL,
+        transport=_ScriptedTransport(_Response(raw, headers={"Content-Length": str(len(raw))})),
+        expected_manifest_sha256=pin,
+        app_version="1.1.1",
+        user_library_dir=library,
+        shipped_dir=shipped,
+        control=control,
+        progress=DownloadProgress(),
+    )
+    assert accepted == [False]
+    assert control.cancelled is False
+    assert result.installed == 1
+
+
 def test_malformed_content_length_still_hits_the_streaming_cap(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

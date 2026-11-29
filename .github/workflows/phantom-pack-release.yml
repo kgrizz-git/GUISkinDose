@@ -2,7 +2,10 @@
 # Attach the pack while the release is a draft, because immutable releases lock
 # assets after publication. GitHub does not emit workflow events for draft
 # release create/edit/delete, so the attach path is a manual dispatch.
-# A separate read-only job re-checks the public URL after publication.
+# A separate read-only job re-checks the public URL after publication. It runs on
+# the published event (somebody or a personal token published the draft) and,
+# because a release published with GITHUB_TOKEN does not emit events, from the
+# dispatch run itself once that run has published the draft.
 name: phantom-pack-release
 
 on:
@@ -35,6 +38,8 @@ jobs:
     permissions:
       contents: write
       actions: read
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -56,8 +61,14 @@ jobs:
           test "$TARGET" = "$(git rev-parse HEAD)"
           git fetch origin main
           git merge-base --is-ancestor "$TARGET" origin/main
-          SUCCESSFUL_RUNS="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$TARGET" --status completed --json conclusion --jq 'map(select(.conclusion == "success")) | length')"
-          test "$SUCCESSFUL_RUNS" -ge 1
+          # The newest ci.yml run for this commit must be a completed success.
+          # Accepting any earlier success would let a later failed run (or one
+          # still queued) ship a pack for a commit whose checks did not pass.
+          LATEST="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$TARGET" --limit 1 --json status,conclusion --jq '.[0] | "\(.status):\(.conclusion)"')"
+          if [ "$LATEST" != "completed:success" ]; then
+            echo "latest ci.yml run for the tag commit is not a completed success (${LATEST:-none})" >&2
+            exit 1
+          fi
 
       - name: Setup python 3.14
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
@@ -123,6 +134,8 @@ jobs:
           ASSET="guiskindose-phantom-pack-${VERSION}.zip"
           uv run --no-sync python scripts/build_phantom_pack.py --check
           mkdir -p out
+          # The build fixes every zip timestamp and mode, so a rebuilt asset for
+          # the same tag is byte-identical and the attach step can use cmp.
           uv run --no-sync python scripts/build_phantom_pack.py --output "out/$ASSET"
           uv run --no-sync python scripts/build_phantom_pack.py --verify "out/$ASSET"
           (cd out && sha256sum "$ASSET" > "$ASSET.sha256")
@@ -166,15 +179,24 @@ jobs:
           uv run --no-sync python scripts/build_phantom_pack.py --verify "out/verify/$ASSET"
 
       - name: Publish the draft when requested
+        id: publish
         if: steps.release-check.outputs.skip != 'true' && inputs.publish_after_attach
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-        run: gh release edit "$TAG" --draft=false
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --draft=false
+          echo "published=true" >> "$GITHUB_OUTPUT"
 
   verify-public-pack:
     name: Verify public asset after publish
-    if: github.event_name == 'release' && !github.event.release.prerelease
+    needs: attach-pack
+    if: |
+      !cancelled() && (
+        (github.event_name == 'release' && !github.event.release.prerelease) ||
+        (github.event_name == 'workflow_dispatch' && needs.attach-pack.outputs.published == 'true')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -182,6 +204,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          # The dispatch path runs on a branch, so check out the released tag
+          # explicitly; otherwise the committed pin and pyproject version could
+          # belong to a different commit than the asset.
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
           persist-credentials: false
           fetch-depth: 0
 
@@ -200,7 +226,7 @@ jobs:
 
       - name: Re-download the public URL with backoff and verify
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
