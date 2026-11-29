@@ -225,7 +225,8 @@ The scanner's environment lives at `tools/semgrep/.venv` (gitignored). Note that
 straight into the project `.venv`.
 
 `tools/phi-scan` is the same pattern for the PHI text scanner: a standalone uv project whose
-`uv.lock` sha256-pins all 39 packages in phi-scan 0.7.0's dependency tree (the tool itself needs
+`uv.lock` records 38 hash-pinned packages (excluding the virtual tool-project root) in phi-scan
+0.7.0's dependency tree (the tool itself needs
 Python >=3.12; this does not move the root project floor). `scripts/phi_scan_tool.py` resolves
 the invocation, preferring `uv run --locked --project tools/phi-scan`, and
 `scripts/run_phi_scan.py` is the single runner used by `.github/workflows/phi-scan.yml` and

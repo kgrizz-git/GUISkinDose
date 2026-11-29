@@ -11,6 +11,9 @@ on:
       - .phi-scanbaseline
       - .phi-scanner.yml
       - .github/workflows/phi-scan.yml
+      - tools/phi-scan/**
+      - scripts/phi_scan_tool.py
+      - scripts/run_phi_scan.py
   schedule:
     - cron: '29 6 * * 4'
   workflow_dispatch:

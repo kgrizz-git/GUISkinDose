@@ -309,7 +309,32 @@ class TestToolEnvironment:
 
     def test_other_variables_survive(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("SEMGREP_ENABLE_VERSION_CHECK", "0")
-        assert semgrep_tool.tool_environment()["SEMGREP_ENABLE_VERSION_CHECK"] == "0"
+        monkeypatch.setenv("UV_CACHE_DIR", "/x/cache")
+        monkeypatch.setenv("UV_OFFLINE", "1")
+        environment = semgrep_tool.tool_environment()
+        assert environment["SEMGREP_ENABLE_VERSION_CHECK"] == "0"
+        assert environment["UV_CACHE_DIR"] == "/x/cache"
+        assert environment["UV_OFFLINE"] == "1"
+
+    def test_the_expected_uv_override_variables_are_named(self) -> None:
+        """Pin the set itself, so dropping a name in code cannot silently shrink the test."""
+        assert set(semgrep_tool._DROPPED_UV_PROJECT_VARS) == {
+            "UV_NO_SYNC",
+            "UV_FROZEN",
+            "UV_LOCKED",
+            "UV_ISOLATED",
+            "UV_PROJECT",
+            "UV_NO_PROJECT",
+            "UV_WORKING_DIR",
+        }
+
+    @pytest.mark.parametrize("name", semgrep_tool._DROPPED_UV_PROJECT_VARS)
+    def test_uv_variables_that_can_bypass_the_lock_are_dropped(
+        self, monkeypatch: pytest.MonkeyPatch, name: str
+    ) -> None:
+        """One case per declared name: an ambient value must not retarget the locked run."""
+        monkeypatch.setenv(name, "ambient-value")
+        assert name not in semgrep_tool.tool_environment()
 
     def test_the_tool_never_installs_into_the_project_environment(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """`.envrc` exports UV_PROJECT_ENVIRONMENT=.venv, and `uv run` honours it.

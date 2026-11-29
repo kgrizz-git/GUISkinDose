@@ -123,7 +123,8 @@
       "scope": "all_matching",
       "config_paths": [
         ".phi-scanner.yml", ".phi-scanbaseline", "dev-docs/privacy_tool_inventory.json",
-        "tools/phi-scan/pyproject.toml", "tools/phi-scan/uv.lock"
+        "tools/phi-scan/pyproject.toml", "tools/phi-scan/uv.lock",
+        "scripts/phi_scan_tool.py", "scripts/run_phi_scan.py"
       ]
     },
     {

@@ -28,6 +28,29 @@ def test_tool_environment_redirects_uv_settings(tmp_path: Path) -> None:
     assert env["KEEP"] == "1"
 
 
+def test_the_expected_uv_override_variables_are_named() -> None:
+    """Keep the hardening identical across the three isolated tool launchers."""
+    assert set(privacy_scan_tool._DROPPED_UV_PROJECT_VARS) == {
+        "UV_NO_SYNC",
+        "UV_FROZEN",
+        "UV_LOCKED",
+        "UV_ISOLATED",
+        "UV_PROJECT",
+        "UV_NO_PROJECT",
+        "UV_WORKING_DIR",
+    }
+
+
+@pytest.mark.parametrize("name", privacy_scan_tool._DROPPED_UV_PROJECT_VARS)
+def test_uv_variables_that_can_bypass_the_lock_are_dropped(tmp_path: Path, name: str) -> None:
+    environment = privacy_scan_tool.tool_environment(
+        {name: "ambient-value", "UV_CACHE_DIR": "/x/cache", "UV_OFFLINE": "1"}, root=tmp_path
+    )
+    assert name not in environment
+    assert environment["UV_CACHE_DIR"] == "/x/cache"
+    assert environment["UV_OFFLINE"] == "1"
+
+
 def test_script_argv_uses_tool_project(tmp_path: Path) -> None:
     assert privacy_scan_tool.script_argv("s.py", ["--a"], root=tmp_path) == [
         "uv", "run", "--project", str(tmp_path / "tools/privacy-scan"), "--no-sync", "python", "s.py", "--a",
@@ -42,7 +65,7 @@ def _fake_synced_env(root: Path) -> Path:
 
 
 def _fake_phi_tool_project(root: Path) -> Path:
-    """A locked phi-scan project plus the inventory entry the resolver reads."""
+    """A locked phi-scan project plus the inventory entry and resolver the comparison reads."""
     inventory = root / "dev-docs/privacy_tool_inventory.json"
     inventory.parent.mkdir(parents=True, exist_ok=True)
     inventory.write_text(
@@ -54,6 +77,10 @@ def _fake_phi_tool_project(root: Path) -> Path:
         f'[project]\nname = "x"\ndependencies = ["phi-scan=={PHI_TOOL_VERSION}"]\n', encoding="utf-8"
     )
     (project / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+    scripts = root / "scripts"
+    scripts.mkdir(parents=True, exist_ok=True)
+    (scripts / "phi_scan_tool.py").write_text("# resolver\n", encoding="utf-8")
+    (scripts / "run_phi_scan.py").write_text("# runner\n", encoding="utf-8")
     return project
 
 
@@ -126,6 +153,54 @@ def test_run_scanner_phi_scan_refuses_a_tool_lock_that_differs_from_the_scanned_
         assert privacy_admission.run_scanner(tmp_path, tmp_path / "snap", rule, ["a.md"]) == 1
     run.assert_not_called()
     assert "differs from the revision being scanned" in capsys.readouterr().err
+
+
+def test_run_scanner_phi_scan_refuses_a_resolver_that_differs_from_the_scanned_revision(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The code that builds the scan is part of the receipt, not just the lock files."""
+    rule = privacy_admission.ScannerRule(
+        scanner_id="phi-scan", version="v", trigger_extensions=frozenset(), trigger_prefixes=(),
+        input_extensions=frozenset(), input_prefixes=(), scope="all_matching", config_paths=(),
+        diff_regex=None,
+    )
+    _fake_phi_tool_project(tmp_path)
+    _fake_phi_tool_project(tmp_path / "snap")
+    (tmp_path / "scripts/phi_scan_tool.py").write_text("# unstaged resolver edit\n", encoding="utf-8")
+    with (
+        mock.patch.object(privacy_admission, "git_path_directory", return_value=tmp_path / "cache"),
+        mock.patch.object(privacy_admission.subprocess, "run") as run,
+        mock.patch.object(phi_scan_tool.shutil, "which", lambda name: "/bin/uv" if name == "uv" else None),
+    ):
+        assert privacy_admission.run_scanner(tmp_path, tmp_path / "snap", rule, ["a.md"]) == 1
+    run.assert_not_called()
+    err = capsys.readouterr().err
+    assert "resolver" in err
+    assert str(tmp_path) not in err
+
+
+def test_run_scanner_phi_scan_accepts_crlf_only_differences(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Windows core.autocrlf may give the worktree CRLF while the snapshot is LF."""
+    rule = privacy_admission.ScannerRule(
+        scanner_id="phi-scan", version="v", trigger_extensions=frozenset(), trigger_prefixes=(),
+        input_extensions=frozenset(), input_prefixes=(), scope="all_matching", config_paths=(),
+        diff_regex=None,
+    )
+    _fake_phi_tool_project(tmp_path)
+    _fake_phi_tool_project(tmp_path / "snap")
+    (tmp_path / "tools/phi-scan/uv.lock").write_bytes(b"version = 1\r\n")
+    (tmp_path / "scripts/run_phi_scan.py").write_bytes(b"# runner\r\n")
+    completed = mock.Mock(returncode=0, stdout="", stderr="")
+    with (
+        mock.patch.object(privacy_admission, "git_path_directory", return_value=tmp_path / "cache"),
+        mock.patch.object(privacy_admission.subprocess, "run", return_value=completed) as run,
+        mock.patch.object(phi_scan_tool.shutil, "which", lambda name: "/bin/uv" if name == "uv" else None),
+    ):
+        assert privacy_admission.run_scanner(tmp_path, tmp_path / "snap", rule, ["a.md"]) == 0
+    run.assert_called_once()
+    assert capsys.readouterr().err == ""
 
 
 def _floors(path: Path) -> dict[str, Version]:

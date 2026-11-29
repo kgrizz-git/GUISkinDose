@@ -5,12 +5,13 @@ phi-scan is deliberately **not** a project dependency. It is only ever run as a 
 never imported, so it lives in its own environment like the other privacy scanners.
 
 Isolation alone would cost integrity: ``uvx --from phi-scan==<pin>`` fixes the
-scanner's own version but re-resolves its 38 transitive dependencies on every run,
-with no recorded hashes. The preferred invocation is therefore a ``uv run --locked``
-against ``tools/phi-scan/``, a standalone mini-project whose ``uv.lock`` pins every
-transitive package to an exact version and sha256. ``uvx`` remains a local fallback;
-in CI it is refused, because a green CI log would hide the fact that the scanner ran
-with an unverified dependency tree.
+scanner's own version but re-resolves its 38 dependencies on every run, with no
+recorded hashes. The preferred invocation is therefore a ``uv run --locked`` against
+``tools/phi-scan/``, a standalone mini-project whose ``uv.lock`` records 38
+hash-pinned packages (excluding the virtual tool-project root), each at an exact
+version and sha256. ``uvx`` remains a local fallback; in CI it is refused, because a
+green CI log would hide the fact that the scanner ran with an unverified dependency
+tree.
 
 The version of record is ``dev-docs/privacy_tool_inventory.json``, the tracked source
 of truth for scanner versions. ``tools/phi-scan/pyproject.toml`` must repeat the pin
@@ -48,6 +49,23 @@ _TOOL_ENV_DIRNAME: Final = ".venv"
 _VERSION_PROBE_TIMEOUT_S: Final = 60
 _CI_ENV_VARS: Final = ("CI", "GITHUB_ACTIONS")
 _TRUTHY: Final = frozenset({"1", "true", "yes", "on"})
+
+# Ambient uv variables that can retarget or bypass the locked invocation. The command
+# line supplies `--project` and `--locked`, but these can still change the interpreter,
+# skip the locked sync, force a throwaway environment, or change the working directory
+# the scanner is told to scan. `UV_CACHE_DIR` and `UV_OFFLINE` are deliberately kept:
+# they only affect caching and network use. Names verified against `uv help run` for
+# uv 0.13.5; `UV_WORKING_DIRECTORY` is not a uv variable (the documented name is
+# `UV_WORKING_DIR`), so it is not listed.
+_DROPPED_UV_PROJECT_VARS: Final = (
+    "UV_NO_SYNC",
+    "UV_FROZEN",
+    "UV_LOCKED",
+    "UV_ISOLATED",
+    "UV_PROJECT",
+    "UV_NO_PROJECT",
+    "UV_WORKING_DIR",
+)
 
 
 class PhiScanUnavailableError(RuntimeError):
@@ -116,10 +134,16 @@ def tool_environment(environ: dict[str, str] | None = None, *, root: Path | None
     ``UV_PROJECT_ENVIRONMENT`` points at the project's own ``.venv``. Left in place,
     ``uv run --project tools/phi-scan`` would install phi-scan and its pinned
     dependencies straight into the environment this change exists to keep them out of.
+
+    Ambient ``UV_*`` variables that can retarget or bypass the locked run are dropped
+    as well; see ``_DROPPED_UV_PROJECT_VARS``. ``UV_CACHE_DIR`` and ``UV_OFFLINE`` are
+    preserved.
     """
     source = dict(os.environ if environ is None else environ)
     source.pop("UV_PYTHON", None)
     source.pop("VIRTUAL_ENV", None)
+    for name in _DROPPED_UV_PROJECT_VARS:
+        source.pop(name, None)
     base = repo_root() if root is None else root
     source["UV_PROJECT_ENVIRONMENT"] = str(base / TOOL_PROJECT / _TOOL_ENV_DIRNAME)
     return source

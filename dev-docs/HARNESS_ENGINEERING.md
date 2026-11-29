@@ -381,8 +381,8 @@ value to output.
 `commit-msg` time with the same value-free rules and no exemptions. See
 [`PRIVACY_AND_SENSITIVE_ASSETS.md`](PRIVACY_AND_SENSITIVE_ASSETS.md) for the mandatory human-review process and strict
 approved baseline. The separate phi-scan workflow is pinned in a hash-locked `tools/phi-scan`
-environment, runs through `scripts/run_phi_scan.py`, and fails on new/expired reviewed-baseline deltas;
-it has no report upload or AI review.
+environment (38 hash-pinned packages, excluding the virtual tool-project root), runs through
+`scripts/run_phi_scan.py`, and fails on new/expired reviewed-baseline deltas; it has no report upload or AI review.
 `python scripts/render_asset_inventory.py --check` also runs in pre-commit and CI to ensure the linked Markdown
 review view precisely matches the machine-enforced JSON.
 `python scripts/render_privacy_tool_inventory.py --check` similarly ensures every conditional scanner names its

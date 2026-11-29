@@ -240,8 +240,9 @@ def test_phi_scan_receipts_bind_the_hash_locked_tool_environment() -> None:
     """A scanner receipt must not survive a change to the locked phi-scan environment.
 
     The policy version is deliberately not the tool pin: the pin lives in the inventory
-    and tools/phi-scan/pyproject.toml, while the receipt binds both files so a relock or
-    manifest change invalidates older clean results.
+    and tools/phi-scan/pyproject.toml, while the receipt binds the tool project and the
+    resolver scripts so a relock, manifest, or launcher change invalidates older clean
+    results.
     """
     root = Path(__file__).resolve().parents[2]
     _policy, rules = load_policy(root)
@@ -250,10 +251,17 @@ def test_phi_scan_receipts_bind_the_hash_locked_tool_environment() -> None:
     assert rule.version == "locked-phi-scan-tool"
     assert "tools/phi-scan/pyproject.toml" in rule.config_paths
     assert "tools/phi-scan/uv.lock" in rule.config_paths
+    assert "scripts/phi_scan_tool.py" in rule.config_paths
+    assert "scripts/run_phi_scan.py" in rule.config_paths
 
     entries = {path: f"oid-{index}" for index, path in enumerate(rule.config_paths)}
     baseline = config_digest(rule, b"policy", entries)
-    for changed in ("tools/phi-scan/pyproject.toml", "tools/phi-scan/uv.lock"):
+    for changed in (
+        "tools/phi-scan/pyproject.toml",
+        "tools/phi-scan/uv.lock",
+        "scripts/phi_scan_tool.py",
+        "scripts/run_phi_scan.py",
+    ):
         modified = dict(entries)
         modified[changed] = "different"
         assert config_digest(rule, b"policy", modified) != baseline, changed
