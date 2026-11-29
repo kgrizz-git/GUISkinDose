@@ -370,8 +370,11 @@ def test_keyboard_interrupt_immediately_after_replace_restores_the_replaced_mesh
 
     # The interrupt lands after the real rename and before the publish returns,
     # so the rollback state must already have been recorded.
-    with patch.object(Path, "replace", _interrupt_after_replace(1)), pytest.raises(KeyboardInterrupt):
-        _install(pack_zip_bytes(manifest, files), shipped=shipped, library=library, manifest=manifest)
+    replacement = _interrupt_after_replace(1)
+    replace_patch = patch.object(Path, "replace", replacement)
+    raw = pack_zip_bytes(manifest, files)
+    with replace_patch, pytest.raises(KeyboardInterrupt):
+        _install(raw, shipped=shipped, library=library, manifest=manifest)
     assert (library / "senior_male.stl").read_bytes() == old_body
     assert not any(library.glob("*.backup-*"))
     assert not any(library.glob(".incoming-*"))
@@ -385,8 +388,11 @@ def test_keyboard_interrupt_immediately_after_replace_removes_the_added_mesh(tmp
     files = {"senior_male": tiny_stl_body()}
     manifest = manifest_for_files(files)
 
-    with patch.object(Path, "replace", _interrupt_after_replace(1)), pytest.raises(KeyboardInterrupt):
-        _install(pack_zip_bytes(manifest, files), shipped=shipped, library=library, manifest=manifest)
+    replacement = _interrupt_after_replace(1)
+    replace_patch = patch.object(Path, "replace", replacement)
+    raw = pack_zip_bytes(manifest, files)
+    with replace_patch, pytest.raises(KeyboardInterrupt):
+        _install(raw, shipped=shipped, library=library, manifest=manifest)
     assert not (library / "senior_male.stl").exists()
     assert not any(library.glob("*.backup-*"))
     assert not any(library.glob(".incoming-*"))

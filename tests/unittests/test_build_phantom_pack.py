@@ -326,13 +326,11 @@ def test_preflight_failures_never_open_the_archive(monkeypatch: pytest.MonkeyPat
     manifest = manifest_for_files({"senior_male": body}, app_version="1.1.1")
     valid = pack_zip_bytes(manifest, {"senior_male": body})
     too_many_entries = _with_eocd_entry_count(valid, 129)
-    for stream in (cast("IO[bytes]", _OversizedStream()), io.BytesIO(too_many_entries)):
+    pin = manifest_sha256(manifest)
+    streams = (cast("IO[bytes]", _OversizedStream()), io.BytesIO(too_many_entries))
+    for stream in streams:
         with pytest.raises(PhantomPackError, match="archive is not valid"):
-            install_mod.validate_phantom_pack(
-                stream,
-                expected_manifest_sha256=manifest_sha256(manifest),
-                app_version="1.1.1",
-            )
+            install_mod.validate_phantom_pack(stream, expected_manifest_sha256=pin, app_version="1.1.1")
     assert opened == []
 
 
@@ -347,8 +345,9 @@ def test_validate_applies_the_installer_archive_stream_checks() -> None:
     manifest = manifest_for_files({"senior_male": body}, app_version="1.1.1")
     pin = manifest_sha256(manifest)
     valid = pack_zip_bytes(manifest, {"senior_male": body})
+    stream = io.BytesIO(valid + b"trailing")
     with pytest.raises(PhantomPackError, match="archive is not valid"):
-        validate_phantom_pack(io.BytesIO(valid + b"trailing"), expected_manifest_sha256=pin, app_version="1.1.1")
+        validate_phantom_pack(stream, expected_manifest_sha256=pin, app_version="1.1.1")
 
 
 def test_verify_mode_rejects_trailing_data(tmp_path: Path, monkeypatch, capsys) -> None:

@@ -156,7 +156,7 @@ def fetch(
             return
         except FetchError:
             raise
-        except (OSError, urllib.error.URLError) as exc:
+        except OSError as exc:
             last_error = exc
         if attempt + 1 < attempts:
             time.sleep(_BACKOFF_SECONDS[min(attempt, len(_BACKOFF_SECONDS) - 1)])

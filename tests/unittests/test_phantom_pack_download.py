@@ -334,8 +334,9 @@ def test_redirect_handler_refuses_a_disallowed_host_when_following() -> None:
     fp = _Fp()
     headers = Message()
     headers["Location"] = "https://evil.example/pack.zip"
+    request = urllib.request.Request(_RELEASE_URL)
     with pytest.raises(PhantomPackDownloadError):
-        handler.http_error_302(urllib.request.Request(_RELEASE_URL), fp, 302, "Found", headers)
+        handler.http_error_302(request, fp, 302, "Found", headers)
     assert fp.closed is False
 
 
@@ -620,8 +621,9 @@ def test_read_racing_a_cancel_maps_any_error_to_cancelled() -> None:
             control.cancel()
             raise AttributeError("'NoneType' object has no attribute 'read'")
 
+    racing = _Racing()
     with pytest.raises(download.PhantomPackDownloadCancelled):
-        download._read_chunk(_Racing(), control=control)
+        download._read_chunk(racing, control=control)
 
 
 def test_unexpected_read_error_without_cancel_is_not_swallowed() -> None:
@@ -631,5 +633,7 @@ def test_unexpected_read_error_without_cancel_is_not_swallowed() -> None:
         def read(self, _size: int) -> bytes:
             raise AttributeError("boom")
 
+    broken = _Broken()
+    control = DownloadControl()
     with pytest.raises(AttributeError):
-        download._read_chunk(_Broken(), control=DownloadControl())
+        download._read_chunk(broken, control=control)

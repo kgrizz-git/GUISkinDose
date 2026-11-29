@@ -70,8 +70,10 @@ def test_stops_after_the_hop_limit(tmp_path: Path) -> None:
     actions: list[object] = [
         _redirect(f"https://release-assets.githubusercontent.com/pack-{index}.zip") for index in range(10)
     ]
+    opener = _Opener(actions)
+    output = tmp_path / "pack.zip"
     with pytest.raises(FetchError, match="too many times"):
-        fetch(_URL, tmp_path / "pack.zip", opener=_Opener(actions), attempts=1)
+        fetch(_URL, output, opener=opener, attempts=1)
 
 
 def test_retries_a_transport_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
