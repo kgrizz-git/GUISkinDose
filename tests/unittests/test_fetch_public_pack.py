@@ -144,8 +144,9 @@ def test_short_body_against_content_length_is_retried_and_not_published(
     headers["Content-Length"] = "10"
     short = _Response(b"pack", headers=headers)
     output = tmp_path / "pack.zip"
+    opener = _Opener([short, short])
     with pytest.raises(FetchError, match="could not be downloaded"):
-        fetch(_URL, output, opener=_Opener([short, short]), attempts=2)
+        fetch(_URL, output, opener=opener, attempts=2)
     assert not output.exists()
     assert not any(tmp_path.glob("*.part"))
 
