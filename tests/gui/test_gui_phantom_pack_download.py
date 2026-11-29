@@ -192,6 +192,31 @@ def test_poll_reports_installing_and_disables_cancel(
     assert "Installing" in status.text
 
 
+@pytest.mark.asyncio
+async def test_storage_failure_shows_the_fixed_sentence(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from guiskindose.gui import phantom_pack_download_controller as module
+    from guiskindose.phantom_pack_download import DOWNLOAD_STORAGE_FAILED, PhantomPackDownloadError
+
+    installed: list[InstallResult] = []
+    controller, status, button, _progress, notes, _timer = _controller(monkeypatch, tmp_path, installed)
+
+    async def _io_bound(fn, *args, **kwargs):
+        return fn(*args, **kwargs)
+
+    def _full(**_kwargs):
+        raise PhantomPackDownloadError(DOWNLOAD_STORAGE_FAILED)
+
+    monkeypatch.setattr(module.run, "io_bound", _io_bound)
+    monkeypatch.setattr(module, "download_release_pack", _full)
+    await controller.start()
+    assert status.text == DOWNLOAD_STORAGE_FAILED
+    assert notes[-1] == DOWNLOAD_STORAGE_FAILED
+    assert button.text == "Retry download"
+    assert installed == []
+
+
 def test_catalog_complete_hides_both_actions(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from guiskindose.gui.tabs import _phantom_catalog as catalog
     from guiskindose.phantom_mesh_names import _CLINICAL_SORT_ORDER, _PREVIEW_REDUCED_SUFFIXES

@@ -63,6 +63,9 @@ DOWNLOAD_TOO_LARGE = (
 DOWNLOAD_INCOMPLETE = (
     "The phantom pack download did not finish. Installed meshes are unchanged."
 )
+DOWNLOAD_STORAGE_FAILED = (
+    "The phantom pack could not be written to temporary storage. Installed meshes are unchanged."
+)
 DOWNLOAD_CANCELLED = "Download cancelled. Installed meshes are unchanged."
 DOWNLOAD_FAILED = "Phantom pack download failed. Installed meshes are unchanged."
 
@@ -282,7 +285,13 @@ def _copy_chunks(
         received += len(chunk)
         if received > MAX_COMPRESSED_PACK_BYTES:
             raise PhantomPackDownloadError(DOWNLOAD_TOO_LARGE)
-        spool.write(chunk)
+        try:
+            spool.write(chunk)
+        except OSError as exc:
+            # The spool may have rolled to disk (full, read-only, or removed)
+            # since the download began; never let a raw path-bearing error out.
+            safe_error_event(_LOG, _OPERATION, exc)
+            raise PhantomPackDownloadError(DOWNLOAD_STORAGE_FAILED) from None
         progress.update(received=received)
 
 

@@ -525,21 +525,54 @@ def _publish_all(
     stage_dir.rmdir()
 
 
+def _publish_and_clean_up(
+    to_install: list[tuple[str, bytes]],
+    *,
+    library_root: Path,
+    backups: dict[Path, Path | None],
+    added: list[Path],
+) -> bool:
+    """Publish every staged mesh, then delete its backups; return True when a filesystem error rolled it back."""
+    stage_dir: Path | None = None
+    try:
+        stage_dir = _stage_path(library_root)
+        _sweep_library_artifacts(library_root, keep_stage=stage_dir)
+        _publish_all(to_install, library_root=library_root, stage_dir=stage_dir, backups=backups, added=added)
+    except BaseException as exc:
+        # Any escape mid-publish — a filesystem error, Ctrl-C, or SystemExit —
+        # must leave the library as it was. Roll back first, then report or
+        # re-raise.
+        if isinstance(exc, OSError):
+            safe_error_event(_LOG, _OPERATION_INSTALL, exc)
+        _rollback(
+            backups=backups,
+            added=added,
+            stage_dir=stage_dir if stage_dir is not None and stage_dir.exists() else None,
+        )
+        if not isinstance(exc, OSError):
+            raise
+        return True
+    # Once every mesh is published the install is committed: backup cleanup is
+    # best effort and must never roll back a complete set. An interrupted
+    # cleanup leaves backups that the next install reconciles (the mesh exists,
+    # so they are removed).
+    _delete_publish_backups(backups)
+    return False
+
+
 def _commit_install(
     to_install: list[tuple[str, bytes]],
     *,
     user_library_dir: Path,
     skipped: int,
 ) -> InstallResult:
-    """Publish the planned meshes under the process lock and the library file lock, rolling back on any filesystem error."""
+    """Publish the planned meshes under the process lock and the library file lock, rolling back on any publish error."""
     if not to_install:
         return InstallResult(installed=0, skipped_shipped=skipped)
     stems = tuple(stem for stem, _ in to_install)
     library_root: Path | None = None
-    stage_dir: Path | None = None
     backups: dict[Path, Path | None] = {}
     added: list[Path] = []
-    failed = False
     with install_process_lock():
         try:
             library_root, _ = _prepare_library_root(user_library_dir)
@@ -550,20 +583,12 @@ def _commit_install(
             raise PhantomPackError(_INSTALL_FAILED) from None
         try:
             with LibraryInstallLock(library_root):
-                try:
-                    stage_dir = _stage_path(library_root)
-                    _sweep_library_artifacts(library_root, keep_stage=stage_dir)
-                    _publish_all(to_install, library_root=library_root, stage_dir=stage_dir, backups=backups, added=added)
-                    stage_dir = None
-                    _delete_publish_backups(backups)
-                except OSError as exc:
-                    safe_error_event(_LOG, _OPERATION_INSTALL, exc)
-                    _rollback(
-                        backups=backups,
-                        added=added,
-                        stage_dir=stage_dir if stage_dir is not None and stage_dir.exists() else None,
-                    )
-                    failed = True
+                failed = _publish_and_clean_up(
+                    to_install,
+                    library_root=library_root,
+                    backups=backups,
+                    added=added,
+                )
             if failed:
                 raise PhantomPackError(_INSTALL_FAILED)
         except LibraryInstallLockBusy as exc:

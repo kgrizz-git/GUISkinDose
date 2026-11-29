@@ -411,3 +411,48 @@ def test_malformed_content_length_still_hits_the_streaming_cap(
     with pytest.raises(PhantomPackDownloadError) as info:
         _download(response, tmp_path=tmp_path)
     assert str(info.value) == DOWNLOAD_TOO_LARGE
+
+
+def test_spool_write_failure_is_mapped_to_the_storage_sentence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import errno
+
+    from guiskindose import phantom_pack_download as download
+    from guiskindose.phantom_pack_download import DOWNLOAD_STORAGE_FAILED
+
+    raw, pin = _pack()
+    shipped = tmp_path / "shipped"
+    library = tmp_path / "library"
+    shipped.mkdir()
+
+    class _FailingSpool:
+        def write(self, _chunk: bytes) -> int:
+            raise OSError(errno.ENOSPC, "no space left on device")
+
+        def seek(self, *_args: object) -> int:
+            return 0
+
+        def close(self) -> None:
+            return
+
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            self.close()
+
+    monkeypatch.setattr(download.tempfile, "SpooledTemporaryFile", lambda **_kwargs: _FailingSpool())
+    with pytest.raises(PhantomPackDownloadError) as info:
+        download._download_from(
+            _RELEASE_URL,
+            transport=_ScriptedTransport(_Response(raw, headers={"Content-Length": str(len(raw))})),
+            expected_manifest_sha256=pin,
+            app_version="1.1.1",
+            user_library_dir=library,
+            shipped_dir=shipped,
+            control=DownloadControl(),
+            progress=DownloadProgress(),
+        )
+    assert str(info.value) == DOWNLOAD_STORAGE_FAILED
+    assert not library.exists()

@@ -138,6 +138,26 @@ def test_download_flag_installs_and_prints_counts(
     assert str(tmp_path) not in out.out
 
 
+def test_download_storage_failure_prints_fixed_sentence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from guiskindose.phantom_pack_cli import run_cli_phantom_pack_download
+    from guiskindose.phantom_pack_download import DOWNLOAD_STORAGE_FAILED, PhantomPackDownloadError
+
+    monkeypatch.setattr("guiskindose.phantom_pack_cli.default_install_library_dir", lambda: tmp_path / "library")
+    monkeypatch.setattr("guiskindose.phantom_mesh_names.package_phantom_data_dir", lambda: tmp_path / "shipped")
+
+    def _full(**_kwargs):
+        raise PhantomPackDownloadError(DOWNLOAD_STORAGE_FAILED)
+
+    monkeypatch.setattr("guiskindose.phantom_pack_cli.download_release_pack", _full)
+    code = run_cli_phantom_pack_download()
+    err = capsys.readouterr().err
+    assert code == 1
+    assert DOWNLOAD_STORAGE_FAILED in err
+    assert str(tmp_path) not in err
+
+
 def test_download_failure_prints_fixed_sentence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

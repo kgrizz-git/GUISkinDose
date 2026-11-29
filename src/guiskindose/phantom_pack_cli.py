@@ -32,8 +32,8 @@ _CLI_SUCCESS = (
 
 _CLI_FAILURE = "Phantom pack install could not finish."
 _CLI_INTERRUPTED_INSTALL = (
-    "Phantom pack installation was interrupted. Re-run the download and check the catalog; "
-    "the installer normally rolls back an unfinished publish."
+    "Phantom pack installation was interrupted; the phantom library keeps either the previous meshes "
+    "or the complete new set."
 )
 
 

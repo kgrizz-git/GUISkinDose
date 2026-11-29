@@ -145,12 +145,13 @@ def _download_from(
 | Redirect to a host outside the allow-list, or a non-HTTPS hop | The download was redirected to an untrusted host and was stopped. |
 | Declared or actual body over 80 MiB | The phantom pack download exceeded the size limit and was stopped. |
 | Short read, reset, or `IncompleteRead` | The phantom pack download did not finish. Installed meshes are unchanged. |
+| Spool write fails after rolling to disk (full, read-only, removed) | The phantom pack could not be written to temporary storage. Installed meshes are unchanged. |
 | Cancel event set, including a closed response during cancel | Download cancelled. Installed meshes are unchanged. |
 | Manifest hash differs from `EXPECTED_PHANTOM_PACK_SHA256` | This phantom pack manifest is not recognized. (Phase 2 sentence) |
 | Member byte count or SHA-256 differs | This phantom pack file hash does not match the manifest. (Phase 2 sentence) |
 | Any other transport failure | Phantom pack download failed. Installed meshes are unchanged. |
 
-The first eight are new `PhantomPackDownloadError(PhantomPackError)` constants in `phantom_pack_download.py`; the two verification sentences already exist in `phantom_pack.py:28-29`. The CLI and GUI print `user_message()` and never add the URL, proxy, or path.
+The first nine are new `PhantomPackDownloadError(PhantomPackError)` constants in `phantom_pack_download.py`; the two verification sentences already exist in `phantom_pack.py:28-29`. The CLI and GUI print `user_message()` and never add the URL, proxy, or path.
 
 ### 5. Progress, cancellation, and the controller
 
@@ -185,6 +186,7 @@ The first eight are new `PhantomPackDownloadError(PhantomPackError)` constants i
 - `--mode gui` plus either pack flag exits 1 with a fixed sentence (extend `cli.phantom_pack.gui_mode_refusal` or add a sibling key).
 - Success prints the existing counts sentence. Failure prints the fixed `user_message()` and exits 1.
 - `KeyboardInterrupt` (Ctrl-C) calls the same `cancel()` path: set the event and close the response, print the cancelled sentence, and exit 130. With the 5 s socket timeout and the closed response, a blocked read returns promptly; a blocked-read test asserts the command finishes without waiting for the download to complete.
+- `KeyboardInterrupt` during the install phase cannot be cancelled. The fixed interrupted-install sentence is true for both outcomes because the publish commits as a set: an interrupt mid-publish rolls back on any `BaseException` and re-raises (previous meshes restored, new meshes removed), while an interrupt during backup cleanup leaves the complete new set (leftover backups are reconciled on the next install because the mesh file exists). The library never keeps a mix.
 - No progress bar and no per-chunk output; nothing about the URL, proxy, signed query, or paths is printed.
 - Tests use the private `_download_from` with a test transport; the parser takes no URL argument.
 
@@ -306,6 +308,7 @@ Use `ThreadingHTTPServer` instances bound to `127.0.0.1:0` (the pattern in `test
 - **Declared oversize:** `Content-Length` above the cap is refused before the body is read.
 - **Lying oversize:** a small `Content-Length` with a body past the cap is stopped mid-stream; fixed oversize sentence; no library write.
 - **Truncated body:** the server declares more than it sends and closes; fixed incomplete sentence; no library write.
+- **Spool write failure:** a spool whose `write` raises `OSError` (rolled to a full or read-only disk) maps to the fixed storage sentence, not a raw `OSError`; no library write.
 - **Cancel latency:** a transport read blocks on an event; `cancel()` (which closes the response) makes `_download_from` return within about one second, not the 5 s timeout. No install runs, and the spool is closed.
 - **Redirect with a signed query:** server A returns a GitHub-shaped 302 to `https://release-assets.githubusercontent.com/...?...X-Amz-Signature=…`; server B serves the pack. The request to B keeps the query intact, and captured logs at DEBUG contain neither the signature value nor `X-Amz-Signature`. A 302 to `https://evil.example/` stops with the refused sentence and never opens the second connection.
 - **Pin mismatch:** serve a valid zip whose manifest hashes to a different value; the installer raises the Phase 2 pin sentence; the library is unchanged.
@@ -321,6 +324,7 @@ Follow `tests/gui/test_phantom_pack_settings.py` (temp shipped dir, temp library
 - Cancel sets the event, shows the cancelling text, then the cancelled sentence; rows and library are unchanged.
 - **Cancel is refused once install starts:** with the control in its install phase, `cancel()` leaves the control uncancelled and the caption alone, and the poll reports "Installing phantom meshes…" with the cancel button disabled.
 - A failed download leaves rows unchanged and relabels the button Retry; retry with a good stub succeeds.
+- A storage failure shows the fixed storage sentence in the status label and notification, not a raw error.
 - **Busy survives reload:** start a blocked download, construct a second controller (simulating a page reload), and invoke retry. It shows `download_busy`, starts no second worker, and does not report a failure. Release the first worker; the next retry succeeds.
 - Offline error text is the fixed sentence and contains no path, URL, or query string.
 - A Full-shaped shipped dir with the whole catalog hides **both** the download and the local-zip controls and shows the catalog-complete caption.
@@ -341,6 +345,11 @@ Follow `tests/gui/test_phantom_pack_settings.py` (temp shipped dir, temp library
 - `--download-phantom-pack` and `--install-phantom-pack` together are rejected by the parser.
 - **Ctrl-C with a blocked read:** a test transport raises `KeyboardInterrupt` after the first chunk; the command calls `cancel()`, closes the response, prints the cancelled sentence, and returns 130 without waiting for a full download.
 - Captured stderr and logs contain no temp path, home path, URL, or redirect query string.
+
+### `tests/unittests/test_phantom_pack_install.py` (extend)
+
+- **KeyboardInterrupt mid-publish rolls back:** interrupt on the third publish; the mesh this install added is removed, the replaced mesh comes back, and no `.incoming-*` stage or `*.backup-*` artifact remains. The interrupt is re-raised, and the fixed installer sentence still covers `OSError`.
+- **KeyboardInterrupt during backup cleanup keeps the new set:** interrupt after one backup is deleted; both meshes are the complete new set (never a mix), one backup is left over, and the next install reconciles it (the mesh exists, so the backup is removed) with no artifacts left.
 
 ### `tests/unittests/test_build_phantom_pack.py` (extend)
 

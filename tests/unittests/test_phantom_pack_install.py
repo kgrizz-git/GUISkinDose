@@ -266,6 +266,82 @@ def test_mid_replace_rollback(tmp_path: Path) -> None:
     assert not any(library.glob("*.backup-*"))
 
 
+def test_keyboard_interrupt_mid_publish_rolls_back_and_reraises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shipped = tmp_path / "shipped"
+    library = tmp_path / "library"
+    shipped.mkdir()
+    library.mkdir()
+    old_junior = b"solid old-junior\nendsolid old-junior\n"
+    (library / "junior_male.stl").write_bytes(old_junior)
+    files = {
+        "adult_male": b"solid a\nendsolid a\n",
+        "junior_male": tiny_stl_body(),
+        "senior_male": tiny_stl_body() + b"s",
+    }
+    manifest = manifest_for_files(files)
+    calls = {"count": 0}
+    original_replace = Path.replace
+
+    def flaky_replace(self: Path, target: Path) -> None:
+        calls["count"] += 1
+        if calls["count"] == 3:
+            raise KeyboardInterrupt
+        original_replace(self, target)
+
+    # Interrupt on the third publish: one mesh this install added and one it
+    # replaced are already in place, so the rollback must remove the first and
+    # restore the second.
+    with patch.object(Path, "replace", flaky_replace), pytest.raises(KeyboardInterrupt):
+        _install(pack_zip_bytes(manifest, files), shipped=shipped, library=library, manifest=manifest)
+    assert (library / "junior_male.stl").read_bytes() == old_junior
+    assert not (library / "adult_male.stl").exists()
+    assert not (library / "senior_male.stl").exists()
+    assert not any(library.glob("*.backup-*"))
+    assert not any(library.glob(".incoming-*"))
+
+
+def test_keyboard_interrupt_during_cleanup_keeps_the_complete_new_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import guiskindose.phantom_pack_install as install_mod
+
+    shipped = tmp_path / "shipped"
+    library = tmp_path / "library"
+    shipped.mkdir()
+    library.mkdir()
+    (library / "junior_male.stl").write_bytes(b"solid old-junior\nendsolid old-junior\n")
+    (library / "senior_male.stl").write_bytes(b"solid old-senior\nendsolid old-senior\n")
+    files = {"junior_male": tiny_stl_body(), "senior_male": tiny_stl_body() + b"s"}
+    manifest = manifest_for_files(files)
+    original_cleanup = install_mod._delete_publish_backups
+
+    def _interrupt_after_one(backups: dict[Path, Path | None]) -> None:
+        next(backup for backup in backups.values() if backup is not None).unlink()
+        raise KeyboardInterrupt
+
+    # The publish is committed before cleanup, so this interrupt must not roll
+    # back; the library keeps the complete new set and one backup survives.
+    monkeypatch.setattr(install_mod, "_delete_publish_backups", _interrupt_after_one)
+    with pytest.raises(KeyboardInterrupt):
+        _install(pack_zip_bytes(manifest, files), shipped=shipped, library=library, manifest=manifest)
+    assert (library / "junior_male.stl").read_bytes() == files["junior_male"]
+    assert (library / "senior_male.stl").read_bytes() == files["senior_male"]
+    leftovers = list(library.glob("*.backup-*"))
+    assert len(leftovers) == 1
+    stale_backup = leftovers[0]
+    assert not any(library.glob(".incoming-*"))
+
+    # The next install reconciles the orphan: the mesh exists, so the backup goes.
+    monkeypatch.setattr(install_mod, "_delete_publish_backups", original_cleanup)
+    result = _install(pack_zip_bytes(manifest, files), shipped=shipped, library=library, manifest=manifest)
+    assert result.installed == 2
+    assert not stale_backup.exists()
+    assert not any(library.glob("*.backup-*"))
+    assert not any(library.glob(".incoming-*"))
+
+
 def test_failure_logs_contain_no_paths(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)
     shipped = tmp_path / "shipped"
