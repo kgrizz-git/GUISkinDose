@@ -293,8 +293,9 @@ def test_keyboard_interrupt_mid_publish_rolls_back_and_reraises(
     # Interrupt on the third publish: one mesh this install added and one it
     # replaced are already in place, so the rollback must remove the first and
     # restore the second.
+    pack = pack_zip_bytes(manifest, files)
     with patch.object(Path, "replace", flaky_replace), pytest.raises(KeyboardInterrupt):
-        _install(pack_zip_bytes(manifest, files), shipped=shipped, library=library, manifest=manifest)
+        _install(pack, shipped=shipped, library=library, manifest=manifest)
     assert (library / "junior_male.stl").read_bytes() == old_junior
     assert not (library / "adult_male.stl").exists()
     assert not (library / "senior_male.stl").exists()
@@ -324,8 +325,9 @@ def test_keyboard_interrupt_during_cleanup_keeps_the_complete_new_set(
     # The publish is committed before cleanup, so this interrupt must not roll
     # back; the library keeps the complete new set and one backup survives.
     monkeypatch.setattr(install_mod, "_delete_publish_backups", _interrupt_after_one)
+    pack = pack_zip_bytes(manifest, files)
     with pytest.raises(KeyboardInterrupt):
-        _install(pack_zip_bytes(manifest, files), shipped=shipped, library=library, manifest=manifest)
+        _install(pack, shipped=shipped, library=library, manifest=manifest)
     assert (library / "junior_male.stl").read_bytes() == files["junior_male"]
     assert (library / "senior_male.stl").read_bytes() == files["senior_male"]
     leftovers = list(library.glob("*.backup-*"))

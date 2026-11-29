@@ -443,16 +443,18 @@ def test_spool_write_failure_is_mapped_to_the_storage_sentence(
             self.close()
 
     monkeypatch.setattr(download.tempfile, "SpooledTemporaryFile", lambda **_kwargs: _FailingSpool())
+    transport = _ScriptedTransport(_Response(raw, headers={"Content-Length": str(len(raw))}))
+    control, progress = DownloadControl(), DownloadProgress()
     with pytest.raises(PhantomPackDownloadError) as info:
         download._download_from(
             _RELEASE_URL,
-            transport=_ScriptedTransport(_Response(raw, headers={"Content-Length": str(len(raw))})),
+            transport=transport,
             expected_manifest_sha256=pin,
             app_version="1.1.1",
             user_library_dir=library,
             shipped_dir=shipped,
-            control=DownloadControl(),
-            progress=DownloadProgress(),
+            control=control,
+            progress=progress,
         )
     assert str(info.value) == DOWNLOAD_STORAGE_FAILED
     assert not library.exists()
