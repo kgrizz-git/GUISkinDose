@@ -236,12 +236,12 @@ def test_cancel_closes_response_and_returns_promptly(tmp_path: Path) -> None:
 
     control = DownloadControl()
     response = _BlockingResponse(headers={"Content-Length": str(len(raw))})
-    errors: list[BaseException] = []
+    errors: list[Exception] = []
 
     def _run() -> None:
         try:
             _download(response, tmp_path=tmp_path, control=control)
-        except BaseException as exc:
+        except Exception as exc:
             errors.append(exc)
 
     thread = threading.Thread(target=_run)

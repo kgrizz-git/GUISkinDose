@@ -138,7 +138,8 @@ def _close_quietly(closer: Callable[[], None]) -> None:
 class _Transport(Protocol):
     """One HTTP request. Tests supply their own implementation."""
 
-    def open(self, url: str, *, timeout: float) -> Any: ...
+    def open(self, url: str, *, timeout: float) -> Any:
+        """Open *url* and return a response object to stream and close."""
 
 
 class _PinnedRedirectHandler(urllib.request.HTTPRedirectHandler):
