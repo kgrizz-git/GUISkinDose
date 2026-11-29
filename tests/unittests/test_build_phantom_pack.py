@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import io
 import os
+import stat
 import subprocess
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 from typing import IO, cast
 
@@ -129,7 +131,6 @@ def test_verify_mode_rejects_missing_and_extra_members(tmp_path: Path, monkeypat
 
 
 def test_verify_checks_the_pin_before_members(tmp_path: Path, monkeypatch, capsys) -> None:
-    import zipfile
 
     from scripts.build_phantom_pack import verify_pack_zip
     from tests.unittests.phantom_pack_test_helpers import manifest_for_files, pack_zip_bytes, tiny_stl_body
@@ -158,7 +159,6 @@ def test_verify_checks_the_pin_before_members(tmp_path: Path, monkeypatch, capsy
 
 
 def test_verify_mode_rejects_unsupported_compression(tmp_path: Path, monkeypatch, capsys) -> None:
-    import zipfile
 
     from scripts.build_phantom_pack import verify_pack_zip
     from tests.unittests.phantom_pack_test_helpers import manifest_for_files, pack_zip_bytes, tiny_stl_body
@@ -173,9 +173,6 @@ def test_verify_mode_rejects_unsupported_compression(tmp_path: Path, monkeypatch
 
 
 def test_verify_mode_rejects_a_symlink_member(tmp_path: Path, monkeypatch, capsys) -> None:
-    import io
-    import stat
-    import zipfile
 
     from guiskindose.phantom_pack import canonical_manifest_bytes
     from scripts.build_phantom_pack import verify_pack_zip
@@ -198,8 +195,6 @@ def test_verify_mode_rejects_a_symlink_member(tmp_path: Path, monkeypatch, capsy
 
 
 def test_verify_mode_maps_decompression_errors(tmp_path: Path, monkeypatch, capsys) -> None:
-    import zipfile
-    import zlib
 
     from scripts.build_phantom_pack import verify_pack_zip
     from tests.unittests.phantom_pack_test_helpers import manifest_for_files, pack_zip_bytes, tiny_stl_body
@@ -252,7 +247,6 @@ class _OversizedStream:
 
 
 def test_validate_returns_a_plan_without_a_library() -> None:
-    import io
 
     from guiskindose.phantom_pack_install import validate_phantom_pack
     from tests.unittests.phantom_pack_test_helpers import manifest_for_files, pack_zip_bytes, tiny_stl_body
@@ -269,7 +263,6 @@ def test_validate_returns_a_plan_without_a_library() -> None:
 
 
 def test_validate_caps_the_manifest_member_read() -> None:
-    import io
 
     from guiskindose.phantom_pack import PhantomPackError
     from guiskindose.phantom_pack_install import validate_phantom_pack
@@ -287,7 +280,6 @@ def test_validate_caps_the_manifest_member_read() -> None:
 
 
 def test_validate_rejects_a_manifest_member_with_bad_metadata() -> None:
-    import io
 
     from guiskindose.phantom_pack import PhantomPackError
     from guiskindose.phantom_pack_install import validate_phantom_pack
@@ -309,7 +301,6 @@ def _with_eocd_entry_count(raw: bytes, count: int) -> bytes:
 
 
 def test_preflight_failures_never_open_the_archive(monkeypatch: pytest.MonkeyPatch) -> None:
-    import io
 
     from guiskindose import phantom_pack_install as install_mod
     from guiskindose.phantom_pack import PhantomPackError
@@ -327,7 +318,7 @@ def test_preflight_failures_never_open_the_archive(monkeypatch: pytest.MonkeyPat
     valid = pack_zip_bytes(manifest, {"senior_male": body})
     too_many_entries = _with_eocd_entry_count(valid, 129)
     pin = manifest_sha256(manifest)
-    streams = (cast("IO[bytes]", _OversizedStream()), io.BytesIO(too_many_entries))
+    streams = (cast(IO[bytes], _OversizedStream()), io.BytesIO(too_many_entries))
     for stream in streams:
         with pytest.raises(PhantomPackError, match="archive is not valid"):
             install_mod.validate_phantom_pack(stream, expected_manifest_sha256=pin, app_version="1.1.1")
@@ -335,7 +326,6 @@ def test_preflight_failures_never_open_the_archive(monkeypatch: pytest.MonkeyPat
 
 
 def test_validate_applies_the_installer_archive_stream_checks() -> None:
-    import io
 
     from guiskindose.phantom_pack import PhantomPackError
     from guiskindose.phantom_pack_install import validate_phantom_pack
@@ -379,7 +369,6 @@ def test_manifest_sha256_mode_reads_the_pack(tmp_path: Path, capsys) -> None:
 
 
 def test_written_pack_is_byte_reproducible(tmp_path: Path) -> None:
-    import zipfile
 
     from scripts.build_phantom_pack import write_pack_zip
     from tests.unittests.phantom_pack_test_helpers import manifest_for_files, tiny_stl_body

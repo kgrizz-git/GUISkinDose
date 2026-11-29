@@ -365,7 +365,7 @@ def test_pinned_redirect_handler_follows_a_loopback_redirect(monkeypatch: pytest
             self.wfile.write(body)
 
         def log_message(self, format: str, *args: Any) -> None:
-            del format, args
+            """Keep the test server quiet."""
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)

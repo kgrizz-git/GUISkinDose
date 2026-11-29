@@ -543,24 +543,25 @@ def _publish_and_clean_up(
 ) -> bool:
     """Publish every staged mesh, then delete its backups; return True when a filesystem error rolled it back."""
     stage_dir: Path | None = None
+    published = False
     try:
         stage_dir = _stage_path(library_root)
         _sweep_library_artifacts(library_root, keep_stage=stage_dir)
         _publish_all(to_install, library_root=library_root, stage_dir=stage_dir, backups=backups, added=added)
-    except BaseException as exc:
-        # Any escape mid-publish — a filesystem error, Ctrl-C, or SystemExit —
-        # must leave the library as it was. Roll back first, then report or
-        # re-raise.
-        if isinstance(exc, OSError):
-            safe_error_event(_LOG, _OPERATION_INSTALL, exc)
-        _rollback(
-            backups=backups,
-            added=added,
-            stage_dir=stage_dir if stage_dir is not None and stage_dir.exists() else None,
-        )
-        if not isinstance(exc, OSError):
-            raise
+        published = True
+    except OSError as exc:
+        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
         return True
+    finally:
+        # Any escape mid-publish (a filesystem error, Ctrl-C, or SystemExit)
+        # must leave the library as it was, so roll back before the error is
+        # reported or re-raised.
+        if not published:
+            _rollback(
+                backups=backups,
+                added=added,
+                stage_dir=stage_dir if stage_dir is not None and stage_dir.exists() else None,
+            )
     # Once every mesh is published the install is committed: backup cleanup is
     # best effort and must never roll back a complete set. An interrupted
     # cleanup leaves backups that the next install reconciles (the mesh exists,
