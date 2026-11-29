@@ -186,7 +186,7 @@ The first nine are new `PhantomPackDownloadError(PhantomPackError)` constants in
 - `--mode gui` plus either pack flag exits 1 with a fixed sentence (extend `cli.phantom_pack.gui_mode_refusal` or add a sibling key).
 - Success prints the existing counts sentence. Failure prints the fixed `user_message()` and exits 1.
 - `KeyboardInterrupt` (Ctrl-C) calls the same `cancel()` path: set the event and close the response, print the cancelled sentence, and exit 130. With the 5 s socket timeout and the closed response, a blocked read returns promptly; a blocked-read test asserts the command finishes without waiting for the download to complete.
-- `KeyboardInterrupt` during the install phase cannot be cancelled. The fixed interrupted-install sentence is true for both outcomes because the publish commits as a set: an interrupt mid-publish rolls back on any `BaseException` and re-raises (previous meshes restored, new meshes removed), while an interrupt during backup cleanup leaves the complete new set (leftover backups are reconciled on the next install because the mesh file exists). The library never keeps a mix.
+- `KeyboardInterrupt` during the install phase cannot be cancelled. The publish commits as a set: an interrupt mid-publish rolls back on any `BaseException` and re-raises (previous meshes restored, new meshes removed), while an interrupt during backup cleanup leaves the complete new set (leftover backups are reconciled on the next install because the mesh file exists). Because an interrupt can even land inside the rollback, the CLI sentence does not promise either outcome; it asks the user to re-run the download and check the catalog.
 - No progress bar and no per-chunk output; nothing about the URL, proxy, signed query, or paths is printed.
 - Tests use the private `_download_from` with a test transport; the parser takes no URL argument.
 
@@ -204,16 +204,16 @@ New workflow `.github/workflows/phantom-pack-release.yml`. It attaches assets **
 
 - Triggers: **`workflow_dispatch` only** for the attach job, with a required `tag` input. GitHub does not trigger workflows for `created`/`edited`/`deleted` on draft releases, so a `release: created` trigger cannot attach to a draft and is not used. The maintainer runs this dispatch while the release is a draft. The read-only verification job also runs on `release: types: [published]`.
 - **Explicitly skip prereleases**: query the release and refuse when `isPrerelease == true`. No prerelease pack.
-- Tag policy: the tag must match `^v[0-9]+\.[0-9]+\.[0-9]+$` exactly, the git tag must exist, its commit must be on `main`, and the newest `ci.yml` run for that commit must be completed and successful (an earlier success does not excuse a later failed or still-queued run). Also assert `tag == "v" + <pyproject version>` so the asset name and URL cannot disagree. If the draft was created before the tag was pushed, fail with a "push the tag, then re-run" message.
+- Tag policy: the tag must match `^v[0-9]+\.[0-9]+\.[0-9]+$` exactly, be checked out as the fully qualified `refs/tags/<tag>` (never a same-named branch), resolve through `refs/tags/<tag>^{commit}` to a commit on `main`, and the newest `ci.yml` run for that commit must be completed and successful (an earlier success does not excuse a later failed or still-queued run). Also assert `tag == "v" + <pyproject version>` so the asset name and URL cannot disagree. If the draft was created before the tag was pushed, fail with a "push the tag, then re-run" message.
 - Query the release and require `isDraft == true` before attaching. Publication is the separate opt-in step below, not part of the default attach path.
 - Checkout with `persist-credentials: false`. Pin every action by SHA.
 - Least privilege: `contents: read` at workflow level; `contents: write` only on the attach job and the separate public-verification job does not need it.
 - Carry over `release.yml`'s privacy gates before building: `python scripts/check_sensitive_content.py --require-approved-assets`, `python scripts/check_ignored_asset_files.py --strict`, and `python scripts/run_semgrep_privacy.py`, using the locked `dev` extra.
 - Build and verify: `scripts/build_phantom_pack.py --check`, then build the asset into `out/` and run `scripts/build_phantom_pack.py --verify out/<asset>` against the committed pin. `--verify` calls the installer's own validate-only gate, `phantom_pack_install.validate_phantom_pack()`, so it applies exactly the install rules without writing to the library: the archive-stream caps (size, EOCD, central directory, trailing data), the capped member reads (manifest included, 256 KiB), the member-metadata rules (stored/deflated only, no links, no encryption), the pin — checked before any STL member is decompressed — and every member's listed size and SHA-256. `--verify` keeps its own fixed-sentence error handling (pin mismatch vs. unverifiable), so a truncated, substituted, or malformed pack fails before publication.
-- Attach without clobber: inspect `gh release view <tag> --json assets` first. If the asset is absent, `gh release upload <tag> <asset> <asset>.sha256` **without `--clobber`**. If it exists, fetch it with authenticated `gh release download <tag> --pattern <asset>` and compare bytes (or the API digest). Identical bytes are an idempotent success; different bytes fail loudly and the workflow refuses to overwrite. Never `--clobber`. The builder fixes every zip timestamp, mode, and deflate level, so a re-dispatch rebuilds a byte-identical asset and the comparison is meaningful.
+- Attach without clobber: inspect `gh release view <tag> --json assets` first. If the asset is absent, upload the zip alone; the checksum is handled in a second, independently checked step after re-reading the asset list, so a fresh upload is never retried from a stale list. If the asset exists, fetch it with authenticated `gh release download <tag> --pattern <asset>`, run `--verify` on it, and require its manifest digest (`--manifest-sha256`) to equal the rebuilt pack's. A rebuild can differ byte-for-byte across Python or zlib builds, so content equivalence is the check, not `cmp`. Never `--clobber`. The published `.sha256` always describes the published bytes: when the zip already existed, the checksum is recomputed from the existing asset (and an existing sidecar is compared to that value); a missing sidecar is uploaded from the existing asset, not from the rebuild.
 - **Pre-publish verification uses the authenticated draft asset.** A draft's assets are not publicly downloadable, so fetch the just-attached asset with `gh release download <tag> --pattern <asset> --dir out/verify` and run `--verify` on that file. This proves the attached bytes match the committed pin before publication.
 - Publication happens only after the pack, macOS zips, and any other assets are attached. By default the maintainer publishes the draft; a manual dispatch may set `publish_after_attach=true` to run `gh release edit <tag> --draft=false` after verification. A published immutable release cannot gain assets, so attaching after publication is not a supported path.
-- **Separate read-only post-publish job.** Add a second job that re-downloads the public versioned URL with `curl -fsSL --proto '=https' --tlsv1.2` into `out/`, polling with exponential backoff (for example 2, 4, 8, 16, 32 s, five attempts), runs `--verify` against the committed pin, and fails loudly. It never uploads and needs no `contents: write`. It runs on `release: types: [published]` (skipping prereleases) and, because GitHub does not emit workflow events for a release published with `GITHUB_TOKEN`, also in the dispatch run itself after `publish_after_attach`; that run checks out the released tag and takes the tag name from `inputs.tag`.
+- **Separate read-only post-publish job.** Add a second job that re-downloads the public versioned URL with `scripts/fetch_public_pack.py`, which follows redirects hop by hop against the same `PACK_REDIRECT_HOSTS` set the app uses, refuses any other host, caps the hops, and bounds each of five attempts, then runs `--verify` against the committed pin and fails loudly. It never uploads and needs no `contents: write`. It runs on `release: types: [published]` (skipping prereleases) and, because GitHub does not emit workflow events for a release published with `GITHUB_TOKEN`, also in the dispatch run itself after `publish_after_attach`; that run checks out the released tag by its fully qualified `refs/tags/…` name and takes the tag name from `inputs.tag`.
 - The job is cheap (one ~40 MB upload) and runs for every stable release; a missing asset is a user-facing 404, so do not make it conditional on mesh changes.
 - Update `dev-docs/RELEASES_AND_DISTRIBUTION.md:52-58` so the release checklist runs the pack build/pin refresh, expects the new asset on the draft, and says that a per-release pack does not imply new meshes.
 - Release notes name all four: the in-app download, the manual `…zip` asset, the offline fallback (installed meshes and local zip), and that the pack is optional data.
@@ -224,7 +224,7 @@ New workflow `.github/workflows/phantom-pack-release.yml`. It attaches assets **
 |---|---|
 | `pyproject.toml` | Promote `certifi` from the `gui`/`gui-native` extras to core `dependencies`; `uv lock`. Update license/notices if the checker requires it. |
 | `src/guiskindose/phantom_pack_release.py` | New. Repository slug, asset/tag templates, URL builder, redirect host set, version guard. |
-| `src/guiskindose/phantom_pack_download.py` | New. TLS context, redirect handler, streaming download, progress object, cancel/close, installer handoff, fixed errors. Public API with no URL or insecure flag; private `_download_from`. |
+| `src/guiskindose/phantom_pack_download.py` | New. TLS context, redirect handler (each hop checked, no redirect body read), streaming download, progress object, cancel/interrupt, installer handoff, fixed errors. Public API with no URL or insecure flag; private `_download_from`. |
 | `src/guiskindose/phantom_pack_install.py` | Export the compressed-size cap as a public constant (keep the private alias for compatibility). Add `validate_phantom_pack()` as the single validate-only gate (`--verify` calls it; `install_phantom_pack()` validates through it too) and make the member-metadata check public (`validate_pack_member_metadata`). No change for accepted packs. |
 | `src/guiskindose/phantom_library.py` | Add `missing_clinical_stems()` next to the installed-stem query. |
 | `src/guiskindose/phantom_pack_cli.py` | Add `run_cli_phantom_pack_download()` and a flag-presence helper. |
@@ -241,7 +241,8 @@ New workflow `.github/workflows/phantom-pack-release.yml`. It attaches assets **
 | `dev-docs/glossary.json` | Extend the `phantom pack` entry with the release download. |
 | `packaging/portable/guiskindose.spec` | Collect `certifi` CA data in the frozen app. |
 | `packaging/portable/selfcheck.py` | Report `certifi_ca_bundle` as a boolean; never the path. |
-| `scripts/build_phantom_pack.py` | Add `--verify PATH`; optional `--update-pin` deferred. |
+| `scripts/build_phantom_pack.py` | Add `--verify PATH` and `--manifest-sha256 PATH`; optional `--update-pin` deferred. |
+| `scripts/fetch_public_pack.py` | New. Follows approved redirect hops with the app's own host set, bounds each attempt, and writes the asset only when complete. Used by the public verification job. |
 | `.github/workflows/phantom-pack-release.yml` | New draft-release attach-and-verify workflow plus read-only public re-check on publication. |
 | `dev-docs/RELEASES_AND_DISTRIBUTION.md` | Draft-release checklist, per-release pack note, distribution table. |
 | `dev-docs/plans/PORTABLE_APP_PLAN.md` | Tick Phase 3 boxes only as behavior lands; link this plan from the Phase 3 heading. |
@@ -309,7 +310,10 @@ Use `ThreadingHTTPServer` instances bound to `127.0.0.1:0` (the pattern in `test
 - **Lying oversize:** a small `Content-Length` with a body past the cap is stopped mid-stream; fixed oversize sentence; no library write.
 - **Truncated body:** the server declares more than it sends and closes; fixed incomplete sentence; no library write.
 - **Spool write failure:** a spool whose `write` raises `OSError` (rolled to a full or read-only disk) maps to the fixed storage sentence, not a raw `OSError`; no library write.
-- **Cancel latency:** a transport read blocks on an event; `cancel()` (which closes the response) makes `_download_from` return within about one second, not the 5 s timeout. No install runs, and the spool is closed.
+- **Cancel latency:** a transport read blocks on an event; `cancel()` interrupts the socket (or closes a double with no socket) so the read returns within about one second, not the 5 s timeout. No install runs, and the spool is closed.
+- **Cancel wins over a short body:** a cancel that lands after the last chunk but before the declared-length comparison reports the cancelled sentence, not "did not finish".
+- **Cancel does not close the response:** with a real socketpair under the response, `cancel()` shuts the socket down (the blocked reader wakes) and leaves the final close to the worker.
+- **Redirect follow reads no body:** following an allowed hop closes the intermediate response without reading it, keeps the signed query, and refuses a disallowed host before opening it.
 - **Redirect with a signed query:** server A returns a GitHub-shaped 302 to `https://release-assets.githubusercontent.com/...?...X-Amz-Signature=…`; server B serves the pack. The request to B keeps the query intact, and captured logs at DEBUG contain neither the signature value nor `X-Amz-Signature`. A 302 to `https://evil.example/` stops with the refused sentence and never opens the second connection.
 - **Pin mismatch:** serve a valid zip whose manifest hashes to a different value; the installer raises the Phase 2 pin sentence; the library is unchanged.
 - **Tampered member:** flip one STL byte; the member hash fails; the library is unchanged.
@@ -323,6 +327,7 @@ Follow `tests/gui/test_phantom_pack_settings.py` (temp shipped dir, temp library
 - Pressing download with a stub worker runs the progress timer, then installs and flips the rows to Installed without a restart.
 - Cancel sets the event, shows the cancelling text, then the cancelled sentence; rows and library are unchanged.
 - **Cancel is refused once install starts:** with the control in its install phase, `cancel()` leaves the control uncancelled and the caption alone, and the poll reports "Installing phantom meshes…" with the cancel button disabled.
+- **An accepted cancel keeps the caption:** after `cancel()` is accepted, polling progress must not overwrite "Cancelling download…" until the worker returns.
 - A failed download leaves rows unchanged and relabels the button Retry; retry with a good stub succeeds.
 - A storage failure shows the fixed storage sentence in the status label and notification, not a raw error.
 - **Busy survives reload:** start a blocked download, construct a second controller (simulating a page reload), and invoke retry. It shows `download_busy`, starts no second worker, and does not report a failure. Release the first worker; the next retry succeeds.
@@ -350,6 +355,13 @@ Follow `tests/gui/test_phantom_pack_settings.py` (temp shipped dir, temp library
 
 - **KeyboardInterrupt mid-publish rolls back:** interrupt on the third publish; the mesh this install added is removed, the replaced mesh comes back, and no `.incoming-*` stage or `*.backup-*` artifact remains. The interrupt is re-raised, and the fixed installer sentence still covers `OSError`.
 - **KeyboardInterrupt during backup cleanup keeps the new set:** interrupt after one backup is deleted; both meshes are the complete new set (never a mix), one backup is left over, and the next install reconciles it (the mesh exists, so the backup is removed) with no artifacts left.
+- **Interrupt immediately after the real rename:** rollback state is recorded before the rename, so an interrupt after a replaced mesh's rename restores it, and after an added mesh's rename removes it; no artifacts remain.
+
+### `tests/fetch_public_pack` (new `tests/unittests/test_fetch_public_pack.py`)
+
+- The fetcher follows an allowed redirect, keeps the signed query, and passes a finite per-request timeout.
+- A redirect to any host outside `PACK_REDIRECT_HOSTS` fails before a second request.
+- The hop limit stops a redirect chain, transport errors retry with backoff, and a start URL outside the release host is refused before any request.
 
 ### `tests/unittests/test_build_phantom_pack.py` (extend)
 
@@ -357,6 +369,8 @@ Follow `tests/gui/test_phantom_pack_settings.py` (temp shipped dir, temp library
 - `--verify` rejects a member whose size or SHA-256 disagrees with the manifest, and rejects a missing or extra member.
 - `--verify` goes through `validate_phantom_pack`: it rejects a manifest over the 256 KiB cap (via the member cap, not the parser), a manifest member with unsupported compression, trailing data, an oversized stream, an over-counted EOCD, and a decompression error, each with the fixed sentence.
 - `validate_phantom_pack` returns a plan (stems plus the shipped-skip count) and never takes or touches a library path.
+- The wrong-pin test spies on `ZipFile.open` and proves the STL member is never opened, and a `_open_pack_zip` spy proves the size and entry-count preflights reject an otherwise valid archive before it is opened.
+- `--manifest-sha256` prints the canonical digest of an existing pack without a path and returns 1 for an unreadable file.
 
 ### Verification commands
 
@@ -366,6 +380,7 @@ uv run --extra dev --extra gui --locked pytest \
   tests/unittests/test_phantom_pack_download.py \
   tests/unittests/test_phantom_pack_install.py \
   tests/unittests/test_phantom_pack_cli.py \
+  tests/unittests/test_fetch_public_pack.py \
   tests/gui/test_gui_phantom_pack_download.py \
   tests/gui/test_phantom_pack_settings.py \
   tests/gui/test_phantom_preview_download.py

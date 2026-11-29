@@ -217,6 +217,24 @@ async def test_storage_failure_shows_the_fixed_sentence(
     assert installed == []
 
 
+def test_poll_keeps_the_cancelling_caption_after_an_accepted_cancel(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from guiskindose.phantom_pack_download import DownloadProgress
+
+    installed: list[InstallResult] = []
+    controller, status, _button, _progress, _notes, _timer = _controller(monkeypatch, tmp_path, installed)
+    controller._control = DownloadControl()  # type: ignore[attr-defined]
+    download_progress = DownloadProgress()
+    download_progress.update(received=5, total=10)
+    controller._progress = download_progress  # type: ignore[attr-defined]
+    controller.cancel()
+    assert "Cancelling" in status.text
+    controller._poll()
+    assert "Cancelling" in status.text
+    assert "Downloading" not in status.text
+
+
 def test_catalog_complete_hides_both_actions(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from guiskindose.gui.tabs import _phantom_catalog as catalog
     from guiskindose.phantom_mesh_names import _CLINICAL_SORT_ORDER, _PREVIEW_REDUCED_SUFFIXES

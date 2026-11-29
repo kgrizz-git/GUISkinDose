@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import http.client
 import logging
+import socket
 import ssl
 import tempfile
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
@@ -114,7 +116,7 @@ class DownloadControl:
     def __init__(self) -> None:
         self._event = threading.Event()
         self._lock = threading.Lock()
-        self._closer: Callable[[], None] | None = None
+        self._interrupter: Callable[[], None] | None = None
         self._install_started = False
 
     @property
@@ -129,16 +131,16 @@ class DownloadControl:
             self._install_started = True
             return True
 
-    def bind_response(self, closer: Callable[[], None] | None) -> None:
-        """Register the response's close callable; close immediately if already cancelled."""
+    def bind_response(self, interrupter: Callable[[], None] | None) -> None:
+        """Register the callable that wakes a blocked read; call it at once if already cancelled."""
         with self._lock:
-            self._closer = closer
+            self._interrupter = interrupter
             cancelled = self._event.is_set()
-        if cancelled and closer is not None:
-            _close_quietly(closer)
+        if cancelled and interrupter is not None:
+            _close_quietly(interrupter)
 
     def cancel(self) -> bool:
-        """Set the flag and close the live response, unless the install has begun.
+        """Set the flag and interrupt the live response, unless the install has begun.
 
         Returns ``True`` when the request was accepted, ``False`` when the
         install already owns the control and cannot be stopped.
@@ -147,9 +149,9 @@ class DownloadControl:
             if self._install_started:
                 return False
             self._event.set()
-            closer = self._closer
-        if closer is not None:
-            _close_quietly(closer)
+            interrupter = self._interrupter
+        if interrupter is not None:
+            _close_quietly(interrupter)
         return True
 
 
@@ -158,6 +160,32 @@ def _close_quietly(closer: Callable[[], None]) -> None:
         closer()
     except Exception:
         return
+
+
+def _response_socket(response: Any) -> socket.socket | None:
+    """Return the socket under a urllib response, if one is reachable."""
+    fp = getattr(response, "fp", None)
+    raw = getattr(fp, "raw", None)
+    sock = getattr(raw, "_sock", None)
+    return sock if isinstance(sock, socket.socket) else None
+
+
+def _interrupt_response(response: Any) -> None:
+    """Wake a blocked read without closing the response from the cancelling thread.
+
+    ``HTTPResponse.close()`` is not documented as safe while another thread is
+    reading. A best-effort ``shutdown`` on the underlying socket unblocks the
+    reader; the worker keeps ownership of the final close. Only a response with
+    no reachable socket (test doubles) falls back to ``close()``.
+    """
+    sock = _response_socket(response)
+    if sock is not None:
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+            return
+        except OSError:
+            pass
+    _close_quietly(response.close)
 
 
 class _Transport(Protocol):
@@ -184,6 +212,45 @@ class _PinnedRedirectHandler(urllib.request.HTTPRedirectHandler):
         if not is_allowed_redirect_url(newurl):
             raise PhantomPackDownloadError(DOWNLOAD_REDIRECT_REFUSED)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+    def http_error_302(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+    ) -> Any:
+        """Follow one allowed hop without reading the intermediate body.
+
+        urllib's own handler calls ``fp.read()`` first, which would buffer an
+        unbounded redirect body; close it instead. The host check and hop limit
+        match the stdlib handler.
+        """
+        newurl = headers.get("location") or headers.get("uri")
+        if not newurl:
+            return None
+        target = urllib.parse.urljoin(req.full_url, newurl)
+        if not is_allowed_redirect_url(target):
+            raise PhantomPackDownloadError(DOWNLOAD_REDIRECT_REFUSED)
+        visited = getattr(req, "redirect_dict", None)
+        if visited is None:
+            visited = {}
+            req.redirect_dict = visited
+        if visited.get(target, 0) >= self.max_repeats or len(visited) >= self.max_redirections:
+            raise urllib.error.HTTPError(req.full_url, code, "redirect limit reached", headers, fp)
+        visited[target] = visited.get(target, 0) + 1
+        new_request = self.redirect_request(req, fp, code, msg, headers, target)
+        if new_request is None:
+            return None
+        new_request.redirect_dict = visited
+        _close_quietly(fp.close)
+        return self.parent.open(new_request, timeout=getattr(req, "timeout", None))
+
+    http_error_301 = http_error_302
+    http_error_303 = http_error_302
+    http_error_307 = http_error_302
+    http_error_308 = http_error_302
 
 
 def _tls_context() -> ssl.SSLContext:
@@ -265,6 +332,13 @@ def _read_chunk(response: Any, *, control: DownloadControl) -> bytes:
             raise PhantomPackDownloadCancelled(DOWNLOAD_CANCELLED) from exc
         safe_error_event(_LOG, _OPERATION, exc)
         raise PhantomPackDownloadError(DOWNLOAD_INCOMPLETE) from None
+    except Exception as exc:
+        # A cancel shuts the socket down from another thread. ``SSLSocket.shutdown``
+        # clears its TLS object, so a read racing it can fail with an arbitrary
+        # error (for example AttributeError). After a cancel that is still a cancel.
+        if control.cancelled:
+            raise PhantomPackDownloadCancelled(DOWNLOAD_CANCELLED) from exc
+        raise
 
 
 def _copy_chunks(
@@ -307,9 +381,13 @@ def _read_body(
     if total is not None and total > MAX_COMPRESSED_PACK_BYTES:
         raise PhantomPackDownloadError(DOWNLOAD_TOO_LARGE)
     progress.update(total=total)
-    control.bind_response(response.close)
+    control.bind_response(lambda: _interrupt_response(response))
     try:
         received = _copy_chunks(response, spool, control=control, progress=progress)
+        # A cancel that lands after the last chunk must win over a short-body
+        # report; otherwise the user sees "did not finish" for their own cancel.
+        if control.cancelled:
+            raise PhantomPackDownloadCancelled(DOWNLOAD_CANCELLED)
         if total is not None and received != total:
             raise PhantomPackDownloadError(DOWNLOAD_INCOMPLETE)
     finally:

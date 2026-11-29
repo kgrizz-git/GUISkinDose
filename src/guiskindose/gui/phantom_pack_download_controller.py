@@ -88,6 +88,7 @@ class PhantomPackDownloadController:
         self._timer_factory = timer_factory
         self._control: DownloadControl | None = None
         self._progress: DownloadProgress | None = None
+        self._cancelling = False
 
     async def start(self) -> None:
         """Start a download, or report the busy sentence while another drains."""
@@ -112,6 +113,7 @@ class PhantomPackDownloadController:
             result = await asyncio.shield(worker)
         except asyncio.CancelledError:
             control.cancel()
+            self._cancelling = True
             self._status_label.set_text(copy_text("settings.phantom_catalog.download_cancelling"))
             raise
         except PhantomPackDownloadCancelled:
@@ -152,11 +154,15 @@ class PhantomPackDownloadController:
             self._cancel_button.disable()
             self._status_label.set_text(copy_text("settings.phantom_catalog.download_installing"))
             return
+        self._cancelling = True
         self._cancel_button.disable()
         self._status_label.set_text(copy_text("settings.phantom_catalog.download_cancelling"))
 
     def _poll(self) -> None:
         if self._progress is None:
+            return
+        if self._cancelling:
+            # An accepted cancel owns the caption until the worker returns.
             return
         received, total, phase = self._progress.snapshot()
         if phase == "installing":
@@ -177,6 +183,7 @@ class PhantomPackDownloadController:
         self._status_label.set_text(copy_text("settings.phantom_catalog.download_progress_unknown"))
 
     def _set_running(self) -> None:
+        self._cancelling = False
         self._button.disable()
         self._button.set_text(copy_text("settings.phantom_catalog.download_button"))
         self._cancel_button.enable()

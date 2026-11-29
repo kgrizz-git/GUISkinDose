@@ -280,6 +280,105 @@ def test_redirect_handler_keeps_the_signed_query() -> None:
     assert result.full_url == target
 
 
+def test_redirect_handler_closes_the_intermediate_body_without_reading() -> None:
+    import urllib.request
+
+    class _Fp:
+        closed = False
+
+        def read(self, *_args: object, **_kwargs: object) -> bytes:
+            raise AssertionError("the redirect body must not be read")
+
+        def close(self) -> None:
+            self.closed = True
+
+    class _Parent:
+        def __init__(self) -> None:
+            self.urls: list[str] = []
+
+        def open(self, request: urllib.request.Request, timeout: float | None = None) -> object:
+            del timeout
+            self.urls.append(request.full_url)
+            return "followed"
+
+    handler = _PinnedRedirectHandler()
+    parent = _Parent()
+    handler.parent = parent  # type: ignore[assignment]
+    fp = _Fp()
+    headers = Message()
+    headers["Location"] = "https://release-assets.githubusercontent.com/pack.zip?X-Amz-Signature=abc"
+    result = handler.http_error_302(urllib.request.Request(_RELEASE_URL), fp, 302, "Found", headers)
+    assert result == "followed"
+    assert fp.closed is True
+    assert parent.urls == ["https://release-assets.githubusercontent.com/pack.zip?X-Amz-Signature=abc"]
+
+
+def test_redirect_handler_refuses_a_disallowed_host_when_following() -> None:
+    import urllib.request
+
+    class _Fp:
+        closed = False
+
+        def read(self, *_args: object, **_kwargs: object) -> bytes:
+            raise AssertionError("the redirect body must not be read")
+
+        def close(self) -> None:
+            self.closed = True
+
+    class _Parent:
+        def open(self, *_args: object, **_kwargs: object) -> object:
+            raise AssertionError("must not follow a refused redirect")
+
+    handler = _PinnedRedirectHandler()
+    handler.parent = _Parent()  # type: ignore[assignment]
+    fp = _Fp()
+    headers = Message()
+    headers["Location"] = "https://evil.example/pack.zip"
+    with pytest.raises(PhantomPackDownloadError):
+        handler.http_error_302(urllib.request.Request(_RELEASE_URL), fp, 302, "Found", headers)
+    assert fp.closed is False
+
+
+def test_pinned_redirect_handler_follows_a_loopback_redirect(monkeypatch: pytest.MonkeyPatch) -> None:
+    import http.server
+    import threading
+    import urllib.request
+
+    from guiskindose import phantom_pack_download as download
+
+    class _Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path == "/start":
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/final")
+                self.send_header("Content-Length", "5")
+                self.end_headers()
+                self.wfile.write(b"xxxxx")
+                return
+            body = b"pack"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args: object) -> None:
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        monkeypatch.setattr(download, "is_allowed_pack_url", lambda url: url.startswith("http://127.0.0.1:"))
+        monkeypatch.setattr(download, "is_allowed_redirect_url", lambda url: url.startswith("http://127.0.0.1:"))
+        opener = urllib.request.build_opener(download._PinnedRedirectHandler())
+        start = f"http://127.0.0.1:{server.server_port}/start"
+        with opener.open(start, timeout=5) as response:
+            assert response.read() == b"pack"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_signed_redirect_query_is_preserved_and_not_logged(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -403,6 +502,56 @@ def test_cancel_during_install_is_refused_not_reported(
     assert result.installed == 1
 
 
+def test_cancel_interrupts_the_socket_without_closing_the_response() -> None:
+    import socket
+    from types import SimpleNamespace
+
+    from guiskindose.phantom_pack_download import _interrupt_response
+
+    reader, writer = socket.socketpair()
+    try:
+        response = SimpleNamespace(
+            fp=SimpleNamespace(raw=SimpleNamespace(_sock=reader)),
+            closed=False,
+        )
+        response.close = lambda: setattr(response, "closed", True)
+        control = DownloadControl()
+        control.bind_response(lambda: _interrupt_response(response))
+        assert control.cancel() is True
+        # The shutdown wakes the reader (EOF at the peer) and leaves the final
+        # close to the worker that owns the response.
+        assert response.closed is False
+        writer.settimeout(1.0)
+        assert writer.recv(1) == b""
+    finally:
+        reader.close()
+        writer.close()
+
+
+def test_cancel_before_the_short_body_check_reports_cancelled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from guiskindose import phantom_pack_download as download
+
+    raw, pin = _pack()
+    control = DownloadControl()
+    original = download._copy_chunks
+
+    def _copy_then_cancel(response, spool, *, control, progress):
+        received = original(response, spool, control=control, progress=progress)
+        control.cancel()
+        return received
+
+    monkeypatch.setattr(download, "_copy_chunks", _copy_then_cancel)
+    # The body is shorter than the declared length, so the short-body check
+    # would fire; the accepted cancel must win instead.
+    body = raw[:-10]
+    response = _Response(body, headers={"Content-Length": str(len(raw))})
+    with pytest.raises(PhantomPackDownloadCancelled) as info:
+        _download(response, tmp_path=tmp_path, pin=pin, control=control)
+    assert str(info.value) == DOWNLOAD_CANCELLED
+
+
 def test_malformed_content_length_still_hits_the_streaming_cap(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -458,3 +607,29 @@ def test_spool_write_failure_is_mapped_to_the_storage_sentence(
         )
     assert str(info.value) == DOWNLOAD_STORAGE_FAILED
     assert not library.exists()
+
+
+def test_read_racing_a_cancel_maps_any_error_to_cancelled() -> None:
+    """SSLSocket.shutdown clears its TLS object, so a racing read may raise AttributeError."""
+    from guiskindose import phantom_pack_download as download
+
+    control = DownloadControl()
+
+    class _Racing:
+        def read(self, _size: int) -> bytes:
+            control.cancel()
+            raise AttributeError("'NoneType' object has no attribute 'read'")
+
+    with pytest.raises(download.PhantomPackDownloadCancelled):
+        download._read_chunk(_Racing(), control=control)
+
+
+def test_unexpected_read_error_without_cancel_is_not_swallowed() -> None:
+    from guiskindose import phantom_pack_download as download
+
+    class _Broken:
+        def read(self, _size: int) -> bytes:
+            raise AttributeError("boom")
+
+    with pytest.raises(AttributeError):
+        download._read_chunk(_Broken(), control=DownloadControl())

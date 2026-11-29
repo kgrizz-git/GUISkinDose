@@ -344,6 +344,54 @@ def test_keyboard_interrupt_during_cleanup_keeps_the_complete_new_set(
     assert not any(library.glob(".incoming-*"))
 
 
+def _interrupt_after_replace(call_number: int):
+    """Return a Path.replace replacement that raises KeyboardInterrupt after *call_number* real renames."""
+    calls = {"count": 0}
+    original = Path.replace
+
+    def _replace(self: Path, target: Path) -> None:
+        calls["count"] += 1
+        original(self, target)
+        if calls["count"] == call_number:
+            raise KeyboardInterrupt
+
+    return _replace
+
+
+def test_keyboard_interrupt_immediately_after_replace_restores_the_replaced_mesh(tmp_path: Path) -> None:
+    shipped = tmp_path / "shipped"
+    library = tmp_path / "library"
+    shipped.mkdir()
+    library.mkdir()
+    old_body = b"solid old\nendsolid old\n"
+    (library / "senior_male.stl").write_bytes(old_body)
+    files = {"senior_male": tiny_stl_body()}
+    manifest = manifest_for_files(files)
+
+    # The interrupt lands after the real rename and before the publish returns,
+    # so the rollback state must already have been recorded.
+    with patch.object(Path, "replace", _interrupt_after_replace(1)), pytest.raises(KeyboardInterrupt):
+        _install(pack_zip_bytes(manifest, files), shipped=shipped, library=library, manifest=manifest)
+    assert (library / "senior_male.stl").read_bytes() == old_body
+    assert not any(library.glob("*.backup-*"))
+    assert not any(library.glob(".incoming-*"))
+
+
+def test_keyboard_interrupt_immediately_after_replace_removes_the_added_mesh(tmp_path: Path) -> None:
+    shipped = tmp_path / "shipped"
+    library = tmp_path / "library"
+    shipped.mkdir()
+    library.mkdir()
+    files = {"senior_male": tiny_stl_body()}
+    manifest = manifest_for_files(files)
+
+    with patch.object(Path, "replace", _interrupt_after_replace(1)), pytest.raises(KeyboardInterrupt):
+        _install(pack_zip_bytes(manifest, files), shipped=shipped, library=library, manifest=manifest)
+    assert not (library / "senior_male.stl").exists()
+    assert not any(library.glob("*.backup-*"))
+    assert not any(library.glob(".incoming-*"))
+
+
 def test_failure_logs_contain_no_paths(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)
     shipped = tmp_path / "shipped"

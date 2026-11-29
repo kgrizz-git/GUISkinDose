@@ -322,20 +322,32 @@ def _publish_staged_file(
     destination: Path,
     *,
     backups: dict[Path, Path | None],
+    added: list[Path],
 ) -> None:
-    """Move a staged STL over *destination* atomically, keeping a backup of any existing file in *backups* for rollback."""
+    """Move a staged STL over *destination*, recording rollback state before the rename.
+
+    Recording first means an interrupt immediately after ``replace()`` is still
+    undone: a replaced mesh has its backup, and a new mesh is in *added*.
+    """
     backup: Path | None = None
     if destination.exists():
         backup = _create_publish_backup(destination)
+        backups[destination] = backup
+    else:
+        backups[destination] = None
+        added.append(destination)
     try:
         stage_file.replace(destination)
     except OSError:
-        # The original mesh is still in place, so only this install's backup goes.
-        if backup is not None:
+        # The original mesh is still in place, so forget this attempt and drop
+        # only this install's backup.
+        backups.pop(destination, None)
+        if backup is None:
+            added.remove(destination)
+        else:
             backup.unlink(missing_ok=True)
         raise
     _chmod_best_effort(destination, 0o600)
-    backups[destination] = backup
 
 
 def _restore_backup(dest: Path, backup: Path | None, added: list[Path]) -> None:
@@ -516,10 +528,7 @@ def _publish_all(
         staged = stage_dir / f"{stem}.stl"
         staged.write_bytes(body)
         destination = library_root / f"{stem}.stl"
-        was_new = not destination.exists()
-        _publish_staged_file(staged, destination, backups=backups)
-        if was_new:
-            added.append(destination)
+        _publish_staged_file(staged, destination, backups=backups, added=added)
     for child in sorted(stage_dir.iterdir(), key=lambda p: p.name):
         child.unlink(missing_ok=True)
     stage_dir.rmdir()

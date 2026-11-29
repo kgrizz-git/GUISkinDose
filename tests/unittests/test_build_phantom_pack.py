@@ -129,6 +129,8 @@ def test_verify_mode_rejects_missing_and_extra_members(tmp_path: Path, monkeypat
 
 
 def test_verify_checks_the_pin_before_members(tmp_path: Path, monkeypatch, capsys) -> None:
+    import zipfile
+
     from scripts.build_phantom_pack import verify_pack_zip
     from tests.unittests.phantom_pack_test_helpers import manifest_for_files, pack_zip_bytes, tiny_stl_body
 
@@ -139,10 +141,20 @@ def test_verify_checks_the_pin_before_members(tmp_path: Path, monkeypatch, capsy
     # the run before anything is decompressed.
     pack.write_bytes(pack_zip_bytes(manifest, {"senior_male": body + b"#" * 64}))
     monkeypatch.setattr("guiskindose.phantom_pack_pin.EXPECTED_PHANTOM_PACK_SHA256", "0" * 64)
+    opened: list[str] = []
+    original_open = zipfile.ZipFile.open
+
+    def _tracking_open(self, name, *args, **kwargs):
+        opened.append(name.filename if isinstance(name, zipfile.ZipInfo) else str(name))
+        return original_open(self, name, *args, **kwargs)
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", _tracking_open)
     assert verify_pack_zip(pack, app_version="1.1.1") == 1
     err = capsys.readouterr().err
     assert "pin mismatch" in err
     assert "members" not in err
+    assert "manifest.json" in opened
+    assert "senior_male.stl" not in opened
 
 
 def test_verify_mode_rejects_unsupported_compression(tmp_path: Path, monkeypatch, capsys) -> None:
@@ -262,9 +274,13 @@ def test_validate_caps_the_manifest_member_read() -> None:
     from guiskindose.phantom_pack import PhantomPackError
     from guiskindose.phantom_pack_install import validate_phantom_pack
 
-    raw = _zip_with_raw_manifest(b"{" * (MAX_MANIFEST_BYTES + 1))
-    # The member cap rejects it while streaming; the manifest parser, which would
-    # say the manifest is unsupported, is never reached.
+    raw = _zip_with_raw_manifest(
+        b"{" * (MAX_MANIFEST_BYTES + 1),
+        compression=zipfile.ZIP_STORED,
+    )
+    # Stored, so the ratio cap cannot fire first and the size cap is the reason;
+    # the manifest parser, which would say the manifest is unsupported, is never
+    # reached.
     source = io.BytesIO(raw)
     with pytest.raises(PhantomPackError, match="archive is not valid"):
         validate_phantom_pack(source, expected_manifest_sha256="0" * 64, app_version="1.1.1")
@@ -282,9 +298,46 @@ def test_validate_rejects_a_manifest_member_with_bad_metadata() -> None:
         validate_phantom_pack(source, expected_manifest_sha256="0" * 64, app_version="1.1.1")
 
 
+def _with_eocd_entry_count(raw: bytes, count: int) -> bytes:
+    """Return an otherwise valid archive whose EOCD entry counts claim *count* members."""
+    index = raw.rfind(b"PK\x05\x06")
+    assert index >= 0
+    patched = bytearray(raw)
+    patched[index + 8 : index + 10] = count.to_bytes(2, "little")
+    patched[index + 10 : index + 12] = count.to_bytes(2, "little")
+    return bytes(patched)
+
+
+def test_preflight_failures_never_open_the_archive(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    from guiskindose import phantom_pack_install as install_mod
+    from guiskindose.phantom_pack import PhantomPackError
+    from tests.unittests.phantom_pack_test_helpers import manifest_for_files, pack_zip_bytes, tiny_stl_body
+
+    opened: list[object] = []
+
+    def _spy(source: object) -> None:
+        opened.append(source)
+        raise AssertionError("the archive must not be opened")
+
+    monkeypatch.setattr(install_mod, "_open_pack_zip", _spy)
+    body = tiny_stl_body()
+    manifest = manifest_for_files({"senior_male": body}, app_version="1.1.1")
+    valid = pack_zip_bytes(manifest, {"senior_male": body})
+    too_many_entries = _with_eocd_entry_count(valid, 129)
+    for stream in (cast("IO[bytes]", _OversizedStream()), io.BytesIO(too_many_entries)):
+        with pytest.raises(PhantomPackError, match="archive is not valid"):
+            install_mod.validate_phantom_pack(
+                stream,
+                expected_manifest_sha256=manifest_sha256(manifest),
+                app_version="1.1.1",
+            )
+    assert opened == []
+
+
 def test_validate_applies_the_installer_archive_stream_checks() -> None:
     import io
-    import struct
 
     from guiskindose.phantom_pack import PhantomPackError
     from guiskindose.phantom_pack_install import validate_phantom_pack
@@ -294,14 +347,8 @@ def test_validate_applies_the_installer_archive_stream_checks() -> None:
     manifest = manifest_for_files({"senior_male": body}, app_version="1.1.1")
     pin = manifest_sha256(manifest)
     valid = pack_zip_bytes(manifest, {"senior_male": body})
-    eocd_too_many = struct.pack("<4s4H2IH", b"PK\x05\x06", 0, 0, 129, 129, 0, 0, 0)
-    for stream in (
-        io.BytesIO(valid + b"trailing"),
-        cast("IO[bytes]", _OversizedStream()),
-        io.BytesIO(eocd_too_many),
-    ):
-        with pytest.raises(PhantomPackError, match="archive is not valid"):
-            validate_phantom_pack(stream, expected_manifest_sha256=pin, app_version="1.1.1")
+    with pytest.raises(PhantomPackError, match="archive is not valid"):
+        validate_phantom_pack(io.BytesIO(valid + b"trailing"), expected_manifest_sha256=pin, app_version="1.1.1")
 
 
 def test_verify_mode_rejects_trailing_data(tmp_path: Path, monkeypatch, capsys) -> None:
@@ -315,6 +362,21 @@ def test_verify_mode_rejects_trailing_data(tmp_path: Path, monkeypatch, capsys) 
     monkeypatch.setattr("guiskindose.phantom_pack_pin.EXPECTED_PHANTOM_PACK_SHA256", manifest_sha256(manifest))
     assert verify_pack_zip(pack, app_version="1.1.1") == 1
     assert "could not be verified" in capsys.readouterr().err
+
+
+def test_manifest_sha256_mode_reads_the_pack(tmp_path: Path, capsys) -> None:
+    from scripts.build_phantom_pack import print_pack_manifest_sha256, read_pack_manifest_sha256
+    from tests.unittests.phantom_pack_test_helpers import manifest_for_files, pack_zip_bytes, tiny_stl_body
+
+    body = tiny_stl_body()
+    manifest = manifest_for_files({"senior_male": body}, app_version="1.1.1")
+    pack = tmp_path / "pack.zip"
+    pack.write_bytes(pack_zip_bytes(manifest, {"senior_male": body}))
+    digest = manifest_sha256(manifest)
+    assert read_pack_manifest_sha256(pack) == digest
+    assert print_pack_manifest_sha256(pack) == 0
+    assert capsys.readouterr().out.strip() == digest
+    assert read_pack_manifest_sha256(tmp_path / "missing.zip") is None
 
 
 def test_written_pack_is_byte_reproducible(tmp_path: Path) -> None:

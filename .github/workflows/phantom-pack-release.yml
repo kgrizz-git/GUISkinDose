@@ -43,7 +43,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          # Fully qualified: a branch named like the tag must not stand in for it.
+          ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
           fetch-depth: 0
 
@@ -57,7 +58,7 @@ jobs:
             echo "tag must match ^v[0-9]+\.[0-9]+\.[0-9]+$" >&2
             exit 1
           fi
-          TARGET="$(git rev-parse "${TAG}^{commit}")"
+          TARGET="$(git rev-parse "refs/tags/${TAG}^{commit}")"
           test "$TARGET" = "$(git rev-parse HEAD)"
           git fetch origin main
           git merge-base --is-ancestor "$TARGET" origin/main
@@ -134,8 +135,6 @@ jobs:
           ASSET="guiskindose-phantom-pack-${VERSION}.zip"
           uv run --no-sync python scripts/build_phantom_pack.py --check
           mkdir -p out
-          # The build fixes every zip timestamp and mode, so a rebuilt asset for
-          # the same tag is byte-identical and the attach step can use cmp.
           uv run --no-sync python scripts/build_phantom_pack.py --output "out/$ASSET"
           uv run --no-sync python scripts/build_phantom_pack.py --verify "out/$ASSET"
           (cd out && sha256sum "$ASSET" > "$ASSET.sha256")
@@ -153,10 +152,22 @@ jobs:
           if grep -Fxq "$ASSET" assets.txt; then
             mkdir -p out/existing
             gh release download "$TAG" --pattern "$ASSET" --dir out/existing
-            cmp "out/$ASSET" "out/existing/$ASSET"
+            # A rebuild can differ byte-for-byte across Python or zlib builds, so
+            # prove the existing asset is the same pack instead of comparing bytes.
+            uv run --no-sync python scripts/build_phantom_pack.py --verify "out/existing/$ASSET"
+            REBUILT="$(uv run --no-sync python scripts/build_phantom_pack.py --manifest-sha256 "out/$ASSET")"
+            EXISTING="$(uv run --no-sync python scripts/build_phantom_pack.py --manifest-sha256 "out/existing/$ASSET")"
+            test "$REBUILT" = "$EXISTING"
+            # The published checksum must describe the published bytes, not the rebuild.
+            digest="$(sha256sum "out/existing/$ASSET" | cut -d' ' -f1)"
+            printf '%s  %s\n' "$digest" "$ASSET" > "out/$ASSET.sha256"
           else
-            gh release upload "$TAG" "out/$ASSET" "out/$ASSET.sha256"
+            # Upload the zip alone; the checksum is handled independently below.
+            gh release upload "$TAG" "out/$ASSET"
           fi
+          # Re-read the asset list: the zip upload above changed it, and the
+          # checksum must never be uploaded twice.
+          gh release view "$TAG" --json assets --jq '.assets[].name' > assets.txt
           if grep -Fxq "$ASSET.sha256" assets.txt; then
             mkdir -p out/existing-sha
             gh release download "$TAG" --pattern "$ASSET.sha256" --dir out/existing-sha
@@ -205,9 +216,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           # The dispatch path runs on a branch, so check out the released tag
-          # explicitly; otherwise the committed pin and pyproject version could
-          # belong to a different commit than the asset.
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          # explicitly (fully qualified) and never a same-named branch; otherwise
+          # the committed pin and pyproject version could belong to another commit.
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
           persist-credentials: false
           fetch-depth: 0
 
@@ -233,13 +244,8 @@ jobs:
           ASSET="guiskindose-phantom-pack-${VERSION}.zip"
           URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ASSET}"
           mkdir -p out
-          downloaded=0
-          for delay in 2 4 8 16 32; do
-            if curl -fsSL --proto '=https' --tlsv1.2 -o "out/$ASSET" "$URL"; then
-              downloaded=1
-              break
-            fi
-            sleep "$delay"
-          done
-          test "$downloaded" -eq 1
+          # Every hop is checked against the app's own release-host set; each
+          # attempt is bounded so five attempts plus the verify fit the job limit.
+          uv run --no-sync python scripts/fetch_public_pack.py \
+            --url "$URL" --output "out/$ASSET" --attempts 5 --attempt-seconds 120
           uv run --no-sync python scripts/build_phantom_pack.py --verify "out/$ASSET"

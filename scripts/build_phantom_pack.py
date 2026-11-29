@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build or verify the maintainer phantom pack zip (writes under tmp/ only)."""
+"""Build, verify, or inspect the maintainer phantom pack zip (writes under tmp/ only)."""
 
 from __future__ import annotations
 
@@ -109,6 +109,12 @@ def _parse_args() -> argparse.Namespace:
         default=None,
         help="Verify an existing pack zip's manifest against the committed pin.",
     )
+    mode.add_argument(
+        "--manifest-sha256",
+        type=Path,
+        default=None,
+        help="Print an existing pack zip's canonical manifest digest.",
+    )
     parser.add_argument(
         "--output",
         type=Path,
@@ -144,12 +150,35 @@ def verify_pack_zip(pack_path: Path, *, app_version: str) -> int:
     return 0
 
 
+def read_pack_manifest_sha256(pack_path: Path) -> str | None:
+    """Return the canonical manifest digest of an existing zip, or ``None`` when it cannot be read."""
+    from guiskindose.phantom_pack import PhantomPackError, manifest_sha256, parse_pack_manifest
+
+    try:
+        with zipfile.ZipFile(pack_path) as zf:
+            return manifest_sha256(parse_pack_manifest(zf.read("manifest.json")))
+    except (OSError, KeyError, zipfile.BadZipFile, zlib.error, RuntimeError, PhantomPackError):
+        return None
+
+
+def print_pack_manifest_sha256(pack_path: Path) -> int:
+    """Print the manifest digest of *pack_path* without printing a path, or return 1."""
+    digest = read_pack_manifest_sha256(pack_path)
+    if digest is None:
+        print("Phantom pack manifest could not be read.", file=sys.stderr)
+        return 1
+    print(digest)
+    return 0
+
+
 def main() -> int:
     """Build the pack zip, or check/verify it against the committed manifest pin."""
     args = _parse_args()
     app_version = _load_version()
     if args.verify is not None:
         return verify_pack_zip(args.verify, app_version=app_version)
+    if args.manifest_sha256 is not None:
+        return print_pack_manifest_sha256(args.manifest_sha256)
     paths = _pack_stl_paths()
     from guiskindose.phantom_pack import canonical_manifest_bytes, validate_manifest_for_install
 
