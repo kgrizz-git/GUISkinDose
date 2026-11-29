@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
-from typing import IO, Any, Protocol
+from typing import IO, Any, Protocol, cast
 
 import certifi
 
@@ -236,14 +236,14 @@ class _PinnedRedirectHandler(urllib.request.HTTPRedirectHandler):
         visited = getattr(req, "redirect_dict", None)
         if visited is None:
             visited = {}
-            req.redirect_dict = visited
+            cast(Any, req).redirect_dict = visited
         if visited.get(target, 0) >= self.max_repeats or len(visited) >= self.max_redirections:
             raise urllib.error.HTTPError(req.full_url, code, "redirect limit reached", headers, fp)
         visited[target] = visited.get(target, 0) + 1
         new_request = self.redirect_request(req, fp, code, msg, headers, target)
         if new_request is None:
             return None
-        new_request.redirect_dict = visited
+        cast(Any, new_request).redirect_dict = visited
         _close_quietly(fp.close)
         return self.parent.open(new_request, timeout=getattr(req, "timeout", None))
 

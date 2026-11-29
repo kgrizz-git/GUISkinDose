@@ -7,6 +7,7 @@ import ssl
 import threading
 import time
 import urllib.error
+import urllib.request
 from email.message import Message
 from pathlib import Path
 from typing import Any, Self, cast
@@ -351,7 +352,8 @@ def test_pinned_redirect_handler_follows_a_loopback_redirect(monkeypatch: pytest
         def do_GET(self) -> None:
             if self.path == "/start":
                 self.send_response(302)
-                self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/final")
+                port = cast("http.server.HTTPServer", self.server).server_port
+                self.send_header("Location", f"http://127.0.0.1:{port}/final")
                 self.send_header("Content-Length", "5")
                 self.end_headers()
                 self.wfile.write(b"xxxxx")
@@ -362,8 +364,8 @@ def test_pinned_redirect_handler_follows_a_loopback_redirect(monkeypatch: pytest
             self.end_headers()
             self.wfile.write(body)
 
-        def log_message(self, *_args: object) -> None:
-            return
+        def log_message(self, format: str, *args: Any) -> None:
+            del format, args
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
