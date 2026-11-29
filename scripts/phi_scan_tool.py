@@ -237,7 +237,7 @@ def _path_argv(base: Path, version: str, args: list[str]) -> list[str]:
     return [installed, *args]
 
 
-def phi_scan_argv(args: list[str], *, root: Path | None = None) -> list[str]:
+def phi_scan_argv(args: list[str], *, root: Path | None = None, require_locked: bool = False) -> list[str]:
     """Command that runs the pinned phi-scan with ``args``.
 
     Preference order, strongest first: a hash-locked ``uv run --locked`` against
@@ -247,6 +247,9 @@ def phi_scan_argv(args: list[str], *, root: Path | None = None) -> list[str]:
     ``PATH`` is accepted, so a missing lock or missing ``uv`` fails the run. Every tier
     either returns a command that runs the pinned scanner or raises; none of them
     degrades to running nothing.
+
+    ``require_locked`` applies the CI rule anywhere. Privacy admission sets it because its
+    receipt binds the lock files, so a receipt must never come from a fallback tier.
     """
     base = repo_root() if root is None else root
     uv = shutil.which("uv")
@@ -255,7 +258,7 @@ def phi_scan_argv(args: list[str], *, root: Path | None = None) -> list[str]:
     # Read the inventory on every tier, the locked one included: it is the version of record.
     version = pinned_version(base)
     project = locked_tool_project(base)
-    if in_ci() and (project is None or uv is None):
+    if (require_locked or in_ci()) and (project is None or uv is None):
         # In CI the lock route is the only acceptable one: an unverified dependency tree
         # (uvx) or an unpinned binary on PATH must fail the run, not pass quietly.
         detail = (
@@ -263,7 +266,8 @@ def phi_scan_argv(args: list[str], *, root: Path | None = None) -> list[str]:
             if project is None
             else "uv is not available, so the hash-locked scanner environment cannot run"
         )
-        raise PhiScanUnavailableError(f"{detail}; a CI checkout must include it")
+        where = "a privacy receipt requires it" if require_locked and not in_ci() else "a CI checkout must include it"
+        raise PhiScanUnavailableError(f"{detail}; {where}")
     if uv is not None and project is not None:
         return _locked_argv(uv, project, version, args)
     if uvx is not None:

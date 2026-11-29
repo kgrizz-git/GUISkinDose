@@ -438,6 +438,7 @@ def _run_phi_scan(root: Path, snapshot: Path, environment: dict[str, str]) -> in
                 "--baseline", "--no-cache", "--quiet", "--workers", "4",
             ],
             root=root,
+            require_locked=True,
         )
     except phi_scan_tool.PhiScanUnavailableError as error:
         print(f"ERROR: phi-scan did not run: {error}", file=sys.stderr)

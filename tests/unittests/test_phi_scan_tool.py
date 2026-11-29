@@ -142,6 +142,22 @@ class TestPhiScanArgv:
         assert argv[:3] == ["/bin/uvx", "--from", "phi-scan==1.2.3"]
         assert "not the hash-locked ones" in capsys.readouterr().err
 
+    def test_require_locked_refuses_uvx_outside_ci(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A privacy receipt binds the lock, so it must never come from a fallback tier."""
+        root = _inventory(tmp_path, [{"id": "phi-scan", "version": "1.2.3"}])
+        _locked_project(root)
+        monkeypatch.setattr(phi_scan_tool.shutil, "which", _which(uvx="/bin/uvx"))
+        with pytest.raises(PhiScanUnavailableError, match="privacy receipt requires it"):
+            phi_scan_argv(["scan", "."], root=root, require_locked=True)
+
+    def test_require_locked_refuses_path_binary_without_lock(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        root = _inventory(tmp_path, [{"id": "phi-scan", "version": "1.2.3"}])
+        monkeypatch.setattr(phi_scan_tool.shutil, "which", _which(**{"uv": "/bin/uv", "phi-scan": "/usr/bin/phi-scan"}))
+        with pytest.raises(PhiScanUnavailableError, match="cannot be hash-verified"):
+            phi_scan_argv(["scan", "."], root=root, require_locked=True)
+
     def test_uvx_is_refused_in_ci_when_the_lock_is_missing(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
