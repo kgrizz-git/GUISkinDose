@@ -24,9 +24,10 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Literal, Sequence
 
 if __package__:
-    from . import privacy_scan_tool
+    from . import phi_scan_tool, privacy_scan_tool
 else:  # pragma: no cover - direct script execution (hooks, CI)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import phi_scan_tool
     import privacy_scan_tool
 
 POLICY_PATH = Path("dev-docs/privacy_admission_policy.json")
@@ -389,6 +390,62 @@ def report_missing_tool_environment(root: Path, rule: ScannerRule) -> bool:
     return True
 
 
+_PHI_SCAN_TOOL_FILES = (
+    "tools/phi-scan/pyproject.toml",
+    "tools/phi-scan/uv.lock",
+    "scripts/phi_scan_tool.py",
+    "scripts/run_phi_scan.py",
+)
+
+
+def _normalized_tool_bytes(path: Path) -> bytes:
+    """Read a tool file with CRLF folded to LF, so autocrlf checkouts still compare."""
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+
+def _phi_scan_tool_matches_snapshot(root: Path, snapshot: Path) -> bool:
+    """True when the working-tree tool lock and resolver are the ones the receipt records.
+
+    The scanner environment is built from the working tree, while the receipt's
+    ``policy_config_sha256`` binds the staged (or HEAD) tool files in *snapshot*. The
+    comparison includes the resolver scripts because they decide how the scan is
+    launched, and folds CRLF to LF because ``core.autocrlf`` may only rewrite one side.
+    """
+    for rel_path in _PHI_SCAN_TOOL_FILES:
+        try:
+            if _normalized_tool_bytes(root / rel_path) != _normalized_tool_bytes(snapshot / rel_path):
+                return False
+        except OSError:
+            return False
+    return True
+
+
+def _run_phi_scan(root: Path, snapshot: Path, environment: dict[str, str]) -> int:
+    """Run the hash-locked phi-scan and reduce a missing environment to a clean failure."""
+    if not _phi_scan_tool_matches_snapshot(root, snapshot):
+        print(
+            "ERROR: phi-scan did not run: the working-tree phi-scan tool project or resolver "
+            "(tools/phi-scan/, scripts/phi_scan_tool.py, scripts/run_phi_scan.py) differs from the "
+            "revision being scanned. Stage those files (or restore them) and retry.",
+            file=sys.stderr,
+        )
+        return 1
+    environment = phi_scan_tool.tool_environment(environment, root=root)
+    try:
+        command = phi_scan_tool.phi_scan_argv(
+            [
+                "scan", ".", "--config", str(snapshot / ".phi-scanner.yml"),
+                "--baseline", "--no-cache", "--quiet", "--workers", "4",
+            ],
+            root=root,
+            require_locked=True,
+        )
+    except phi_scan_tool.PhiScanUnavailableError as error:
+        print(f"ERROR: phi-scan did not run: {error}", file=sys.stderr)
+        return 1
+    return subprocess.run(command, cwd=snapshot, env=environment, check=False).returncode
+
+
 def run_scanner(root: Path, snapshot: Path, rule: ScannerRule, input_paths: Sequence[str]) -> int:
     if report_missing_tool_environment(root, rule):
         return 1
@@ -439,10 +496,7 @@ def run_scanner(root: Path, snapshot: Path, rule: ScannerRule, input_paths: Sequ
             "--scan-root", str(snapshot), "--require-installed",
         ]
     elif rule.scanner_id == "phi-scan":
-        command = [
-            "uvx", "--from", "phi-scan==0.7.0", "phi-scan", "scan", ".", "--config",
-            str(snapshot / ".phi-scanner.yml"), "--baseline", "--no-cache", "--quiet", "--workers", "4",
-        ]
+        return _run_phi_scan(root, snapshot, environment)
     elif rule.scanner_id == "dicom-phi-scan":
         command = [
             python, str(snapshot / "scripts/run_dicom_phi_advisory.py"),
