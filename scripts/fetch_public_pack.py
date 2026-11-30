@@ -104,7 +104,8 @@ def _shrink_read_timeout(response: Any, seconds: float) -> None:
     if sock is None:
         return
     try:
-        sock.settimeout(max(seconds, 0.001))
+        # Never lengthen the opener's socket timeout; only shorten it near the deadline.
+        sock.settimeout(max(min(seconds, _SOCKET_TIMEOUT_SECONDS), 0.001))
     except OSError:
         return
 

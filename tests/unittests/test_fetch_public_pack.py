@@ -127,6 +127,24 @@ def test_read_timeout_is_shrunk_to_the_remaining_deadline(tmp_path: Path) -> Non
         writer.close()
 
 
+def test_read_timeout_never_exceeds_the_socket_timeout(tmp_path: Path) -> None:
+    """A long attempt deadline must not raise the per-read timeout above the socket limit."""
+    from scripts.fetch_public_pack import _SOCKET_TIMEOUT_SECONDS
+
+    reader, writer = socket.socketpair()
+    try:
+        response = _Response(b"pack")
+        response.fp = SimpleNamespace(raw=SimpleNamespace(_sock=reader))  # type: ignore[attr-defined]
+        opener = _Opener([response])
+        fetch(_URL, tmp_path / "pack.zip", opener=opener, attempts=1, attempt_seconds=_SOCKET_TIMEOUT_SECONDS * 6)
+        timeout = reader.gettimeout()
+        assert timeout is not None
+        assert 0 < timeout <= _SOCKET_TIMEOUT_SECONDS
+    finally:
+        reader.close()
+        writer.close()
+
+
 def test_slow_body_cannot_overrun_the_attempt_deadline(tmp_path: Path) -> None:
     output = tmp_path / "pack.zip"
     opener = _Opener([_SlowResponse(b"pack", delay=0.05)])

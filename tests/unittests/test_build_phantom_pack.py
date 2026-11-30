@@ -377,7 +377,23 @@ def test_manifest_sha256_mode_applies_the_archive_preflight(tmp_path: Path) -> N
     pack.write_bytes(
         _zip_with_raw_manifest(b"{" * (MAX_MANIFEST_BYTES + 1), compression=zipfile.ZIP_STORED)
     )
-    assert read_pack_manifest_sha256(pack) is None
+    opened: list[str] = []
+    original_open = zipfile.ZipFile.open
+
+    def _spy_open(self, name, *args, **kwargs):
+        opened.append(name.filename if isinstance(name, zipfile.ZipInfo) else name)
+        return original_open(self, name, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patcher:
+        patcher.setattr(zipfile.ZipFile, "open", _spy_open)
+        assert read_pack_manifest_sha256(pack) is None
+        # The header size is refused before the member body is ever opened.
+        assert opened == []
+        valid = tmp_path / "valid.zip"
+        valid.write_bytes(_zip_with_raw_manifest(b'{"format":1}'))
+        read_pack_manifest_sha256(valid)
+        assert opened
+        assert set(opened) == {"manifest.json"}
     pack.write_bytes(_zip_with_raw_manifest(b'{"format":1}') + b"trailing")
     assert read_pack_manifest_sha256(pack) is None
 
