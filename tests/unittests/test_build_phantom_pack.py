@@ -377,6 +377,10 @@ def test_manifest_sha256_mode_applies_the_archive_preflight(tmp_path: Path) -> N
     pack.write_bytes(
         _zip_with_raw_manifest(b"{" * (MAX_MANIFEST_BYTES + 1), compression=zipfile.ZIP_STORED)
     )
+    valid = tmp_path / "valid.zip"
+    # Build the control archive before the spy is installed: writestr() itself
+    # calls open(..., "w") and would record an extra manifest.json.
+    valid.write_bytes(_zip_with_raw_manifest(b'{"format":1}'))
     opened: list[str] = []
     original_open = zipfile.ZipFile.open
 
@@ -389,11 +393,9 @@ def test_manifest_sha256_mode_applies_the_archive_preflight(tmp_path: Path) -> N
         assert read_pack_manifest_sha256(pack) is None
         # The header size is refused before the member body is ever opened.
         assert opened == []
-        valid = tmp_path / "valid.zip"
-        valid.write_bytes(_zip_with_raw_manifest(b'{"format":1}'))
         read_pack_manifest_sha256(valid)
-        assert opened
-        assert set(opened) == {"manifest.json"}
+        # The reader must open the manifest member exactly once for the digest.
+        assert opened == ["manifest.json"]
     pack.write_bytes(_zip_with_raw_manifest(b'{"format":1}') + b"trailing")
     assert read_pack_manifest_sha256(pack) is None
 
