@@ -65,6 +65,7 @@ When more than one exam is loaded:
 
 - **Selected exam** — Geometry sliders and the 3D preview phantom use the exam chosen in the **Selected exam** dropdown.
 - **Per-exam offsets** — Each exam keeps its own patient offset (`lon` / `ver` / `lat`). Calculate uses every exam's settings; the Calculate tab summarizes offsets per exam.
+- **New exams start at zero** — a file loaded when exams are already present starts that new exam at 0 and does not inherit the selected exam's offsets. Moving the offset sliders before any file is loaded does not store anything on an exam. Re-parsing a file keeps the offset stored on each exam it matches; a study that cannot be matched starts at 0.
 - **Composite preview** — Enable **Show all exams in preview** to draw all exams' events together while the phantom stays at the selected exam's offset (positioning only).
 - **Settings** — Global Phantom patient spinboxes are hidden in multi-exam mode; use Geometry or **Settings → Per-exam corrections** instead.
 

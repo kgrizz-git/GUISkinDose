@@ -19,11 +19,22 @@ That keeps SemVer and contributor history organized.
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-11-29
+
+Minor release: **download the optional phantom pack** in the GUI or from the CLI, signed and notarized macOS
+portable zips, dependency floors that make static PNG export work, and geometry fixes for per-exam patient offsets
+and staged tabular coordinate flags.
+
 ### Added
 
 - Signed and notarized **macOS portable app** zips (Light and Full for Apple silicon). They open from Finder after the standard "downloaded from the Internet" prompt.
 - Optional **phantom pack** zip install for clinical meshes (headless `--install-phantom-pack` and Settings catalog UI). Shipped meshes take precedence over the per-user library.
 - **Download the phantom pack** for the running release from Settings or with headless `--download-phantom-pack`. The HTTPS URL is fixed in code, redirects are limited to GitHub's release hosts, the existing manifest SHA-256 pin rejects a substituted or tampered pack, and cancel/retry/offline leave installed meshes unchanged. A complete catalog hides both pack actions; the local zip remains the offline path. `certifi` is now a core dependency so the CLI and GUI share one verified trust store.
+- The pack is also published as a manual release asset, `guiskindose-phantom-pack-1.1.2.zip` with a `.zip.sha256` sidecar,
+  which installs through the same Settings "install from zip" path or `--install-phantom-pack` when the computer is
+  offline or the download is blocked. The pack is **optional data**: Full installs already ship the clinical meshes,
+  and nothing changes for users who never install it. The pack manifest is version-scoped, so each release publishes
+  its own pack even when no mesh changed.
 
 ### Fixed
 
@@ -47,37 +58,6 @@ That keeps SemVer and contributor history organized.
 - Clearing the kerma-meter correction table path or explicit equipment label, or leaving only spaces in it,
   now leaves that setting unset instead of an empty string.
 - Missing **clinical** catalog meshes stay selected with an install hint instead of substituting another body. Other unavailable selections (demos off, unknown stems, preview suffixes) still fall back to an installed replacement when possible.
-
-### Changed
-
-- The GUI now runs on **NiceGUI 4** (`nicegui>=4.0.0,<5`). It also raises the browser floor: Chrome or Edge
-  121+, Safari 17.2+, and macOS 14.2+ for `--native` on macOS. Windows `--native` needs WebView2/Edge 121 or
-  newer, and the pre-check now refuses an older runtime instead of opening a broken window. Python 3.11 or
-  newer is required (the project already required it).
-- The Results dose map now shows the selected phantom with no dose before a calculation runs, instead of empty axes.
-- Portable Full builds for macOS and Linux can hand PNG export to bundled Chromium when a frozen build is
-  available. CI recorded that path on Actions run 42339804464 (2026-11-07). No portable macOS or Linux
-  download is published yet. macOS bundles the browser under `Contents/Helpers/Chromium.app` with notices
-  under `Contents/Resources/chromium/`. Release signing on macOS is done (see Added). The optional Intel macOS Full leg passed on Actions run 42745712842. Proof that Linux
-  PNG works on a clean machine without extra system libraries, and manual or VM validation remain open. Windows
-  is unchanged.
-- Installing the optional `gui-native` extra requires `pywebview>=6.1`. The lock already resolves 6.2.1.
-  The `portable` dependency group already had the same floor.
-- On Windows, the portable Full app now renders PNG dose maps with the Chromium bundled in the download, never a
-  browser installed on the computer. When the bundled browser is missing or cannot start, the Export tab says so
-  and suggests re-extracting the download. The pip install is unchanged.
-- On Windows, `--mode gui --native` now checks for the Microsoft Edge WebView2 Runtime and .NET Framework 4.6.2
-  or later before it opens the window. When either is missing, the app shows a message that points at Microsoft's
-  Evergreen Bootstrapper and exits, instead of opening a broken window on the old MSHTML engine. The lookup uses
-  the same registry view as pywebview 6.2.1 for this process: the native EdgeUpdate key for the current user, and
-  for the local machine the native key on a 32-bit process or the `WOW6432Node` key otherwise. A runtime registered
-  only on the other view does not count. Browser mode and other operating systems are unchanged.
-- A human phantom whose STL file is not installed is now refused with a message that names it, instead of a
-  generic "Unknown human mesh stem" error. The Settings tab says when a saved mesh is not installed and which mesh
-  it selected instead, and Calculate refuses that mesh before it starts.
-
-### Fixed
-
 - A saved human mesh that is not in the mesh list — missing from this build, unknown, a demo while demos are
   off, or a preview-only name — is replaced with Hudfrid when that mesh is installed, otherwise the first
   installed mesh, and the change is explained. This happens when Settings opens and after a run-configuration
@@ -99,6 +79,34 @@ That keeps SemVer and contributor history organized.
   Staged run-config geometry flags were undone before calculation, silently restoring raw
   coordinates. The hook now syncs toggles from the loaded exam and leaves the frame the
   loader already built alone.
+
+### Changed
+
+- The GUI now runs on **NiceGUI 4** (`nicegui>=4.0.0,<5`). It also raises the browser floor: Chrome or Edge
+  121+, Safari 17.2+, and macOS 14.2+ for `--native` on macOS. Windows `--native` needs WebView2/Edge 121 or
+  newer, and the pre-check now refuses an older runtime instead of opening a broken window. Python 3.11 or
+  newer is required (the project already required it).
+- The Results dose map now shows the selected phantom with no dose before a calculation runs, instead of empty axes.
+- Portable Full builds for macOS and Linux can hand PNG export to bundled Chromium when a frozen build is
+  available. CI recorded that path on Actions run 42339804464 (2026-11-07). No portable Linux
+  download is published yet. macOS bundles the browser under `Contents/Helpers/Chromium.app` with notices
+  under `Contents/Resources/chromium/`. Release signing on macOS is done (see Added). The optional Intel macOS Full leg passed on Actions run 42745712842. Proof that Linux
+  PNG works on a clean machine without extra system libraries, and manual or VM validation remain open. Windows
+  is unchanged.
+- Installing the optional `gui-native` extra requires `pywebview>=6.1`. The lock already resolves 6.2.1.
+  The `portable` dependency group already had the same floor.
+- On Windows, the portable Full app now renders PNG dose maps with the Chromium bundled in the download, never a
+  browser installed on the computer. When the bundled browser is missing or cannot start, the Export tab says so
+  and suggests re-extracting the download. The pip install is unchanged.
+- On Windows, `--mode gui --native` now checks for the Microsoft Edge WebView2 Runtime and .NET Framework 4.6.2
+  or later before it opens the window. When either is missing, the app shows a message that points at Microsoft's
+  Evergreen Bootstrapper and exits, instead of opening a broken window on the old MSHTML engine. The lookup uses
+  the same registry view as pywebview 6.2.1 for this process: the native EdgeUpdate key for the current user, and
+  for the local machine the native key on a 32-bit process or the `WOW6432Node` key otherwise. A runtime registered
+  only on the other view does not count. Browser mode and other operating systems are unchanged.
+- A human phantom whose STL file is not installed is now refused with a message that names it, instead of a
+  generic "Unknown human mesh stem" error. The Settings tab says when a saved mesh is not installed and which mesh
+  it selected instead, and Calculate refuses that mesh before it starts.
 
 ### Security
 
@@ -2050,7 +2058,8 @@ First GUISkinDose release prepared for PyPI publication. Version `1.0.0` was the
 - MyPySkinDose fork baseline: peak skin dose estimation and 3D skin dose maps from fluoroscopic RDSR data.
 - NiceGUI application (`python -m mypyskindose --mode gui`).
 
-[Unreleased]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.1.0
 [1.0.0]: https://github.com/kgrizz-git/GUISkinDose/compare/v25.1.1...v1.0.0

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from importlib.metadata import version as installed_version
 from pathlib import Path
 
 import pytest
@@ -20,7 +21,9 @@ def test_headless_cli_install_via_entry(monkeypatch: pytest.MonkeyPatch, tmp_pat
     library = tmp_path / "library"
     shipped.mkdir()
     body = tiny_stl_body()
-    manifest = manifest_for_files({"senior_male": body})
+    # The headless entry point validates against the installed package version, so this
+    # fixture must not hard-code a release number.
+    manifest = manifest_for_files({"senior_male": body}, app_version=installed_version("guiskindose"))
     from guiskindose.phantom_pack import manifest_sha256
 
     pin = manifest_sha256(manifest)

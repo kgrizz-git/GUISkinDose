@@ -8,6 +8,14 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **1.1.2 release preparation** (2026-11-29) — `pyproject.toml` and `uv.lock` bumped to `1.1.2`, and the
+  phantom-pack manifest pin refreshed from a clean rebuild (`scripts/build_phantom_pack.py --check` passes).
+  The headless phantom-pack CLI test now reads its fixture `app_version` from the installed package instead of
+  a hard-coded release number, so a version bump alone cannot fail it. The 1.1.2 pre-release documentation
+  spot check is recorded in
+  [assessments/DOCUMENTATION_ASSESSMENT_2026-09-07.md](assessments/DOCUMENTATION_ASSESSMENT_2026-09-07.md),
+  and `docs/source/gui_help/positioning_offsets.md` now states the per-exam offset reset rules.
+
 - **Phantom-pack release download** (2026-11-27) — `phantom_pack_release.py` pins the per-version GitHub
   URL and redirect hosts; `phantom_pack_download.py` streams over verified HTTPS with a 5 s socket timeout,
   cancel-closes the response, caps the body at the install limit, and hands the spool to the existing
