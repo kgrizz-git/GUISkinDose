@@ -16,6 +16,10 @@ PHANTOM_DATA = REPO_ROOT / "src" / "guiskindose" / "phantom_data"
 # Run from a fresh clone without installing: import guiskindose from the checkout.
 if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.path_guard import confined_path  # noqa: E402
 
 # The zip is byte-reproducible so a re-dispatch can compare a rebuilt asset with
 # the one already on the release. Every entry gets the ZIP epoch, a fixed unix
@@ -95,7 +99,7 @@ def _write_member(zf: zipfile.ZipFile, arcname: str, body: bytes) -> None:
     zf.writestr(info, body, compresslevel=_ZIP_COMPRESSLEVEL)
 
 
-def _parse_args() -> argparse.Namespace:
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build or verify the phantom pack zip.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
@@ -121,7 +125,7 @@ def _parse_args() -> argparse.Namespace:
         default=REPO_ROOT / "tmp" / "phantom_pack.zip",
         help="Zip output path (default: tmp/phantom_pack.zip).",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def verify_pack_zip(pack_path: Path, *, app_version: str) -> int:
@@ -172,14 +176,18 @@ def print_pack_manifest_sha256(pack_path: Path) -> int:
     return 0
 
 
-def main() -> int:
-    """Build the pack zip, or check/verify it against the committed manifest pin."""
-    args = _parse_args()
+def main(argv: list[str] | None = None) -> int:
+    """Build the pack zip, or check/verify it against the committed manifest pin.
+
+    Every path argument is confined to the checkout or the CI temp directory
+    before it reaches a read or write, and a refusal exits with a fixed sentence.
+    """
+    args = _parse_args(argv)
     app_version = _load_version()
     if args.verify is not None:
-        return verify_pack_zip(args.verify, app_version=app_version)
+        return verify_pack_zip(confined_path(args.verify), app_version=app_version)
     if args.manifest_sha256 is not None:
-        return print_pack_manifest_sha256(args.manifest_sha256)
+        return print_pack_manifest_sha256(confined_path(args.manifest_sha256))
     paths = _pack_stl_paths()
     from guiskindose.phantom_pack import canonical_manifest_bytes, validate_manifest_for_install
 
@@ -197,7 +205,7 @@ def main() -> int:
             return 1
         print("Phantom pack manifest pin OK.")
         return 0
-    write_pack_zip(manifest, paths, args.output)
+    write_pack_zip(manifest, paths, confined_path(args.output))
     print(f"Wrote pack ({len(paths)} meshes); manifest sha256={digest}")
     return 0
 

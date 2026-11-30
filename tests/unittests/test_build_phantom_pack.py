@@ -426,3 +426,68 @@ def test_written_pack_is_byte_reproducible(tmp_path: Path) -> None:
     assert {info.date_time for info in infos} == {(1980, 1, 1, 0, 0, 0)}
     assert {info.external_attr for info in infos} == {0o644 << 16}
     assert [info.filename for info in infos] == ["manifest.json", "senior_male.stl"]
+
+
+def test_main_refuses_a_verify_path_outside_the_allowed_roots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts.build_phantom_pack import main
+    from scripts.path_guard import REFUSED_PATH_MESSAGE
+
+    allowed = tmp_path / "allowed"
+    allowed.mkdir()
+    pack = tmp_path / "pack.zip"
+    pack.write_bytes(b"not a pack")
+    monkeypatch.setattr("scripts.path_guard.allowed_path_roots", lambda: (allowed.resolve(),))
+    with pytest.raises(SystemExit) as exc:
+        main(["--verify", str(pack)])
+    assert exc.value.code == REFUSED_PATH_MESSAGE
+    assert capsys.readouterr().out == ""
+
+
+def test_main_refuses_a_manifest_sha256_path_outside_the_allowed_roots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts.build_phantom_pack import main
+    from scripts.path_guard import REFUSED_PATH_MESSAGE
+
+    allowed = tmp_path / "allowed"
+    allowed.mkdir()
+    pack = tmp_path / "pack.zip"
+    pack.write_bytes(b"not a pack")
+    monkeypatch.setattr("scripts.path_guard.allowed_path_roots", lambda: (allowed.resolve(),))
+    with pytest.raises(SystemExit) as exc:
+        main(["--manifest-sha256", str(pack)])
+    assert exc.value.code == REFUSED_PATH_MESSAGE
+
+
+def test_main_refuses_an_output_path_outside_the_allowed_roots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts.build_phantom_pack import main
+    from scripts.path_guard import REFUSED_PATH_MESSAGE
+
+    allowed = tmp_path / "allowed"
+    allowed.mkdir()
+    output = tmp_path / "pack.zip"
+    monkeypatch.setattr("scripts.path_guard.allowed_path_roots", lambda: (allowed.resolve(),))
+    with pytest.raises(SystemExit) as exc:
+        main(["--output", str(output)])
+    assert exc.value.code == REFUSED_PATH_MESSAGE
+    assert not output.exists()
+
+
+def test_main_verifies_a_pack_inside_an_allowed_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts.build_phantom_pack import _load_version, main
+    from tests.unittests.phantom_pack_test_helpers import manifest_for_files, pack_zip_bytes, tiny_stl_body
+
+    body = tiny_stl_body()
+    manifest = manifest_for_files({"senior_male": body}, app_version=_load_version())
+    pack = tmp_path / "pack.zip"
+    pack.write_bytes(pack_zip_bytes(manifest, {"senior_male": body}))
+    monkeypatch.setattr("guiskindose.phantom_pack_pin.EXPECTED_PHANTOM_PACK_SHA256", manifest_sha256(manifest))
+    monkeypatch.setattr("scripts.path_guard.allowed_path_roots", lambda: (tmp_path.resolve(),))
+    assert main(["--verify", str(pack)]) == 0
+    assert "verifies against the committed manifest pin" in capsys.readouterr().out

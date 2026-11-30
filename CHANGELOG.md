@@ -110,6 +110,10 @@ and staged tabular coordinate flags.
 
 ### Security
 
+- **Release tooling only.** The maintainer scripts that build and verify the phantom-pack release asset now refuse
+  any file argument outside the checkout or the CI temp directory, and the public-pack check builds its download URL
+  from the release tag through the app's own release location instead of accepting a URL. Dose calculation, the GUI,
+  and the CLI are unchanged.
 - The PyPI release workflow now pins `pypa/gh-action-pypi-publish` v1.14.3 (was v1.14.2). Versions up to 1.14.2 bundled a `certifi` trust store that still trusted the compromised emSign root CA, which Sigstore relies on during Trusted Publishing and attestation ([GHSA-5xjx-3w67-w9x9](https://github.com/pypa/gh-action-pypi-publish/security/advisories/GHSA-5xjx-3w67-w9x9)).
 
 - **mistune 3.4.0** (2026-11-20) closes GHSA-ww7q-mxrj-5ffg and GHSA-phmp-hrw4-r36r (quadratic-time Markdown
