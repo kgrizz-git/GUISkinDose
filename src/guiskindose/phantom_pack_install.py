@@ -20,7 +20,9 @@ from guiskindose.phantom_library import (
     user_library_dir_for_platform,
 )
 from guiskindose.phantom_pack import (
+    MAX_MANIFEST_BYTES,
     PhantomPackError,
+    manifest_sha256,
     parse_pack_manifest,
     validate_manifest_for_install,
     verify_manifest_pin,
@@ -36,7 +38,8 @@ from guiskindose.privacy import safe_error_event
 _LOG = logging.getLogger(__name__)
 
 _MAX_MEMBERS = 128
-_MAX_COMPRESSED_BYTES = 80 * 1024 * 1024
+MAX_COMPRESSED_PACK_BYTES = 80 * 1024 * 1024
+_MAX_COMPRESSED_BYTES = MAX_COMPRESSED_PACK_BYTES
 _MAX_MEMBER_BYTES = 8 * 1024 * 1024
 _MAX_DECOMPRESSED_TOTAL = 80 * 1024 * 1024
 _MAX_COMPRESSION_RATIO = 100
@@ -59,6 +62,14 @@ class InstallResult:
     installed: int
     skipped_shipped: int
     installed_stems: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PackPlan:
+    """What a validated pack would install: its meshes and the count skipped as shipped."""
+
+    to_install: tuple[tuple[str, bytes], ...]
+    skipped_shipped: int
 
 
 def _reject_archive(exc: BaseException | None = None) -> None:
@@ -103,7 +114,7 @@ def classify_member_name(name: str) -> str:
     return stem
 
 
-def _validate_zip_info(info: zipfile.ZipInfo) -> None:
+def validate_pack_member_metadata(info: zipfile.ZipInfo) -> None:
     """Reject directories, links, encrypted members, and compression other than stored or deflated."""
     if info.is_dir():
         _reject_member()
@@ -115,7 +126,13 @@ def _validate_zip_info(info: zipfile.ZipInfo) -> None:
         _reject_member()
 
 
-def _read_zip_body(zf: zipfile.ZipFile, info: zipfile.ZipInfo, *, running_total: int) -> bytes:
+def _read_zip_body(
+    zf: zipfile.ZipFile,
+    info: zipfile.ZipInfo,
+    *,
+    running_total: int,
+    max_bytes: int = _MAX_MEMBER_BYTES,
+) -> bytes:
     """Read one member in chunks, enforcing the per-member and running totals on the bytes actually decompressed, not the header sizes."""
     buffer = bytearray()
     try:
@@ -125,7 +142,7 @@ def _read_zip_body(zf: zipfile.ZipFile, info: zipfile.ZipInfo, *, running_total:
                 if not chunk:
                     break
                 buffer.extend(chunk)
-                if len(buffer) > _MAX_MEMBER_BYTES:
+                if len(buffer) > max_bytes:
                     _reject_member()
                 if running_total + len(buffer) > _MAX_DECOMPRESSED_TOTAL:
                     _reject_member()
@@ -141,53 +158,68 @@ def read_member_with_cap(
     info: zipfile.ZipInfo,
     *,
     running_total: int,
+    max_bytes: int = _MAX_MEMBER_BYTES,
 ) -> tuple[bytes, int]:
     """Read one member in chunks; return body and new running decompressed total."""
-    _validate_zip_info(info)
-    if info.file_size > _MAX_MEMBER_BYTES:
+    validate_pack_member_metadata(info)
+    if info.file_size > max_bytes:
         _reject_member()
     if running_total + info.file_size > _MAX_DECOMPRESSED_TOTAL:
         _reject_member()
     if info.compress_size > 0 and info.file_size / info.compress_size > _MAX_COMPRESSION_RATIO:
         _reject_member()
-    data = _read_zip_body(zf, info, running_total=running_total)
-    if len(data) > _MAX_MEMBER_BYTES:
+    data = _read_zip_body(zf, info, running_total=running_total, max_bytes=max_bytes)
+    if len(data) > max_bytes:
         _reject_member()
     return data, running_total + len(data)
 
 
-def _scan_zip_members(zf: zipfile.ZipFile) -> tuple[bytes, dict[str, bytes]]:
-    """Read the manifest and every STL body under the member, case, and size limits; return the raw manifest and bodies by stem."""
-    names = zf.namelist()
-    if len(names) > _MAX_MEMBERS:
+def _classify_members(zf: zipfile.ZipFile) -> tuple[zipfile.ZipInfo, list[tuple[str, zipfile.ZipInfo]]]:
+    """Check the member count, case duplicates, and name rules; return the manifest info and the STL infos by stem."""
+    infos = zf.infolist()
+    if len(infos) > _MAX_MEMBERS:
         _reject_archive()
     lowered: dict[str, str] = {}
-    for name in names:
-        key = name.casefold()
-        if key in lowered and lowered[key] != name:
+    manifest_info: zipfile.ZipInfo | None = None
+    stl_infos: list[tuple[str, zipfile.ZipInfo]] = []
+    for info in infos:
+        key = info.filename.casefold()
+        if key in lowered and lowered[key] != info.filename:
             _reject_archive()
-        lowered[key] = name
-    manifest_bytes: bytes | None = None
-    stl_bodies: dict[str, bytes] = {}
-    running = 0
-    seen_manifest = False
-    for info in zf.infolist():
+        lowered[key] = info.filename
         kind = classify_member_name(info.filename)
         if kind == "manifest":
-            if seen_manifest:
+            if manifest_info is not None:
                 _reject_archive()
-            seen_manifest = True
-            body, running = read_member_with_cap(zf, info, running_total=running)
-            manifest_bytes = body
+            manifest_info = info
             continue
+        stl_infos.append((kind, info))
+    if manifest_info is None:
+        _reject_archive()
+        raise AssertionError("unreachable")
+    return manifest_info, stl_infos
+
+
+def _read_manifest_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> tuple[bytes, int]:
+    """Read the manifest member under its own size cap and the shared member rules."""
+    return read_member_with_cap(zf, info, running_total=0, max_bytes=MAX_MANIFEST_BYTES)
+
+
+def _read_stl_members(
+    zf: zipfile.ZipFile,
+    stl_infos: list[tuple[str, zipfile.ZipInfo]],
+    *,
+    running_total: int,
+) -> dict[str, bytes]:
+    """Read every STL body under the member, total, and ratio caps; return bodies by stem."""
+    stl_bodies: dict[str, bytes] = {}
+    running = running_total
+    for kind, info in stl_infos:
         body, running = read_member_with_cap(zf, info, running_total=running)
         if kind in stl_bodies:
             _reject_archive()
         stl_bodies[kind] = body
-    if manifest_bytes is None:
-        _reject_archive()
-        raise AssertionError("unreachable")
-    return manifest_bytes, stl_bodies
+    return stl_bodies
 
 
 def _chmod_best_effort(path: Path, mode: int) -> None:
@@ -291,20 +323,32 @@ def _publish_staged_file(
     destination: Path,
     *,
     backups: dict[Path, Path | None],
+    added: list[Path],
 ) -> None:
-    """Move a staged STL over *destination* atomically, keeping a backup of any existing file in *backups* for rollback."""
+    """Move a staged STL over *destination*, recording rollback state before the rename.
+
+    Recording first means an interrupt immediately after ``replace()`` is still
+    undone: a replaced mesh has its backup, and a new mesh is in *added*.
+    """
     backup: Path | None = None
     if destination.exists():
         backup = _create_publish_backup(destination)
+        backups[destination] = backup
+    else:
+        backups[destination] = None
+        added.append(destination)
     try:
         stage_file.replace(destination)
     except OSError:
-        # The original mesh is still in place, so only this install's backup goes.
-        if backup is not None:
+        # The original mesh is still in place, so forget this attempt and drop
+        # only this install's backup.
+        backups.pop(destination, None)
+        if backup is None:
+            added.remove(destination)
+        else:
             backup.unlink(missing_ok=True)
         raise
     _chmod_best_effort(destination, 0o600)
-    backups[destination] = backup
 
 
 def _restore_backup(dest: Path, backup: Path | None, added: list[Path]) -> None:
@@ -402,34 +446,87 @@ def _find_eocd(tail: bytes) -> int | None:
         pos = tail.rfind(b"PK\x05\x06", 0, pos)
     return None
 
-def _plan_install(
-    zf: zipfile.ZipFile,
+
+def _open_pack_zip(source: IO[bytes]) -> zipfile.ZipFile:
+    """Construct the archive, mapping open failures to the fixed pack sentences."""
+    try:
+        return zipfile.ZipFile(source)
+    except OSError as exc:
+        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
+        raise PhantomPackError(_INSTALL_FAILED) from None
+    except (zipfile.BadZipFile, zlib.error, RuntimeError) as exc:
+        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
+        raise PhantomPackError(_BAD_ARCHIVE) from None
+
+
+def validate_phantom_pack(
+    source: IO[bytes],
     *,
-    shipped_dir: Path,
     expected_manifest_sha256: str,
     app_version: str,
-) -> tuple[list[tuple[str, bytes]], int]:
-    """Verify the pin, manifest, and every member's size and hash; return the meshes to install and the count skipped because they ship."""
-    manifest_raw, stl_bodies = _scan_zip_members(zf)
-    manifest = parse_pack_manifest(manifest_raw)
-    verify_manifest_pin(manifest, expected_manifest_sha256)
-    entries = validate_manifest_for_install(manifest, app_version=app_version)
-    manifest_stems = {entry["stem"] for entry in entries}
-    if any(entry["stem"] not in stl_bodies for entry in entries):
-        _reject_archive()
-    if any(stem not in manifest_stems for stem in stl_bodies):
-        _reject_archive()
-    to_install: list[tuple[str, bytes]] = []
-    skipped = 0
-    for entry in entries:
-        stem = entry["stem"]
-        body = stl_bodies[stem]
-        verify_member_bytes(body, expected_bytes=entry["bytes"], expected_sha256=entry["sha256"])
-        if shipped_mesh_stl_path(stem, shipped_dir=shipped_dir) is not None:
-            skipped += 1
-            continue
-        to_install.append((stem, body))
-    return to_install, skipped
+    shipped_dir: Path | None = None,
+) -> PackPlan:
+    """Validate an open pack stream completely, without writing anything to the library.
+
+    This is the single pre-publish gate: it applies the archive-stream caps,
+    opens the archive, reads every member (the manifest included) under the
+    member, total, and compression-ratio caps and the member-metadata rules,
+    checks the pin, then checks every listed member's size and SHA-256. With
+    ``shipped_dir``, meshes already bundled there are counted as skipped;
+    without it (``--verify``) every listed mesh is planned for install.
+    """
+    _validate_zip_archive_stream(source)
+    try:
+        with _open_pack_zip(source) as zf:
+            manifest_info, stl_infos = _classify_members(zf)
+            manifest_raw, running = _read_manifest_member(zf, manifest_info)
+            manifest = parse_pack_manifest(manifest_raw)
+            # The pin is decisive and cheap once the manifest is in hand; it is
+            # checked before any STL member is decompressed.
+            verify_manifest_pin(manifest, expected_manifest_sha256)
+            entries = validate_manifest_for_install(manifest, app_version=app_version)
+            stl_bodies = _read_stl_members(zf, stl_infos, running_total=running)
+            manifest_stems = {entry["stem"] for entry in entries}
+            if any(entry["stem"] not in stl_bodies for entry in entries):
+                _reject_archive()
+            if any(stem not in manifest_stems for stem in stl_bodies):
+                _reject_archive()
+            to_install: list[tuple[str, bytes]] = []
+            skipped = 0
+            for entry in entries:
+                stem = entry["stem"]
+                body = stl_bodies[stem]
+                verify_member_bytes(body, expected_bytes=entry["bytes"], expected_sha256=entry["sha256"])
+                if shipped_dir is not None and shipped_mesh_stl_path(stem, shipped_dir=shipped_dir) is not None:
+                    skipped += 1
+                    continue
+                to_install.append((stem, body))
+    except PhantomPackError:
+        raise
+    except KeyError as exc:
+        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
+        raise PhantomPackError(_BAD_ARCHIVE) from None
+    except OSError as exc:
+        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
+        raise PhantomPackError(_INSTALL_FAILED) from None
+    except (zipfile.BadZipFile, zlib.error, RuntimeError) as exc:
+        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
+        raise PhantomPackError(_BAD_ARCHIVE) from None
+    return PackPlan(to_install=tuple(to_install), skipped_shipped=skipped)
+
+
+def read_pack_manifest_sha256(source: IO[bytes]) -> str:
+    """Return an open pack stream's canonical manifest digest under the install preflight and caps.
+
+    Applies the same archive-stream checks and capped manifest read as an
+    install, without touching a library, so a maintainer tool cannot be made to
+    decompress an unbounded member just to read the manifest.
+    """
+    _validate_zip_archive_stream(source)
+    with _open_pack_zip(source) as zf:
+        manifest_info, _stl_infos = _classify_members(zf)
+        manifest_raw, _running = _read_manifest_member(zf, manifest_info)
+    return manifest_sha256(parse_pack_manifest(manifest_raw))
 
 
 def _publish_all(
@@ -446,13 +543,46 @@ def _publish_all(
         staged = stage_dir / f"{stem}.stl"
         staged.write_bytes(body)
         destination = library_root / f"{stem}.stl"
-        was_new = not destination.exists()
-        _publish_staged_file(staged, destination, backups=backups)
-        if was_new:
-            added.append(destination)
+        _publish_staged_file(staged, destination, backups=backups, added=added)
     for child in sorted(stage_dir.iterdir(), key=lambda p: p.name):
         child.unlink(missing_ok=True)
     stage_dir.rmdir()
+
+
+def _publish_and_clean_up(
+    to_install: list[tuple[str, bytes]],
+    *,
+    library_root: Path,
+    backups: dict[Path, Path | None],
+    added: list[Path],
+) -> bool:
+    """Publish every staged mesh, then delete its backups; return True when a filesystem error rolled it back."""
+    stage_dir: Path | None = None
+    published = False
+    try:
+        stage_dir = _stage_path(library_root)
+        _sweep_library_artifacts(library_root, keep_stage=stage_dir)
+        _publish_all(to_install, library_root=library_root, stage_dir=stage_dir, backups=backups, added=added)
+        published = True
+    except OSError as exc:
+        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
+        return True
+    finally:
+        # Any escape mid-publish (a filesystem error, Ctrl-C, or SystemExit)
+        # must leave the library as it was, so roll back before the error is
+        # reported or re-raised.
+        if not published:
+            _rollback(
+                backups=backups,
+                added=added,
+                stage_dir=stage_dir if stage_dir is not None and stage_dir.exists() else None,
+            )
+    # Once every mesh is published the install is committed: backup cleanup is
+    # best effort and must never roll back a complete set. An interrupted
+    # cleanup leaves backups that the next install reconciles (the mesh exists,
+    # so they are removed).
+    _delete_publish_backups(backups)
+    return False
 
 
 def _commit_install(
@@ -461,15 +591,13 @@ def _commit_install(
     user_library_dir: Path,
     skipped: int,
 ) -> InstallResult:
-    """Publish the planned meshes under the process lock and the library file lock, rolling back on any filesystem error."""
+    """Publish the planned meshes under the process lock and the library file lock, rolling back on any publish error."""
     if not to_install:
         return InstallResult(installed=0, skipped_shipped=skipped)
     stems = tuple(stem for stem, _ in to_install)
     library_root: Path | None = None
-    stage_dir: Path | None = None
     backups: dict[Path, Path | None] = {}
     added: list[Path] = []
-    failed = False
     with install_process_lock():
         try:
             library_root, _ = _prepare_library_root(user_library_dir)
@@ -480,20 +608,12 @@ def _commit_install(
             raise PhantomPackError(_INSTALL_FAILED) from None
         try:
             with LibraryInstallLock(library_root):
-                try:
-                    stage_dir = _stage_path(library_root)
-                    _sweep_library_artifacts(library_root, keep_stage=stage_dir)
-                    _publish_all(to_install, library_root=library_root, stage_dir=stage_dir, backups=backups, added=added)
-                    stage_dir = None
-                    _delete_publish_backups(backups)
-                except OSError as exc:
-                    safe_error_event(_LOG, _OPERATION_INSTALL, exc)
-                    _rollback(
-                        backups=backups,
-                        added=added,
-                        stage_dir=stage_dir if stage_dir is not None and stage_dir.exists() else None,
-                    )
-                    failed = True
+                failed = _publish_and_clean_up(
+                    to_install,
+                    library_root=library_root,
+                    backups=backups,
+                    added=added,
+                )
             if failed:
                 raise PhantomPackError(_INSTALL_FAILED)
         except LibraryInstallLockBusy as exc:
@@ -514,35 +634,13 @@ def install_phantom_pack(
     app_version: str,
 ) -> InstallResult:
     """Install allow-listed STL members from an open pack zip stream."""
-    _validate_zip_archive_stream(source)
-    try:
-        zf = zipfile.ZipFile(source)
-    except OSError as exc:
-        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
-        raise PhantomPackError(_INSTALL_FAILED) from None
-    except (zipfile.BadZipFile, zlib.error, RuntimeError) as exc:
-        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
-        raise PhantomPackError(_BAD_ARCHIVE) from None
-    try:
-        with zf:
-            to_install, skipped = _plan_install(
-                zf,
-                shipped_dir=shipped_dir,
-                expected_manifest_sha256=expected_manifest_sha256,
-                app_version=app_version,
-            )
-            return _commit_install(to_install, user_library_dir=user_library_dir, skipped=skipped)
-    except PhantomPackError:
-        raise
-    except KeyError as exc:
-        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
-        raise PhantomPackError(_BAD_ARCHIVE) from None
-    except OSError as exc:
-        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
-        raise PhantomPackError(_INSTALL_FAILED) from None
-    except (zipfile.BadZipFile, zlib.error, RuntimeError) as exc:
-        safe_error_event(_LOG, _OPERATION_INSTALL, exc)
-        raise PhantomPackError(_BAD_ARCHIVE) from None
+    plan = validate_phantom_pack(
+        source,
+        expected_manifest_sha256=expected_manifest_sha256,
+        app_version=app_version,
+        shipped_dir=shipped_dir,
+    )
+    return _commit_install(list(plan.to_install), user_library_dir=user_library_dir, skipped=plan.skipped_shipped)
 
 
 def default_install_library_dir() -> Path:

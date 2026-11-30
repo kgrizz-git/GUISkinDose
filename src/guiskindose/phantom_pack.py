@@ -16,7 +16,7 @@ from guiskindose.phantom_mesh_names import (
 )
 from guiskindose.privacy import UserFacingInputError
 
-_MANIFEST_MAX_BYTES = 256 * 1024
+MAX_MANIFEST_BYTES = 256 * 1024
 _PACK_VERSION_MAX_LEN = 32
 
 _PHANTOM_PACK_BAD_FORMAT = "This phantom pack manifest is not supported."
@@ -36,6 +36,10 @@ _ALLOWED_FILE_KEYS = frozenset({"stem", "bytes", "sha256"})
 
 class PhantomPackError(UserFacingInputError):
     """Manifest, pin, or archive validation failure for a phantom pack."""
+
+
+class PhantomPackPinMismatchError(PhantomPackError):
+    """The manifest hash does not match the committed pin."""
 
 
 def verify_pack_signature(manifest: dict[str, Any]) -> None:
@@ -61,7 +65,7 @@ def verify_manifest_pin(manifest: dict[str, Any], expected_sha256: str) -> None:
         raise PhantomPackError(_PHANTOM_PACK_EMPTY_PIN)
     digest = manifest_sha256(manifest)
     if digest != expected_sha256.lower():
-        raise PhantomPackError(_PHANTOM_PACK_PIN_MISMATCH)
+        raise PhantomPackPinMismatchError(_PHANTOM_PACK_PIN_MISMATCH)
 
 
 def is_allowed_pack_stem(stem: str) -> bool:
@@ -99,7 +103,7 @@ def _parse_manifest_object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]
 
 def parse_pack_manifest(raw: bytes) -> dict[str, Any]:
     """Parse and validate manifest JSON; raise :class:`PhantomPackError` on failure."""
-    if len(raw) > _MANIFEST_MAX_BYTES:
+    if len(raw) > MAX_MANIFEST_BYTES:
         raise PhantomPackError(_PHANTOM_PACK_BAD_FORMAT)
     try:
         text = raw.decode("utf-8")
