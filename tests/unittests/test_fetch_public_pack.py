@@ -15,6 +15,7 @@ from typing import Self
 import pytest
 
 from scripts.fetch_public_pack import FetchError, fetch
+from scripts.fetch_public_pack import main as fetch_main
 
 _URL = "https://github.com/kgrizz-git/GUISkinDose/releases/download/v1.1.1/pack.zip"
 _CDN = "https://release-assets.githubusercontent.com/pack.zip?X-Amz-Signature=abc"
@@ -229,14 +230,14 @@ def test_main_refuses_an_output_path_outside_the_allowed_roots(
 def test_main_downloads_the_tag_url_into_an_allowed_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    import scripts.fetch_public_pack as fetch_module
-
     calls: list[tuple[str, Path]] = []
-    monkeypatch.setattr(fetch_module, "fetch", lambda url, output, **_kwargs: calls.append((url, output)))
-    monkeypatch.setattr(fetch_module, "build_opener", lambda: object())
+    monkeypatch.setattr(
+        "scripts.fetch_public_pack.fetch", lambda url, output, **_kwargs: calls.append((url, output))
+    )
+    monkeypatch.setattr("scripts.fetch_public_pack.build_opener", object)
     monkeypatch.setattr("scripts.path_guard.allowed_path_roots", lambda: (tmp_path.resolve(),))
     output = tmp_path / "pack.zip"
-    assert fetch_module.main(["--tag", "v1.1.2", "--output", str(output)]) == 0
+    assert fetch_main(["--tag", "v1.1.2", "--output", str(output)]) == 0
     assert calls == [
         (
             "https://github.com/kgrizz-git/GUISkinDose/releases/download/v1.1.2/guiskindose-phantom-pack-1.1.2.zip",
