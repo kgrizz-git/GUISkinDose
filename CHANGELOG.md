@@ -57,7 +57,7 @@ and staged tabular coordinate flags.
   uploads chart data to cloud.plotly.com. Standalone plotly.js 4.0 shows it by default.
 - Clearing the kerma-meter correction table path or explicit equipment label, or leaving only spaces in it,
   now leaves that setting unset instead of an empty string.
-- Missing **clinical** catalog meshes stay selected with an install hint instead of substituting another body. Other unavailable selections (demos off, unknown stems, preview suffixes) still fall back to an installed replacement when possible.
+- Missing **clinical** catalog meshes stay selected with an install hint instead of substituting another body. Other unavailable selections (demos off, unknown stems) still fall back to an installed replacement when possible.
 - A saved human mesh that is not in the mesh list — unknown, or a demo while demos are off — is replaced with
   Hudfrid when that mesh is installed, otherwise the first installed mesh, and the change is explained. A
   preview-only name switches to its own full mesh instead. This happens when Settings opens and after a
