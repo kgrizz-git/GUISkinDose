@@ -58,13 +58,13 @@ and staged tabular coordinate flags.
 - Clearing the kerma-meter correction table path or explicit equipment label, or leaving only spaces in it,
   now leaves that setting unset instead of an empty string.
 - Missing **clinical** catalog meshes stay selected with an install hint instead of substituting another body. Other unavailable selections (demos off, unknown stems, preview suffixes) still fall back to an installed replacement when possible.
-- A saved human mesh that is not in the mesh list — missing from this build, unknown, a demo while demos are
-  off, or a preview-only name — is replaced with Hudfrid when that mesh is installed, otherwise the first
-  installed mesh, and the change is explained. This happens when Settings opens and after a run-configuration
-  import, including a successful tabular re-parse. The mesh list and the Settings phantom preview follow the
-  selection. An installed mesh, including a legacy alias for one, is left as saved and is not announced.
-  When the missing mesh is in the clinical catalog, Light says to download Full, and Full says to reinstall
-  GUISkinDose.
+- A saved human mesh that is not in the mesh list — unknown, or a demo while demos are off — is replaced with
+  Hudfrid when that mesh is installed, otherwise the first installed mesh, and the change is explained. A
+  preview-only name switches to its own full mesh instead. This happens when Settings opens and after a
+  run-configuration import, including a successful tabular re-parse. The mesh list and the Settings phantom
+  preview follow the selection. An installed mesh, including a legacy alias for one, is left as saved and is not
+  announced. A clinical catalog mesh that this build does not ship is never replaced: it stays selected, and the
+  note points at a phantom pack, the Full download (Light), or a reinstall (Full).
 - **Ghost patient offsets from before any exam was loaded** — moving the patient-offset
   sliders with nothing loaded, then opening a file, used to store those numbers on the
   exam. A one-exam file calculated from the reset value (0) but kept the old numbers in

@@ -50,6 +50,14 @@ def test_confined_path_refuses_empty_text(tmp_path: Path) -> None:
     assert exc.value.code == REFUSED_PATH_MESSAGE
 
 
+def test_confined_path_keeps_surrounding_whitespace_in_a_filename(tmp_path: Path) -> None:
+    allowed = tmp_path / "allowed"
+    allowed.mkdir()
+    target = allowed / " padded.zip "
+    target.write_bytes(b"x")
+    assert confined_path(str(target), roots=(allowed,)) == target.resolve()
+
+
 def test_allowed_roots_are_the_repository_and_runner_temp(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

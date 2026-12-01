@@ -45,8 +45,10 @@ def confined_path(raw: str | os.PathLike[str], *, roots: Iterable[Path] | None =
     because the check runs on the resolved path.
     """
     candidate_roots = [Path(root).resolve() for root in (roots if roots is not None else allowed_path_roots())]
-    text = str(raw).strip()
-    if not text or not candidate_roots:
+    # Keep the argument exactly as supplied: a filename may legally contain
+    # leading or trailing spaces. Only a whitespace-only argument is refused.
+    text = str(raw)
+    if not text.strip() or not candidate_roots:
         raise SystemExit(REFUSED_PATH_MESSAGE)
     try:
         resolved = Path(text).expanduser().resolve()
