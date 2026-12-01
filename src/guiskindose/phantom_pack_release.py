@@ -31,9 +31,18 @@ PACK_REDIRECT_HOSTS: frozenset[str] = frozenset(
 _PLAIN_RELEASE_VERSION = re.compile(r"^\d+\.\d+\.\d+$", re.ASCII)
 
 
+def is_plain_release_version(version: str) -> bool:
+    """True when *version* is a plain ``X.Y.Z`` release version with no suffix.
+
+    This is the one version shape that has a public release tag, so it is also
+    the shape the maintainer scripts accept for a ``vX.Y.Z`` tag argument.
+    """
+    return isinstance(version, str) and bool(_PLAIN_RELEASE_VERSION.fullmatch(version))
+
+
 def pack_asset_name(version: str) -> str | None:
     """Return the release asset name for *version*, or ``None`` when not releasable."""
-    if not isinstance(version, str) or not _PLAIN_RELEASE_VERSION.fullmatch(version):
+    if not is_plain_release_version(version):
         return None
     return PACK_ASSET_NAME_TEMPLATE.format(version=version)
 

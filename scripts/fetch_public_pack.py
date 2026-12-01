@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Download a published phantom-pack asset through the approved redirect hosts.
 
-The release workflow's public check runs this instead of ``curl -L``: every hop
-is checked against the same host set the application uses, so the workflow needs
-no second trust list. Each attempt has a socket timeout and a total deadline,
-and the file is moved into place only when the body is complete. Nothing prints
-a path, URL, or signed query.
+The release workflow's public check runs this instead of ``curl -L``: the asset
+URL is built from the code-owned release location and a ``vX.Y.Z`` tag argument,
+never from caller-supplied text, and every hop is checked against the same host
+set the application uses, so the workflow needs no second trust list. Each
+attempt has a socket timeout and a total deadline, and the file is moved into
+place only when the body is complete. Nothing prints a path, URL, or signed
+query.
 """
 
 from __future__ import annotations
@@ -27,6 +29,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # Run from a fresh clone without installing: import guiskindose from the checkout.
 if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.path_guard import confined_path  # noqa: E402
 
 _SOCKET_TIMEOUT_SECONDS = 20.0
 _ATTEMPT_SECONDS = 120.0
@@ -34,6 +40,9 @@ _HOP_LIMIT = 5
 _READ_CHUNK_BYTES = 1024 * 1024
 _REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 _BACKOFF_SECONDS = (2, 4, 8, 16, 32)
+
+# One sentence, no tag and no URL, so a refusal can be pasted into any log.
+_BAD_TAG_MESSAGE = "That tag is not a published release; use vX.Y.Z."
 
 
 class FetchError(Exception):
@@ -204,10 +213,27 @@ def fetch(
     raise FetchError("the public pack could not be downloaded") from last_error
 
 
+def release_url_for_tag(tag: str) -> str:
+    """Return the pinned asset URL for a ``vX.Y.Z`` *tag*, or raise a fixed failure.
+
+    The host, repository, and asset name all come from the application's own
+    release-location module, so no part of the caller's text reaches the URL.
+    """
+    from guiskindose.phantom_pack_release import is_plain_release_version, pack_release_url
+
+    version = tag[1:] if isinstance(tag, str) and tag.startswith("v") else ""
+    if not is_plain_release_version(version):
+        raise FetchError(_BAD_TAG_MESSAGE)
+    url = pack_release_url(version)
+    if url is None:
+        raise FetchError(_BAD_TAG_MESSAGE)
+    return url
+
+
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Download the public phantom-pack asset through approved hosts.")
-    parser.add_argument("--url", required=True, help="Versioned GitHub release asset URL.")
-    parser.add_argument("--output", required=True, type=Path, help="Destination file.")
+    parser.add_argument("--tag", required=True, help="Release tag whose pack asset is downloaded (vX.Y.Z).")
+    parser.add_argument("--output", required=True, type=Path, help="Destination file, inside the checkout or CI temp.")
     parser.add_argument("--attempts", type=int, default=len(_BACKOFF_SECONDS), help="Bounded download attempts.")
     parser.add_argument("--attempt-seconds", type=float, default=_ATTEMPT_SECONDS, help="Deadline per attempt.")
     return parser.parse_args(argv)
@@ -217,9 +243,11 @@ def main(argv: list[str] | None = None) -> int:
     """Download the asset and print one fixed line; never print the URL or path."""
     args = _parse_args(argv)
     try:
+        url = release_url_for_tag(args.tag)
+        output = confined_path(args.output)
         fetch(
-            args.url,
-            args.output,
+            url,
+            output,
             opener=build_opener(),
             attempts=args.attempts,
             attempt_seconds=args.attempt_seconds,

@@ -15,6 +15,7 @@ from typing import Self
 import pytest
 
 from scripts.fetch_public_pack import FetchError, fetch
+from scripts.fetch_public_pack import main as fetch_main
 
 _URL = "https://github.com/kgrizz-git/GUISkinDose/releases/download/v1.1.1/pack.zip"
 _CDN = "https://release-assets.githubusercontent.com/pack.zip?X-Amz-Signature=abc"
@@ -175,3 +176,72 @@ def test_incomplete_read_is_retried(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     fetch(_URL, tmp_path / "pack.zip", opener=opener, attempts=2)
     assert opener.urls == [_URL, _URL]
     assert (tmp_path / "pack.zip").read_bytes() == b"pack"
+
+
+def test_release_url_for_tag_builds_the_pinned_url() -> None:
+    from guiskindose.phantom_pack_release import is_allowed_pack_url
+    from scripts.fetch_public_pack import release_url_for_tag
+
+    url = release_url_for_tag("v1.1.2")
+    assert url == "https://github.com/kgrizz-git/GUISkinDose/releases/download/v1.1.2/guiskindose-phantom-pack-1.1.2.zip"
+    assert is_allowed_pack_url(url)
+
+
+@pytest.mark.parametrize(
+    "tag",
+    ["1.1.2", "v1.1", "v1.1.2-rc1", "v1.1.2/local", "vv1.1.2", "v", "v1.1.2\x00", ""],
+)
+def test_release_url_for_tag_refuses_a_bad_tag(tag: str) -> None:
+    from scripts.fetch_public_pack import release_url_for_tag
+
+    with pytest.raises(FetchError, match="not a published release"):
+        release_url_for_tag(tag)
+
+
+def test_main_refuses_a_bad_tag(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from scripts.fetch_public_pack import main
+
+    output = tmp_path / "pack.zip"
+    assert main(["--tag", "v1.1", "--output", str(output)]) == 1
+    err = capsys.readouterr().err
+    assert "not a published release" in err
+    assert "v1.1" not in err
+    assert str(tmp_path) not in err
+    assert not output.exists()
+
+
+def test_main_refuses_an_output_path_outside_the_allowed_roots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts.fetch_public_pack import main
+    from scripts.path_guard import REFUSED_PATH_MESSAGE
+
+    allowed = tmp_path / "allowed"
+    allowed.mkdir()
+    output = tmp_path / "pack.zip"
+    monkeypatch.setattr("scripts.path_guard.allowed_path_roots", lambda: (allowed.resolve(),))
+    with pytest.raises(SystemExit) as exc:
+        main(["--tag", "v1.1.2", "--output", str(output)])
+    assert exc.value.code == REFUSED_PATH_MESSAGE
+    assert not output.exists()
+    assert capsys.readouterr().out == ""
+
+
+def test_main_downloads_the_tag_url_into_an_allowed_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls: list[tuple[str, Path]] = []
+    monkeypatch.setattr(
+        "scripts.fetch_public_pack.fetch", lambda url, output, **_kwargs: calls.append((url, output))
+    )
+    monkeypatch.setattr("scripts.fetch_public_pack.build_opener", object)
+    monkeypatch.setattr("scripts.path_guard.allowed_path_roots", lambda: (tmp_path.resolve(),))
+    output = tmp_path / "pack.zip"
+    assert fetch_main(["--tag", "v1.1.2", "--output", str(output)]) == 0
+    assert calls == [
+        (
+            "https://github.com/kgrizz-git/GUISkinDose/releases/download/v1.1.2/guiskindose-phantom-pack-1.1.2.zip",
+            output.resolve(),
+        )
+    ]
+    assert "Downloaded the public phantom pack." in capsys.readouterr().out

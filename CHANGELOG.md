@@ -19,11 +19,22 @@ That keeps SemVer and contributor history organized.
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-11-29
+
+Minor release: **download the optional phantom pack** in the GUI or from the CLI, signed and notarized macOS
+portable zips, dependency floors that make static PNG export work, and geometry fixes for per-exam patient offsets
+and staged tabular coordinate flags.
+
 ### Added
 
 - Signed and notarized **macOS portable app** zips (Light and Full for Apple silicon). They open from Finder after the standard "downloaded from the Internet" prompt.
 - Optional **phantom pack** zip install for clinical meshes (headless `--install-phantom-pack` and Settings catalog UI). Shipped meshes take precedence over the per-user library.
 - **Download the phantom pack** for the running release from Settings or with headless `--download-phantom-pack`. The HTTPS URL is fixed in code, redirects are limited to GitHub's release hosts, the existing manifest SHA-256 pin rejects a substituted or tampered pack, and cancel/retry/offline leave installed meshes unchanged. A complete catalog hides both pack actions; the local zip remains the offline path. `certifi` is now a core dependency so the CLI and GUI share one verified trust store.
+- The pack is also published as a manual release asset, `guiskindose-phantom-pack-1.1.2.zip` with a `.zip.sha256` sidecar,
+  which installs through the same Settings "install from zip" path or `--install-phantom-pack` when the computer is
+  offline or the download is blocked. The pack is **optional data**: Full installs already ship the clinical meshes,
+  and nothing changes for users who never install it. The pack manifest is version-scoped, so each release publishes
+  its own pack even when no mesh changed.
 
 ### Fixed
 
@@ -46,7 +57,28 @@ That keeps SemVer and contributor history organized.
   uploads chart data to cloud.plotly.com. Standalone plotly.js 4.0 shows it by default.
 - Clearing the kerma-meter correction table path or explicit equipment label, or leaving only spaces in it,
   now leaves that setting unset instead of an empty string.
-- Missing **clinical** catalog meshes stay selected with an install hint instead of substituting another body. Other unavailable selections (demos off, unknown stems, preview suffixes) still fall back to an installed replacement when possible.
+- Missing **clinical** catalog meshes stay selected with an install hint instead of substituting another body. Other unavailable selections (demos off, unknown stems) still fall back to an installed replacement when possible.
+- A saved human mesh that is not in the mesh list — unknown, or a demo while demos are off — is replaced with
+  Hudfrid when that mesh is installed, otherwise the first installed mesh, and the change is explained. A
+  preview-only name switches to its own full mesh instead. This happens when Settings opens and after a
+  run-configuration import, including a successful tabular re-parse. The mesh list and the Settings phantom
+  preview follow the selection. An installed mesh, including a legacy alias for one, is left as saved and is not
+  announced. A clinical catalog mesh that this build does not ship is never replaced: it stays selected, and the
+  note points at a phantom pack, the Full download (Light), or a reinstall (Full).
+- **Ghost patient offsets from before any exam was loaded** — moving the patient-offset
+  sliders with nothing loaded, then opening a file, used to store those numbers on the
+  exam. A one-exam file calculated from the reset value (0) but kept the old numbers in
+  its exam record, so adding a second file applied them. A file that already contained
+  several exams applied them immediately. Either file now starts every exam at 0. Each exam keeps its own offset. A file
+  added later starts that new exam at 0 and leaves the exams already loaded alone.
+  Re-parsing a file keeps the offset stored on each exam it can match; a study that
+  cannot be matched starts at 0. A staged run-config entry still supplies its own offsets.
+- **Import Preview wiped staged tabular transform flags** — after a successful single-exam
+  tabular upload, `ImportPreviewController.set_transform_defaults` forced
+  `swap_lat_lon`/`flip_ap*` to false in globals and `meta[0]`, then re-derived the frame.
+  Staged run-config geometry flags were undone before calculation, silently restoring raw
+  coordinates. The hook now syncs toggles from the loaded exam and leaves the frame the
+  loader already built alone.
 
 ### Changed
 
@@ -56,7 +88,7 @@ That keeps SemVer and contributor history organized.
   newer is required (the project already required it).
 - The Results dose map now shows the selected phantom with no dose before a calculation runs, instead of empty axes.
 - Portable Full builds for macOS and Linux can hand PNG export to bundled Chromium when a frozen build is
-  available. CI recorded that path on Actions run 42339804464 (2026-11-07). No portable macOS or Linux
+  available. CI recorded that path on Actions run 42339804464 (2026-11-07). No portable Linux
   download is published yet. macOS bundles the browser under `Contents/Helpers/Chromium.app` with notices
   under `Contents/Resources/chromium/`. Release signing on macOS is done (see Added). The optional Intel macOS Full leg passed on Actions run 42745712842. Proof that Linux
   PNG works on a clean machine without extra system libraries, and manual or VM validation remain open. Windows
@@ -76,32 +108,12 @@ That keeps SemVer and contributor history organized.
   generic "Unknown human mesh stem" error. The Settings tab says when a saved mesh is not installed and which mesh
   it selected instead, and Calculate refuses that mesh before it starts.
 
-### Fixed
-
-- A saved human mesh that is not in the mesh list — missing from this build, unknown, a demo while demos are
-  off, or a preview-only name — is replaced with Hudfrid when that mesh is installed, otherwise the first
-  installed mesh, and the change is explained. This happens when Settings opens and after a run-configuration
-  import, including a successful tabular re-parse. The mesh list and the Settings phantom preview follow the
-  selection. An installed mesh, including a legacy alias for one, is left as saved and is not announced.
-  When the missing mesh is in the clinical catalog, Light says to download Full, and Full says to reinstall
-  GUISkinDose.
-- **Ghost patient offsets from before any exam was loaded** — moving the patient-offset
-  sliders with nothing loaded, then opening a file, used to store those numbers on the
-  exam. A one-exam file calculated from the reset value (0) but kept the old numbers in
-  its exam record, so adding a second file applied them. A file that already contained
-  several exams applied them immediately. Either file now starts every exam at 0. Each exam keeps its own offset. A file
-  added later starts that new exam at 0 and leaves the exams already loaded alone.
-  Re-parsing a file keeps the offset stored on each exam it can match; a study that
-  cannot be matched starts at 0. A staged run-config entry still supplies its own offsets.
-- **Import Preview wiped staged tabular transform flags** — after a successful single-exam
-  tabular upload, `ImportPreviewController.set_transform_defaults` forced
-  `swap_lat_lon`/`flip_ap*` to false in globals and `meta[0]`, then re-derived the frame.
-  Staged run-config geometry flags were undone before calculation, silently restoring raw
-  coordinates. The hook now syncs toggles from the loaded exam and leaves the frame the
-  loader already built alone.
-
 ### Security
 
+- **Release tooling only.** The maintainer scripts that build and verify the phantom-pack release asset now refuse
+  any file argument outside the checkout or the CI temp directory, and the public-pack check builds its download URL
+  from the release tag through the app's own release location instead of accepting a URL. Dose calculation, the GUI,
+  and the CLI are unchanged.
 - The PyPI release workflow now pins `pypa/gh-action-pypi-publish` v1.14.3 (was v1.14.2). Versions up to 1.14.2 bundled a `certifi` trust store that still trusted the compromised emSign root CA, which Sigstore relies on during Trusted Publishing and attestation ([GHSA-5xjx-3w67-w9x9](https://github.com/pypa/gh-action-pypi-publish/security/advisories/GHSA-5xjx-3w67-w9x9)).
 
 - **mistune 3.4.0** (2026-11-20) closes GHSA-ww7q-mxrj-5ffg and GHSA-phmp-hrw4-r36r (quadratic-time Markdown
@@ -2050,7 +2062,8 @@ First GUISkinDose release prepared for PyPI publication. Version `1.0.0` was the
 - MyPySkinDose fork baseline: peak skin dose estimation and 3D skin dose maps from fluoroscopic RDSR data.
 - NiceGUI application (`python -m mypyskindose --mode gui`).
 
-[Unreleased]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.1.0
 [1.0.0]: https://github.com/kgrizz-git/GUISkinDose/compare/v25.1.1...v1.0.0

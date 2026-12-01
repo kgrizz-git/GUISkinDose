@@ -242,10 +242,12 @@ jobs:
           set -euo pipefail
           VERSION="${TAG#v}"
           ASSET="guiskindose-phantom-pack-${VERSION}.zip"
-          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ASSET}"
           mkdir -p out
-          # Every hop is checked against the app's own release-host set; each
-          # attempt is bounded so five attempts plus the verify fit the job limit.
+          # The asset URL is built inside the script from the code-owned release
+          # location (repository, host, asset name) and the tag, so no caller text
+          # becomes part of the URL. Every hop is checked against the app's own
+          # release-host set, and each attempt is bounded so five attempts plus the
+          # verify fit the job limit.
           uv run --no-sync python scripts/fetch_public_pack.py \
-            --url "$URL" --output "out/$ASSET" --attempts 5 --attempt-seconds 120
+            --tag "$TAG" --output "out/$ASSET" --attempts 5 --attempt-seconds 120
           uv run --no-sync python scripts/build_phantom_pack.py --verify "out/$ASSET"

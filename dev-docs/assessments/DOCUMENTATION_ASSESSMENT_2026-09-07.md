@@ -1,6 +1,6 @@
 # Documentation Assessment — standing record
 
-> **Status:** CURRENT (last reviewed 2026-09-07). This is the durable Phase 4 artifact of the
+> **Status:** CURRENT (last reviewed 2026-11-29). This is the durable Phase 4 artifact of the
 > Documentation & Docstrings Assessment (plan:
 > [plans/archive/documentation-assessment.md](../plans/archive/documentation-assessment.md)).
 > It persists after the execution plan is archived. Update the "last reviewed" stamp and the
@@ -67,7 +67,7 @@ Full working checklist:
 
 | Section | Items | ACC | FIX | GAP | N/A | Review date |
 |---------|-------|-----|-----|-----|-----|-------------|
-| §1 In-app help pages | 10 | 3 | 7 | 0 | 0 | 2026-09-06 |
+| §1 In-app help pages | 10 | 3 | 7 | 0 | 0 | 2026-11-29 |
 | §2 Feature traceability | 10 | 8 | 1 | 0 | 1 | 2026-09-06 |
 | §3 Sphinx user docs | 6 | 0 | 6 | 0 | 0 | 2026-09-07 |
 | §4 Community + policy | 7 | 4 | 3 | 0 | 0 | 2026-09-07 |
@@ -112,6 +112,29 @@ Structural drift is caught automatically; this record covers only the semantic l
 | Public docstring coverage (advisory) | `scripts/check_docstring_inventory.py` |
 | Canonical getting-started notebook cleanliness | `scripts/check_notebook_cleanliness.py` |
 | Stale active plans/assessments (advisory queue) | `scripts/check_doc_pruning.py` |
+
+## Pre-release spot re-assessment — 1.1.2 (2026-11-29)
+
+Trigger 1 (pre-release). Scope: the user-facing surfaces changed since `1.1.1` — the phantom-pack
+download (`--download-phantom-pack` and Settings), the manual `guiskindose-phantom-pack-<version>.zip`
+asset with its offline local-zip install, macOS portable zips, the static-export dependency floors, the
+Windows `--native` WebView2 pre-check, and the per-exam offset / staged-coordinate fixes.
+
+Verdicts:
+
+- **§1 In-app help pages — FIX, re-dated.** `docs/source/gui_help/positioning_offsets.md` now states that a
+  file loaded after other exams starts its new exam at 0, that moving sliders before any file is loaded
+  stores nothing, and that re-parsing keeps each matched exam's stored offset. The phantom-pack page was
+  already accurate for download, the manual zip, the offline path, and optional data. Counts unchanged
+  (10 items / 3 ACC / 7 FIX / 0 GAP).
+- **§2/§4/§6 rows — unchanged.** The pack and portable-download copy stays inside the harness-enforced
+  catalogs (`feature_doc_matrix.json`, `help_registry.json`, `ui_copy.json`), and those gates pass on this
+  branch, so no verdict changed.
+- **§3/§5/§7 rows — N/A this cycle.** No calculation-pipeline, CLI, or Sphinx-page behavior changed beyond
+  the version strings updated for this release.
+
+The 1.1.2 release itself changes only `pyproject.toml`, `uv.lock`, the phantom-pack pin, changelog, and
+live-version strings, so no further matrix row needs a re-score.
 
 ## Re-assessment triggers
 

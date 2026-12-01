@@ -7,7 +7,7 @@ static-analysis environment (`dev` + `gui` extras):
 uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices
 ```
 
-Regenerate with `uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices` (last updated: 2026-11-23).
+Regenerate with `uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices` (last updated: 2026-11-29).
 
 Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIANCE.md`](LICENSE_COMPLIANCE.md).
 
@@ -35,7 +35,7 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | bleach | 6.4.0 | Apache-2.0 | https://github.com/mozilla/bleach |
 | boolean.py | 5.0 | BSD-2-Clause | https://github.com/bastikr/boolean.py |
 | CacheControl | 0.14.4 | Apache-2.0 | Homepage, https://pypi.org/project/CacheControl/ |
-| certifi | 2026.10.23 | MPL-2.0 | https://github.com/certifi/python-certifi |
+| certifi | 2026.11.20 | MPL-2.0 | https://github.com/certifi/python-certifi |
 | cffi | 2.0.0 | MIT | Documentation, https://cffi.readthedocs.io/ |
 | cfgv | 3.5.0 | MIT | https://github.com/asottile/cfgv |
 | chardet | 7.4.3 | 0BSD | Homepage, https://github.com/chardet/chardet |
@@ -48,7 +48,7 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | debugpy | 1.8.21 | MIT | https://aka.ms/debugpy |
 | decorator | 5.3.1 | BSD-2-Clause | BSD-2-Clause |
 | defusedxml | 0.7.1 | PSF-2.0 | https://github.com/tiran/defusedxml |
-| diff_cover | 11.0.2 | Apache-2.0 | Homepage, https://github.com/Bachmann1234/diff-cover |
+| diff_cover | 11.0.4 | Apache-2.0 | Homepage, https://github.com/Bachmann1234/diff-cover |
 | distlib | 0.4.4 | PSF-2.0 | https://github.com/pypa/distlib |
 | docutils | 0.22.4 | BSD-3-Clause, GPL-2.0-or-later | Changelog, https://docutils.sourceforge.io/HISTORY.html |
 | et_xmlfile | 2.0.0 | MIT | https://foss.heptapod.net/openpyxl/et_xmlfile |
@@ -56,7 +56,7 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | executing | 2.2.1 | MIT | https://github.com/alexmojaki/executing |
 | fastapi | 0.165.0 | MIT | Homepage, https://github.com/fastapi/fastapi |
 | fastjsonschema | 2.21.2 | BSD-3-Clause | https://github.com/horejsek/python-fastjsonschema |
-| filelock | 4.2.10 | MIT | Changelog, https://py-filelock.readthedocs.io/en/latest/changelog.html |
+| filelock | 4.3.0 | MIT | Changelog, https://py-filelock.readthedocs.io/en/latest/changelog.html |
 | frozenlist | 1.8.0 | Apache-2.0 | https://github.com/aio-libs/frozenlist |
 | greenlet | 3.5.3 | MIT, PSF-2.0 | Homepage, https://greenlet.readthedocs.io |
 | h11 | 0.16.0 | MIT | https://github.com/python-hyper/h11 |
@@ -89,7 +89,7 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | jupyterlab | 4.6.6 | BSD-3-Clause | Homepage, https://jupyter.org |
 | jupyterlab_pygments | 0.3.0 | BSD-3-Clause | Homepage, https://github.com/jupyterlab/jupyterlab_pygments |
 | jupyterlab_server | 2.28.0 | BSD-3-Clause | Homepage, https://jupyterlab-server.readthedocs.io |
-| kaleido | 1.5.0 | MIT, UNKNOWN, MIT, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN | Homepage, https://github.com/plotly/kaleido |
+| kaleido | 1.5.2 | MIT, UNKNOWN, MIT, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN | Homepage, https://github.com/plotly/kaleido |
 | lazy-loader | 0.5 | BSD-3-Clause | Home, https://scientific-python.org/specs/spec-0001/ |
 | license-expression | 30.4.4 | Apache-2.0 | https://github.com/aboutcode-org/license-expression |
 | logistro | 2.0.1 | MIT, UNKNOWN, MIT, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN | Homepage, https://github.com/geopozo/logistro |
@@ -146,7 +146,7 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | pydicom | 3.0.2 | MIT | documentation, https://pydicom.github.io/pydicom |
 | Pygments | 2.20.0 | BSD-2-Clause | Homepage, https://pygments.org |
 | pyparsing | 3.3.2 | MIT | Documentation, https://pyparsing-docs.readthedocs.io/en/latest/ |
-| pypdf | 7.1.0 | BSD-3-Clause | Bug Reports, https://github.com/py-pdf/pypdf/issues |
+| pypdf | 7.1.1 | BSD-3-Clause | Bug Reports, https://github.com/py-pdf/pypdf/issues |
 | pytest | 9.2.0 | MIT | Changelog, https://docs.pytest.org/en/stable/changelog.html |
 | pytest-asyncio | 1.5.0 | Apache-2.0 | Bug Tracker, https://github.com/pytest-dev/pytest-asyncio/issues |
 | pytest-cov | 7.1.0 | MIT | Sources, https://github.com/pytest-dev/pytest-cov |
@@ -162,7 +162,7 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | python-slugify | 8.0.4 | MIT | https://github.com/un33k/python-slugify |
 | python-socketio | 5.16.2 | MIT | Homepage, https://github.com/miguelgrinberg/python-socketio |
 | python-utils | 3.9.1 | BSD-3-Clause | https://github.com/WoLpH/python-utils |
-| PyYAML | 6.0.3 | MIT | https://pyyaml.org/ |
+| PyYAML | 6.0.4 | MIT | https://pyyaml.org/ |
 | pyzmq | 27.1.0 | BSD-3-Clause | Homepage, https://pyzmq.readthedocs.org |
 | referencing | 0.37.0 | MIT | Documentation, https://referencing.readthedocs.io/ |
 | reportlab | 5.1.0 | BSD-3-Clause | https://www.reportlab.com/ |
@@ -172,7 +172,7 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | rich | 15.0.0 | MIT | Documentation, https://rich.readthedocs.io/en/latest/ |
 | roman-numerals | 4.1.0 | 0BSD, CC0-1.0 | Changelog, https://github.com/AA-Turner/roman-numerals/blob/master/CHANGES.rst |
 | rpds-py | 2026.5.1 | MIT | Documentation, https://rpds.readthedocs.io/ |
-| ruff | 0.17.5 | MIT | https://docs.astral.sh/ruff |
+| ruff | 0.17.6 | MIT | https://docs.astral.sh/ruff |
 | scikit-image | 0.26.0 | BSD-3-Clause | homepage, https://scikit-image.org |
 | scipy | 1.17.1 | BSD-3-Clause | homepage, https://scipy.org/ |
 | Send2Trash | 2.1.0 | BSD-3-Clause | Homepage, https://github.com/arsenetar/send2trash |
@@ -211,7 +211,7 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | tzdata | 2026.2 | Apache-2.0 | https://github.com/python/tzdata |
 | urllib3 | 2.8.0 | MIT | Changelog, https://github.com/urllib3/urllib3/blob/main/CHANGES.rst |
 | uvicorn | 0.49.0 | BSD-3-Clause | Changelog, https://uvicorn.dev/release-notes |
-| virtualenv | 21.15.6 | MIT | thanks.dev, https://thanks.dev/u/gh/gaborbernat |
+| virtualenv | 21.15.12 | MIT | thanks.dev, https://thanks.dev/u/gh/gaborbernat |
 | wcwidth | 0.8.1 | MIT | Homepage, https://github.com/jquast/wcwidth |
 | webencodings | 0.5.1 | BSD-3-Clause | https://github.com/SimonSapin/python-webencodings |
 | websocket-client | 1.9.0 | Apache-2.0 | https://github.com/websocket-client/websocket-client.git |

@@ -8,6 +8,24 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **Maintainer-script taint hardening (Sonar S8707 / S8703)** (2026-11-30) — `scripts/build_phantom_pack.py`
+  (`--verify`, `--manifest-sha256`, `--output`) and `scripts/fetch_public_pack.py` (`--output`) now pass every
+  path argument through `confined_path()` in `scripts/path_guard.py`, which resolves the value, requires it under the
+  checkout or `$RUNNER_TEMP` with `is_relative_to`, and rebuilds it from the matched root before any read or
+  write. A refusal exits with one fixed sentence that carries no path. `fetch_public_pack.py` no longer accepts a
+  free `--url`: it takes `--tag vX.Y.Z`, checks the version with the app's own
+  `phantom_pack_release.is_plain_release_version()`, and builds the asset URL with `pack_release_url()`, so no
+  caller text reaches the host or path; the redirect hop allow-list is unchanged. The workflow step passes the
+  tag, and `tests/unittests/test_path_guard.py` plus new cases in the two script test modules cover an outside
+  path refused, a symlink escape, a bad tag refused, and the URL built from the tag.
+- **1.1.2 release preparation** (2026-11-29) — `pyproject.toml` and `uv.lock` bumped to `1.1.2`, and the
+  phantom-pack manifest pin refreshed from a clean rebuild (`scripts/build_phantom_pack.py --check` passes).
+  The headless phantom-pack CLI test now reads its fixture `app_version` from the installed package instead of
+  a hard-coded release number, so a version bump alone cannot fail it. The 1.1.2 pre-release documentation
+  spot check is recorded in
+  [assessments/DOCUMENTATION_ASSESSMENT_2026-09-07.md](assessments/DOCUMENTATION_ASSESSMENT_2026-09-07.md),
+  and `docs/source/gui_help/positioning_offsets.md` now states the per-exam offset reset rules.
+
 - **Phantom-pack release download** (2026-11-27) — `phantom_pack_release.py` pins the per-version GitHub
   URL and redirect hosts; `phantom_pack_download.py` streams over verified HTTPS with a 5 s socket timeout,
   cancel-closes the response, caps the body at the install limit, and hands the spool to the existing

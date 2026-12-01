@@ -213,7 +213,7 @@ New workflow `.github/workflows/phantom-pack-release.yml`. It attaches assets **
 - Attach without clobber: inspect `gh release view <tag> --json assets` first. If the asset is absent, upload the zip alone; the checksum is handled in a second, independently checked step after re-reading the asset list, so a fresh upload is never retried from a stale list. If the asset exists, fetch it with authenticated `gh release download <tag> --pattern <asset>`, run `--verify` on it, and require its manifest digest (`--manifest-sha256`) to equal the rebuilt pack's. A rebuild can differ byte-for-byte across Python or zlib builds, so content equivalence is the check, not `cmp`. Never `--clobber`. The published `.sha256` always describes the published bytes: when the zip already existed, the checksum is recomputed from the existing asset (and an existing sidecar is compared to that value); a missing sidecar is uploaded from the existing asset, not from the rebuild.
 - **Pre-publish verification uses the authenticated draft asset.** A draft's assets are not publicly downloadable, so fetch the just-attached asset with `gh release download <tag> --pattern <asset> --dir out/verify` and run `--verify` on that file. This proves the attached bytes match the committed pin before publication.
 - Publication happens only after the pack, macOS zips, and any other assets are attached. By default the maintainer publishes the draft; a manual dispatch may set `publish_after_attach=true` to run `gh release edit <tag> --draft=false` after verification. A published immutable release cannot gain assets, so attaching after publication is not a supported path.
-- **Separate read-only post-publish job.** Add a second job that re-downloads the public versioned URL with `scripts/fetch_public_pack.py`, which follows redirects hop by hop against the same `PACK_REDIRECT_HOSTS` set the app uses, refuses any other host, caps the hops, and bounds each of five attempts, then runs `--verify` against the committed pin and fails loudly. It never uploads and needs no `contents: write`. It runs on `release: types: [published]` (skipping prereleases) and, because GitHub does not emit workflow events for a release published with `GITHUB_TOKEN`, also in the dispatch run itself after `publish_after_attach`; that run checks out the released tag by its fully qualified `refs/tags/…` name and takes the tag name from `inputs.tag`.
+- **Separate read-only post-publish job.** Add a second job that re-downloads the public versioned asset with `scripts/fetch_public_pack.py --tag v<version>`. The script builds the URL itself from the code-owned release location (`phantom_pack_release.pack_release_url` and `PACK_RELEASE_REPOSITORY`) plus a `vX.Y.Z` tag checked against the app's own plain-version pattern, so no caller text reaches the host or path; it then follows redirects hop by hop against the same `PACK_REDIRECT_HOSTS` set the app uses, refuses any other host, caps the hops, bounds each of five attempts, and confines `--output` under the checkout or `$RUNNER_TEMP`, then runs `--verify` against the committed pin and fails loudly. It never uploads and needs no `contents: write`. It runs on `release: types: [published]` (skipping prereleases) and, because GitHub does not emit workflow events for a release published with `GITHUB_TOKEN`, also in the dispatch run itself after `publish_after_attach`; that run checks out the released tag by its fully qualified `refs/tags/…` name and takes the tag name from `inputs.tag`.
 - The job is cheap (one ~40 MB upload) and runs for every stable release; a missing asset is a user-facing 404, so do not make it conditional on mesh changes.
 - Update `dev-docs/RELEASES_AND_DISTRIBUTION.md:52-58` so the release checklist runs the pack build/pin refresh, expects the new asset on the draft, and says that a per-release pack does not imply new meshes.
 - Release notes name all four: the in-app download, the manual `…zip` asset, the offline fallback (installed meshes and local zip), and that the pack is optional data.
@@ -241,8 +241,10 @@ New workflow `.github/workflows/phantom-pack-release.yml`. It attaches assets **
 | `dev-docs/glossary.json` | Extend the `phantom pack` entry with the release download. |
 | `packaging/portable/guiskindose.spec` | Collect `certifi` CA data in the frozen app. |
 | `packaging/portable/selfcheck.py` | Report `certifi_ca_bundle` as a boolean; never the path. |
-| `scripts/build_phantom_pack.py` | Add `--verify PATH` and `--manifest-sha256 PATH` (both apply the installer's archive preflight and capped reads); optional `--update-pin` deferred. |
-| `scripts/fetch_public_pack.py` | New. Follows approved redirect hops with the app's own host set, shrinks each read to the attempt deadline, requires the body to match `Content-Length`, retries incomplete reads, and writes the asset only when complete. Used by the public verification job. |
+| `scripts/path_guard.py` | New. Resolves a script path argument, requires it under the checkout or `$RUNNER_TEMP` with `is_relative_to`, and rebuilds it from the matched root before any read or write, so the value handed to a sink is no longer caller text. A refusal is one fixed sentence with no path in it. |
+| `tests/unittests/test_path_guard.py` | New. Rebuild under an allowed root, an outside path refused, a symlink that resolves outside refused, empty input refused, and `$RUNNER_TEMP` handling. |
+| `scripts/build_phantom_pack.py` | Add `--verify PATH` and `--manifest-sha256 PATH` (both apply the installer's archive preflight and capped reads); optional `--update-pin` deferred. Every path argument (`--verify`, `--manifest-sha256`, `--output`) is confined before use. |
+| `scripts/fetch_public_pack.py` | New. Takes `--tag vX.Y.Z`, builds the asset URL from the code-owned release location, follows approved redirect hops with the app's own host set, shrinks each read to the attempt deadline, requires the body to match `Content-Length`, retries incomplete reads, and writes the asset (confined output path) only when complete. Used by the public verification job. |
 | `.github/workflows/phantom-pack-release.yml` | New draft-release attach-and-verify workflow plus read-only public re-check on publication. |
 | `dev-docs/RELEASES_AND_DISTRIBUTION.md` | Draft-release checklist, per-release pack note, distribution table. |
 | `dev-docs/plans/PORTABLE_APP_PLAN.md` | Tick Phase 3 boxes only as behavior lands; link this plan from the Phase 3 heading. |
@@ -363,6 +365,13 @@ Follow `tests/gui/test_phantom_pack_settings.py` (temp shipped dir, temp library
 - A redirect to any host outside `PACK_REDIRECT_HOSTS` fails before a second request.
 - The hop limit stops a redirect chain, transport errors retry with backoff, and a start URL outside the release host is refused before any request.
 - Each read is bounded by the attempt deadline (a best-effort socket timeout), a body shorter than `Content-Length` is retried and never published, and `http.client.IncompleteRead` is retried like a transport error.
+- `--tag vX.Y.Z` builds the exact pinned asset URL and a tag outside the plain-version pattern is refused with a fixed sentence that names no tag or path, before any request or file write.
+- `--output` outside the checkout and `$RUNNER_TEMP` exits with the guard's fixed sentence and creates nothing.
+
+### `tests/unittests/test_path_guard.py` (new)
+
+- A path under an allowed root is returned rebuilt from that root, and a path outside every root exits with the fixed sentence.
+- A symlink inside the root that resolves outside it is refused, an empty argument is refused, and `$RUNNER_TEMP` joins the allowed roots only when it is set and exists.
 
 ### `tests/unittests/test_build_phantom_pack.py` (extend)
 
@@ -382,6 +391,7 @@ uv run --extra dev --extra gui --locked pytest \
   tests/unittests/test_phantom_pack_install.py \
   tests/unittests/test_phantom_pack_cli.py \
   tests/unittests/test_fetch_public_pack.py \
+  tests/unittests/test_path_guard.py \
   tests/gui/test_gui_phantom_pack_download.py \
   tests/gui/test_phantom_pack_settings.py \
   tests/gui/test_phantom_preview_download.py
