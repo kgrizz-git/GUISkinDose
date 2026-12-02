@@ -221,6 +221,9 @@ def test_single_to_single_sheet_reparse_blanks_other_study_flags(tmp_path: Path)
     assert load_tabular(xlsx, st)[0]
     meta = st.loaded_exam_meta[0]
     assert meta["study_id"] == "A001"
+    st.d_lon = 8.0
+    st.flip_ap1 = True
+    meta["d_lon"] = 8.0
     meta["flip_ap1"] = True
     apply_exam_transforms(st, 0)
 
@@ -229,7 +232,10 @@ def test_single_to_single_sheet_reparse_blanks_other_study_flags(tmp_path: Path)
 
     meta = st.loaded_exam_meta[0]
     assert meta["study_id"] == "A002"
+    assert meta["d_lon"] == 0.0
+    assert st.d_lon == 0.0
     assert meta["flip_ap1"] is False
+    assert st.flip_ap1 is False
     base_ap1 = float(meta["base_data"]["Ap1"].iloc[0])
     frame_ap1 = float(st.loaded_exams[0].normalized_data["Ap1"].iloc[0])
     assert frame_ap1 == pytest.approx(base_ap1)

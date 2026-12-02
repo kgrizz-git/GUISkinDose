@@ -437,7 +437,7 @@ def _parse_tabular(
         )
         _check_session_event_total(work, new_frames, session=authority)
     start = len(work.loaded_exams)
-    out = _append_and_authorize_tabular(
+    result, msg, prefer_meta = _append_and_authorize_tabular(
         raw=raw,
         work=work,
         file_path=file_path,
@@ -448,17 +448,18 @@ def _parse_tabular(
         replay_capture=replay_capture,
         start=start,
     )
-    _finalize_tabular_state(work, file_path, out[0])
+    _finalize_tabular_state(work, file_path, result)
     reconcile_offsets_after_tabular_load(
         work,
         replace_existing=replace_existing,
         prior_exams_for_path=prior_exams_for_path,
         from_staged_entry=entry is not None,
+        prefer_meta=prefer_meta,
     )
     state.__dict__.update(work.__dict__)
     if pending:
         state.equipment_pending = pending[1:] or None
-    return out
+    return result, msg
 
 
 def _append_and_authorize_tabular(
@@ -472,28 +473,33 @@ def _append_and_authorize_tabular(
     entry: PendingEntry | None,
     replay_capture: CapturedCoordinates | None,
     start: int,
-) -> tuple[Any, str]:
+) -> tuple[Any, str, bool]:
     """Append one file's exams and resolve authority on the candidate.
 
     A staged entry seeds document offsets/flags (single-exam files only —
     the caller refuses multi-study splits with pending staged); replay
     confirms the staged capture against the final frame, live loads mint
     with receipts rebound. Pure with respect to live state: only the
-    candidate ``work`` is written. Returns ``(result, message)``.
+    candidate ``work`` is written. Returns ``(result, message, prefer_meta)``.
     """
     seed_d_lon, seed_d_ver, seed_d_lat = seeds
     if isinstance(raw, list):
-        out = _append_multi_study_exams(raw, work, file_path, seed_d_lon, seed_d_ver, seed_d_lat, preserved_flags)
+        result, msg = _append_multi_study_exams(
+            raw, work, file_path, seed_d_lon, seed_d_ver, seed_d_lat, preserved_flags
+        )
+        prefer_meta = False
     elif entry is None:
-        out = _append_single_study_exam(raw, work, file_path, seed_d_lon, seed_d_ver, seed_d_lat, preserved_flags)
+        result, msg, prefer_meta = _append_single_study_exam(
+            raw, work, file_path, seed_d_lon, seed_d_ver, seed_d_lat, preserved_flags
+        )
     else:
-        out = _append_single_study_exam(
+        result, msg, prefer_meta = _append_single_study_exam(
             raw, work, file_path, entry.d_lon, entry.d_ver, entry.d_lat, preserved_flags, consumed=entry
         )
     if replay_capture is None:
         _mint_session_captures(work, settings, start)
-        return out
-    exam = out[0]
+        return result, msg, prefer_meta
+    exam = result
     if exam.equipment_receipt is not None:
         raise UserFacingInputError(
             "Staged equipment replay published a live receipt; refusing mixed authority."
@@ -507,7 +513,7 @@ def _append_and_authorize_tabular(
     exam.equipment_capture = replay_capture
     exam.normalization_snapshot = snapshot
     exam.equipment_receipt = None
-    return out
+    return result, msg, prefer_meta
 
 
 def _collect_preserved_flags(
@@ -591,29 +597,27 @@ def _resolve_single_preserved_flags(
     preserved_flags: list[dict],
     result,
     state: AppState,
-) -> dict:
+) -> tuple[dict, bool]:
     """Pick re-parse flags for a single-exam result without borrowing another study.
 
-    Prefer an exact ``study_id`` match. A sole preserved record is used when the
-    new result has no id (legacy single-exam re-parse) or when that record has
-    no id itself (a session loaded before single-exam meta recorded study ids).
-    A known id with no match must not fall back to ``preserved_flags[0]`` — that
-    silently applied another study's swap/flip/offset after a single→single or
-    multi→single sheet change.
+    Match by ``study_id``; keep the sole preserved record only when the new result
+    or that record has no id (legacy sessions). A known id with no match returns
+    blank flags and ``prefer_meta=True`` so the previous study's globals are
+    replaced too, not just its meta.
     """
     if not preserved_flags:
-        return _default_transform_flags(state)
+        return _default_transform_flags(state), False
     study_id = getattr(result, "study_id", None)
     if study_id is not None:
         for flags in preserved_flags:
             if flags.get("study_id") == study_id:
-                return flags
+                return flags, False
         if len(preserved_flags) == 1 and preserved_flags[0].get("study_id") is None:
-            return preserved_flags[0]
-        return _blank_transform_flags()
+            return preserved_flags[0], False
+        return _blank_transform_flags(), True
     if len(preserved_flags) == 1:
-        return preserved_flags[0]
-    return _blank_transform_flags()
+        return preserved_flags[0], False
+    return _blank_transform_flags(), True
 
 
 def _build_exam_meta_entry(
@@ -716,18 +720,22 @@ def _append_single_study_exam(
     preserved_flags: list[dict],
     *,
     consumed: PendingEntry | None = None,
-) -> tuple[Any, str]:
+) -> tuple[Any, str, bool]:
     """Append a single-exam tabular file and rebuild concat preview.
 
     A staged pending entry overrides the transform flags and table-origin
     override for this load (document authority replaces live seeding);
     otherwise preserved prior flags or live defaults apply as before.
+
+    Returns ``(result, message, prefer_meta)``; ``prefer_meta`` promotes a
+    different known study's blank meta into the globals.
     """
     base = result.normalized_data.copy()
     if consumed is not None:
         flags = consumed.geometry_flags()
+        prefer_meta = True
     else:
-        flags = _resolve_single_preserved_flags(preserved_flags, result, state)
+        flags, prefer_meta = _resolve_single_preserved_flags(preserved_flags, result, state)
     result.normalized_data = _apply_transform_flags(
         base, flags["swap_lat_lon"], flags["flip_ap1"],
         flags["flip_ap2"], result.provenance.schema_name,
@@ -745,7 +753,7 @@ def _append_single_study_exam(
         )
     )
     msg = f"Loaded {len(result.normalized_data)} events ({result.provenance.schema_name})"
-    return result, msg
+    return result, msg, prefer_meta
 
 
 def _finalize_tabular_state(state: AppState, file_path: Path, result) -> None:

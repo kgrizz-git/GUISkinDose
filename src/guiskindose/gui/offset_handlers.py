@@ -112,18 +112,20 @@ def reconcile_offsets_after_tabular_load(
     replace_existing: bool,
     prior_exams_for_path: int,
     from_staged_entry: bool,
+    prefer_meta: bool,
 ) -> None:
     """Keep globals and meta in step when a tabular load leaves one exam.
 
-    Staged entries and multi→single collapses keep meta as authority: multi-exam
-    sessions store offsets only in meta, while globals stay at 0. An ordinary
-    single-exam re-parse keeps the slider globals as authority.
+    Staged entries, multi→single collapses, and a lone re-parse that lands on a
+    different known study keep meta as authority: multi-exam sessions store
+    offsets only in meta, while globals stay at 0. An ordinary single-exam
+    re-parse of the same study keeps the slider globals as authority.
     """
     if app_state.is_multi_exam:
         return
     collapsed_to_single = replace_existing and prior_exams_for_path > 1
     reconcile_single_exam_offsets_after_load(
-        app_state, from_staged_entry=from_staged_entry or collapsed_to_single
+        app_state, from_staged_entry=from_staged_entry or collapsed_to_single or prefer_meta
     )
 
 
