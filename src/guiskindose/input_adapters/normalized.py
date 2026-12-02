@@ -424,6 +424,9 @@ def adapt(loaded: _RawLoad, original_filename: str) -> InputAdapterResult | list
     # 7. Multi-study split: if >1 distinct study IDs, return one result per group.
     # Each group is one exam, so the identity check runs per group position:
     # makers/models may differ *across* study groups, never *within* one exam.
+    # A single distinct study id is still recorded on the result so re-parse can
+    # match preserved per-exam offsets/flags when a multi-study sheet collapses
+    # to one study.
     sid_values = _locate_study_id_values(raw_headers, raw_df, data_df, header_idx)
     if sid_values is not None and sid_values.nunique() > 1:
         groups = _split_multi_study(data_df, sid_values, provenance, warnings)
@@ -432,9 +435,13 @@ def adapt(loaded: _RawLoad, original_filename: str) -> InputAdapterResult | list
         return groups
 
     _require_single_identity(data_df, exam_index=None)
+    sole_study_id: str | None = None
+    if sid_values is not None and sid_values.nunique() == 1:
+        sole_study_id = str(sid_values.dropna().iloc[0])
     return InputAdapterResult(
         normalized_data=data_df,
         raw_data=raw_df,
         provenance=provenance,
         warnings=warnings,
+        study_id=sole_study_id,
     )

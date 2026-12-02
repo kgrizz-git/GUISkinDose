@@ -88,6 +88,10 @@ def reconcile_single_exam_offsets_after_load(
     meta equal to the globals the single-exam calculation reads.
 
     - Staged pending slot: meta wins → copy into globals.
+    - Multi→single re-parse collapse (caller sets ``from_staged_entry``): meta
+      wins → copy into globals. Per-exam offsets lived only in meta while the
+      session was multi-exam; globals were left at 0 and must not wipe the
+      matched preserved offset after the sheet/schema collapses to one exam.
     - Ordinary single-exam load or re-parse: globals win → copy into meta.
       Re-parse does not reset globals, so a lone exam keeps the offset the
       slider is showing.

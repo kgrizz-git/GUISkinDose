@@ -416,6 +416,10 @@ def _parse_tabular(
     )
 
     preserved_flags = _collect_preserved_flags(work, file_path, replace_existing)
+    # Count exams for this path before the drop so a multi→single sheet/schema
+    # collapse can promote the matched per-exam offset into globals (multi-exam
+    # sessions keep offsets only in meta; globals stay 0).
+    prior_exams_for_path = len(preserved_flags)
     if replace_existing:
         _drop_exams_for_path(work, file_path)
     # O(1) exam-count gate before any frame access; the retained-event sum
@@ -445,7 +449,12 @@ def _parse_tabular(
     )
     _finalize_tabular_state(work, file_path, out[0])
     if not work.is_multi_exam:
-        reconcile_single_exam_offsets_after_load(work, from_staged_entry=entry is not None)
+        # Staged pending and multi→single re-parse collapses: meta is authority.
+        # Ordinary single-exam re-parse: globals (slider) stay authority.
+        collapsed_to_single = replace_existing and prior_exams_for_path > 1
+        reconcile_single_exam_offsets_after_load(
+            work, from_staged_entry=entry is not None or collapsed_to_single
+        )
     state.__dict__.update(work.__dict__)
     if pending:
         state.equipment_pending = pending[1:] or None
@@ -578,6 +587,31 @@ def _blank_transform_flags() -> dict:
     }
 
 
+def _resolve_single_preserved_flags(
+    preserved_flags: list[dict],
+    result,
+    state: AppState,
+) -> dict:
+    """Pick re-parse flags for a single-exam result without borrowing another study.
+
+    Prefer an exact ``study_id`` match. A sole preserved record is used when the
+    new result has no id (legacy single-exam re-parse). Multiple preserved
+    records with no match must not fall back to ``preserved_flags[0]`` — that
+    silently applied another study's swap/flip/offset after a multi→single
+    sheet change.
+    """
+    if not preserved_flags:
+        return _default_transform_flags(state)
+    study_id = getattr(result, "study_id", None)
+    if study_id is not None:
+        for flags in preserved_flags:
+            if flags.get("study_id") == study_id:
+                return flags
+    if len(preserved_flags) == 1:
+        return preserved_flags[0]
+    return _blank_transform_flags()
+
+
 def _build_exam_meta_entry(
     state: AppState,
     file_path: Path,
@@ -689,7 +723,7 @@ def _append_single_study_exam(
     if consumed is not None:
         flags = consumed.geometry_flags()
     else:
-        flags = preserved_flags[0] if (preserved_flags) else _default_transform_flags(state)
+        flags = _resolve_single_preserved_flags(preserved_flags, result, state)
     result.normalized_data = _apply_transform_flags(
         base, flags["swap_lat_lon"], flags["flip_ap1"],
         flags["flip_ap2"], result.provenance.schema_name,
