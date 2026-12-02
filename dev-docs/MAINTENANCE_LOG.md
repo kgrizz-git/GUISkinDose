@@ -13,8 +13,9 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
   to one left globals at 0 (multi-exam offsets live only in meta), so the matched preserved offset was
   wiped before single-exam calculation. `_append_single_study_exam` also took `preserved_flags[0]` whenever
   the rebuilt result had no `study_id`, which applied another study's transforms. Fix: normalized
-  `adapt()` sets `study_id` for a sole distinct id; single-append matches by id (blank flags if ambiguous);
-  collapse sets the staged-style meta→globals reconcile path. Regression coverage in
+  `adapt()` sets `study_id` for a sole distinct id; single-append matches by id (blank flags when a
+  known id has no match; the sole-record fallback remains only for legacy id-less records); collapse sets
+  the staged-style meta→globals reconcile path. Regression coverage in
   `tests/unittests/test_gui_offset_reset.py`.
 - **Maintainer-script taint hardening (Sonar S8707 / S8703)** (2026-11-30) — `scripts/build_phantom_pack.py`
   (`--verify`, `--manifest-sha256`, `--output`) and `scripts/fetch_public_pack.py` (`--output`) now pass every

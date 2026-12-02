@@ -25,7 +25,9 @@ That keeps SemVer and contributor history organized.
   Excel sheet (or otherwise re-parsing) from a multi-study table to a single-study sheet could zero the
   surviving exam's patient offset and apply another study's swap/flip flags. The normalized adapter now
   records a sole study id; re-parse matches preserved flags by that id; and a multi→single collapse
-  promotes the matched per-exam offset into the single-exam globals the calculation reads.
+  promotes the matched per-exam offset into the single-exam globals the calculation reads. A
+  single→single sheet change to a different study also starts with blank flags; only a legacy record
+  with no stored study id is reused.
 
 ## [1.1.2] - 2026-11-29
 

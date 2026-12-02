@@ -115,9 +115,15 @@ be archived.
   geometry. Remaining: prone/decubitus positions and optional DICOM `PatientPosition` auto-detection. See
   [assessment](assessments/PATIENT_ORIENTATION_ASSESSMENT.md).
 - [ ] **Add more normalizations and offsets for different models** — extend vendor/model-specific coordinate normalization and table-origin offsets to cover additional scanner models beyond current coverage.
+- [ ] **Blank study IDs normalize to the literal `"nan"`** — `input_adapters/normalized.py::_locate_study_id_values`
+  stringifies before dropping blanks, so an all-blank column records `study_id="nan"` and a mixed column can split a
+  spurious exam. Mask blanks before stringifying; keep multi-study grouping safe when rows lack an id.
 
 ### GUI / UX
 
+- [ ] **Bug-hunt near-misses from PR #256** — reproduce and triage two non-critical findings: the subset dose-map
+  plot can use the wrong frame, and a hard kill during phantom-pack install can leave a partial upgrade. Fix or
+  close each with a note; they were named in the PR but not filed.
 - [ ] **Native GUI optional file logging** — `run_gui()` / `__main__` never pass `log_file`, so there is one console sink only (stderr), including `--native`. **Goal:** pass a temp-path `log_file` in native/pywebview mode. Privacy model: value-free logging boundaries stay as-is; file defaults to INFO (DEBUG only with an explicit `dprint` category); rotation ~1 MiB × 4, session purge, POSIX `0o600` (`guiskindose.debug`). **Acceptance:** manual native smoke shows the file; `docs/source/user/running_the_gui.md` + `PRIVACY_AND_SENSITIVE_ASSETS.md` updated; unit test for handler registration; privacy review of the enabled path. **Optional follow-on:** settings/CLI toggle to disable file logging on shared machines. **Progress (2026-10-30):** the portable frozen entry (`packaging/portable/entry.py`) already attaches this sink at `debug.default_native_log_path()`, a per-user `0o700` temp folder, and honors a `GUISKINDOSE_NO_FILE_LOG` opt-out. It is documented under *Logging and privacy* in `docs/source/user/running_the_gui.md`. Source-checkout `--native` runs and the privacy review remain.
 - [ ] **GUI clutter cleanup** — simplify the interface and hide lower-priority or advanced info behind warning/info buttons, collapsible cards, or similar patterns; consider other UX ideas for reducing cognitive load.
 - [ ] **Export audit trail for `table_origin_override`** — record per-exam table-origin overrides in normalized

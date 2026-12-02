@@ -40,6 +40,7 @@ from .exam_transforms import (
 from .geometry_preview import on_exams_loaded
 from .offset_handlers import (
     offset_seeds_for_new_exams,
+    reconcile_offsets_after_tabular_load,
     reconcile_single_exam_offsets_after_load,
     reset_global_offsets_on_new_load,
 )
@@ -448,13 +449,12 @@ def _parse_tabular(
         start=start,
     )
     _finalize_tabular_state(work, file_path, out[0])
-    if not work.is_multi_exam:
-        # Staged pending and multi→single re-parse collapses: meta is authority.
-        # Ordinary single-exam re-parse: globals (slider) stay authority.
-        collapsed_to_single = replace_existing and prior_exams_for_path > 1
-        reconcile_single_exam_offsets_after_load(
-            work, from_staged_entry=entry is not None or collapsed_to_single
-        )
+    reconcile_offsets_after_tabular_load(
+        work,
+        replace_existing=replace_existing,
+        prior_exams_for_path=prior_exams_for_path,
+        from_staged_entry=entry is not None,
+    )
     state.__dict__.update(work.__dict__)
     if pending:
         state.equipment_pending = pending[1:] or None
@@ -595,10 +595,11 @@ def _resolve_single_preserved_flags(
     """Pick re-parse flags for a single-exam result without borrowing another study.
 
     Prefer an exact ``study_id`` match. A sole preserved record is used when the
-    new result has no id (legacy single-exam re-parse). Multiple preserved
-    records with no match must not fall back to ``preserved_flags[0]`` — that
-    silently applied another study's swap/flip/offset after a multi→single
-    sheet change.
+    new result has no id (legacy single-exam re-parse) or when that record has
+    no id itself (a session loaded before single-exam meta recorded study ids).
+    A known id with no match must not fall back to ``preserved_flags[0]`` — that
+    silently applied another study's swap/flip/offset after a single→single or
+    multi→single sheet change.
     """
     if not preserved_flags:
         return _default_transform_flags(state)
@@ -607,6 +608,9 @@ def _resolve_single_preserved_flags(
         for flags in preserved_flags:
             if flags.get("study_id") == study_id:
                 return flags
+        if len(preserved_flags) == 1 and preserved_flags[0].get("study_id") is None:
+            return preserved_flags[0]
+        return _blank_transform_flags()
     if len(preserved_flags) == 1:
         return preserved_flags[0]
     return _blank_transform_flags()

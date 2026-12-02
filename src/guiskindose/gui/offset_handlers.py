@@ -106,6 +106,27 @@ def reconcile_single_exam_offsets_after_load(
         sync_global_patient_offset_to_single_exam_meta(app_state)
 
 
+def reconcile_offsets_after_tabular_load(
+    app_state: AppState,
+    *,
+    replace_existing: bool,
+    prior_exams_for_path: int,
+    from_staged_entry: bool,
+) -> None:
+    """Keep globals and meta in step when a tabular load leaves one exam.
+
+    Staged entries and multi→single collapses keep meta as authority: multi-exam
+    sessions store offsets only in meta, while globals stay at 0. An ordinary
+    single-exam re-parse keeps the slider globals as authority.
+    """
+    if app_state.is_multi_exam:
+        return
+    collapsed_to_single = replace_existing and prior_exams_for_path > 1
+    reconcile_single_exam_offsets_after_load(
+        app_state, from_staged_entry=from_staged_entry or collapsed_to_single
+    )
+
+
 def active_exam_index_for_offsets(app_state: AppState) -> int:
     """0-based exam index used for Geometry patient-offset read/write."""
     if app_state.is_multi_exam and app_state.active_exam_index is not None:
