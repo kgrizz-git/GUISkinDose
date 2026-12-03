@@ -27,8 +27,8 @@ That keeps SemVer and contributor history organized.
   records a sole study id; re-parse matches preserved flags by that id; and a multi→single collapse
   promotes the matched per-exam offset into the single-exam globals the calculation reads. A
   single→single sheet change to a different study also clears the previous study's swap/flip flags
-  and patient offset from both the exam meta and the globals; only a legacy record with no stored
-  study id is reused.
+  and patient offset from both the exam meta and the globals. A sole preserved record is reused only
+  when it or the re-parsed result has no stored study id.
 
 ## [1.1.2] - 2026-11-29
 
