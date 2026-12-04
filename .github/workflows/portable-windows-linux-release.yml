@@ -38,9 +38,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: >-
-            ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'release')
-            && format('refs/tags/{0}', inputs.tag || github.ref_name) || github.sha }}
+          # release: published — default ref is the release commit (not dispatch input).
+          ref: ${{ github.event_name == 'release' && github.sha || format('refs/tags/{0}', inputs.tag) }}
       - name: Release gates
         env:
           GH_TOKEN: ${{ github.token }}
@@ -120,13 +119,13 @@ jobs:
       ZIP_NAME: GUISkinDose-light-windows-x64.zip
       GUISKINDOSE_PORTABLE_EDITION: light
       SC_SUB: guiskindose-selfcheck
-      RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
+      RELEASE_TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: refs/tags/${{ needs.release-preflight.outputs.release_tag }}
+          ref: refs/tags/${{ inputs.tag }}
       - name: Setup python 3.14
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -202,13 +201,13 @@ jobs:
       GUISKINDOSE_PORTABLE_EDITION: light
       SC_SUB: guiskindose-selfcheck
       NATIVE_GUI: "false"
-      RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
+      RELEASE_TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: refs/tags/${{ needs.release-preflight.outputs.release_tag }}
+          ref: refs/tags/${{ inputs.tag }}
       - name: Setup python 3.14
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -281,7 +280,9 @@ jobs:
   verify-public-assets:
     name: verify-public-assets
     needs: release-preflight
-    if: needs.release-preflight.outputs.workflow_mode == 'verify'
+    if: >-
+      needs.release-preflight.outputs.workflow_mode == 'verify' &&
+      github.event_name == 'release'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -291,9 +292,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: refs/tags/${{ needs.release-preflight.outputs.release_tag }}
+          # release: published — github.sha is the tagged release commit (not dispatch input).
+          ref: ${{ github.sha }}
       - name: Verify published Light zips and sidecars
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: bash packaging/portable/ci_verify_release_assets.sh "$RELEASE_TAG"
