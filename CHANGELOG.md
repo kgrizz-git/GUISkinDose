@@ -19,6 +19,17 @@ That keeps SemVer and contributor history organized.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Multi→single tabular re-parse kept the wrong patient offset and coordinate flags.** Switching an
+  Excel sheet (or otherwise re-parsing) from a multi-study table to a single-study sheet could zero the
+  surviving exam's patient offset and apply another study's swap/flip flags. The normalized adapter now
+  records a sole study id; re-parse matches preserved flags by that id; and a multi→single collapse
+  promotes the matched per-exam offset into the single-exam globals the calculation reads. A
+  single→single sheet change to a different study also clears the previous study's swap/flip flags
+  and patient offset from both the exam meta and the globals. A sole preserved record is reused only
+  when it or the re-parsed result has no stored study id.
+
 ## [1.1.2] - 2026-11-29
 
 Minor release: **download the optional phantom pack** in the GUI or from the CLI, signed and notarized macOS

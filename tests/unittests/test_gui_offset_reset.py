@@ -15,6 +15,7 @@ pytest.importorskip("nicegui")
 from guiskindose import get_path_to_example_rdsr_files
 from guiskindose.gui.exam_loaders import _append_multi_study_exams, _collect_preserved_flags
 from guiskindose.gui.helpers import (
+    apply_exam_transforms,
     build_settings,
     commit_table_origin_transform,
     detected_table_origin,
@@ -145,6 +146,159 @@ def test_multi_exam_reparse_keeps_per_exam_offsets():
     assert st.loaded_exam_meta[1]["d_lon"] == -3.0
     assert st.loaded_exam_meta[1]["d_ver"] == 4.0
     assert st.loaded_exam_meta[1]["d_lat"] == 0.5
+
+
+def test_multi_to_single_sheet_reparse_keeps_matched_offset_and_flags(tmp_path: Path):
+    """Sheet collapse must not zero the survivor or borrow another study's flags."""
+    from guiskindose.gui.helpers import apply_exam_transforms
+
+    df = pd.read_csv(_FIXTURES / "normalized_events_multistudy.csv")
+    xlsx = tmp_path / "multi_to_single.xlsx"
+    with pd.ExcelWriter(xlsx, engine="openpyxl") as writer:
+        df.to_excel(writer, sheet_name="Both", index=False)
+        df[df["study_id"] == "A001"].to_excel(writer, sheet_name="A001Only", index=False)
+        df[df["study_id"] == "A002"].to_excel(writer, sheet_name="A002Only", index=False)
+
+    st = AppState()
+    st.input_schema = "normalized"
+    st.input_sheet_name = "Both"
+    ok, _ = load_tabular(xlsx, st)
+    assert ok
+    assert st.is_multi_exam
+    st.loaded_exam_meta[0]["d_lon"] = 8.0
+    st.loaded_exam_meta[0]["flip_ap1"] = True
+    apply_exam_transforms(st, 0)
+    st.loaded_exam_meta[1]["d_lon"] = -3.0
+    st.loaded_exam_meta[1]["flip_ap2"] = True
+    apply_exam_transforms(st, 1)
+    assert st.d_lon == 0.0
+
+    st.input_sheet_name = "A002Only"
+    ok, _ = load_tabular(xlsx, st, replace_existing=True)
+    assert ok
+    assert not st.is_multi_exam
+    meta = st.loaded_exam_meta[0]
+    assert meta.get("study_id") == "A002"
+    assert meta["d_lon"] == -3.0
+    assert st.d_lon == -3.0
+    assert meta["flip_ap1"] is False
+    assert meta["flip_ap2"] is True
+    base_ap1 = float(meta["base_data"]["Ap1"].iloc[0])
+    frame_ap1 = float(st.loaded_exams[0].normalized_data["Ap1"].iloc[0])
+    assert frame_ap1 == pytest.approx(base_ap1)
+
+    st2 = AppState()
+    st2.input_schema = "normalized"
+    st2.input_sheet_name = "Both"
+    assert load_tabular(xlsx, st2)[0]
+    st2.loaded_exam_meta[0]["d_lon"] = 8.0
+    st2.loaded_exam_meta[0]["flip_ap1"] = True
+    apply_exam_transforms(st2, 0)
+    st2.loaded_exam_meta[1]["d_lon"] = -3.0
+    st2.input_sheet_name = "A001Only"
+    assert load_tabular(xlsx, st2, replace_existing=True)[0]
+    meta0 = st2.loaded_exam_meta[0]
+    assert meta0.get("study_id") == "A001"
+    assert meta0["d_lon"] == 8.0
+    assert st2.d_lon == 8.0
+    assert meta0["flip_ap1"] is True
+    base_ap1 = float(meta0["base_data"]["Ap1"].iloc[0])
+    frame_ap1 = float(st2.loaded_exams[0].normalized_data["Ap1"].iloc[0])
+    assert frame_ap1 == pytest.approx(-base_ap1)
+
+
+def test_single_to_single_sheet_reparse_blanks_other_study_flags(tmp_path: Path):
+    """A sheet change to another study must not borrow the first study's flips."""
+    df = pd.read_csv(_FIXTURES / "normalized_events_multistudy.csv")
+    xlsx = tmp_path / "single_study_sheets.xlsx"
+    with pd.ExcelWriter(xlsx, engine="openpyxl") as writer:
+        df[df["study_id"] == "A001"].to_excel(writer, sheet_name="A001Only", index=False)
+        df[df["study_id"] == "A002"].to_excel(writer, sheet_name="A002Only", index=False)
+
+    st = AppState()
+    st.input_schema = "normalized"
+    st.input_sheet_name = "A001Only"
+    assert load_tabular(xlsx, st)[0]
+    meta = st.loaded_exam_meta[0]
+    assert meta["study_id"] == "A001"
+    st.d_lon = 8.0
+    st.flip_ap1 = True
+    meta["d_lon"] = 8.0
+    meta["flip_ap1"] = True
+    apply_exam_transforms(st, 0)
+
+    st.input_sheet_name = "A002Only"
+    assert load_tabular(xlsx, st, replace_existing=True)[0]
+
+    meta = st.loaded_exam_meta[0]
+    assert meta["study_id"] == "A002"
+    assert meta["d_lon"] == 0.0
+    assert st.d_lon == 0.0
+    assert meta["flip_ap1"] is False
+    assert st.flip_ap1 is False
+    base_ap1 = float(meta["base_data"]["Ap1"].iloc[0])
+    frame_ap1 = float(st.loaded_exams[0].normalized_data["Ap1"].iloc[0])
+    assert frame_ap1 == pytest.approx(base_ap1)
+
+
+def test_single_reparse_keeps_flags_from_legacy_idless_preserved_record(tmp_path: Path):
+    """A session saved before single meta stored study ids keeps its flags."""
+    df = pd.read_csv(_FIXTURES / "normalized_events_multistudy.csv")
+    xlsx = tmp_path / "legacy_single_study.xlsx"
+    with pd.ExcelWriter(xlsx, engine="openpyxl") as writer:
+        df[df["study_id"] == "A001"].to_excel(writer, sheet_name="A001Only", index=False)
+
+    st = AppState()
+    st.input_schema = "normalized"
+    st.input_sheet_name = "A001Only"
+    assert load_tabular(xlsx, st)[0]
+    meta = st.loaded_exam_meta[0]
+    meta["study_id"] = None  # what a session loaded before this fix stored
+    meta["flip_ap1"] = True
+    apply_exam_transforms(st, 0)
+
+    assert load_tabular(xlsx, st, replace_existing=True)[0]
+
+    meta = st.loaded_exam_meta[0]
+    assert meta["study_id"] == "A001"
+    assert meta["flip_ap1"] is True
+    base_ap1 = float(meta["base_data"]["Ap1"].iloc[0])
+    frame_ap1 = float(st.loaded_exams[0].normalized_data["Ap1"].iloc[0])
+    assert frame_ap1 == pytest.approx(-base_ap1)
+
+
+def test_multi_to_single_new_study_starts_blank(tmp_path: Path):
+    """A collapse to a study absent from the preserved set starts with no flags."""
+    df = pd.read_csv(_FIXTURES / "normalized_events_multistudy.csv")
+    new_study = df[df["study_id"] == "A002"].copy()
+    new_study["study_id"] = "A003"
+    xlsx = tmp_path / "multi_to_new_single.xlsx"
+    with pd.ExcelWriter(xlsx, engine="openpyxl") as writer:
+        df.to_excel(writer, sheet_name="Both", index=False)
+        new_study.to_excel(writer, sheet_name="A003Only", index=False)
+
+    st = AppState()
+    st.input_schema = "normalized"
+    st.input_sheet_name = "Both"
+    assert load_tabular(xlsx, st)[0]
+    assert st.is_multi_exam
+    st.loaded_exam_meta[0]["d_lon"] = 8.0
+    st.loaded_exam_meta[0]["flip_ap1"] = True
+    apply_exam_transforms(st, 0)
+    st.loaded_exam_meta[1]["d_lon"] = -3.0
+    st.loaded_exam_meta[1]["flip_ap2"] = True
+    apply_exam_transforms(st, 1)
+
+    st.input_sheet_name = "A003Only"
+    assert load_tabular(xlsx, st, replace_existing=True)[0]
+
+    assert not st.is_multi_exam
+    meta = st.loaded_exam_meta[0]
+    assert meta["study_id"] == "A003"
+    assert meta["d_lon"] == 0.0
+    assert st.d_lon == 0.0
+    assert meta["flip_ap1"] is False
+    assert meta["flip_ap2"] is False
 
 
 def test_collect_preserved_flags_treats_null_offset_as_zero():

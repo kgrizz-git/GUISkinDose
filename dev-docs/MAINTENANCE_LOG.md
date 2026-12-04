@@ -8,6 +8,16 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **Multi→single re-parse offset/flag desync** (2026-12-02) — `reconcile_single_exam_offsets_after_load`
+  used globals→meta after every lone-exam tabular re-parse. A sheet/schema collapse from several studies
+  to one left globals at 0 (multi-exam offsets live only in meta), so the matched preserved offset was
+  wiped before single-exam calculation. `_append_single_study_exam` also took `preserved_flags[0]` whenever
+  the rebuilt result had no `study_id`, which applied another study's transforms. Fix: normalized
+  `adapt()` sets `study_id` for a sole distinct id; single-append matches by id (blank flags when a
+  known id has no match; a sole preserved record is reused only when it has no stored study id or the
+  re-parsed result has no id); an unmatched known study also prefers its blank meta over the globals,
+  and collapse sets the staged-style meta→globals reconcile path. Regression coverage in
+  `tests/unittests/test_gui_offset_reset.py`.
 - **Maintainer-script taint hardening (Sonar S8707 / S8703)** (2026-11-30) — `scripts/build_phantom_pack.py`
   (`--verify`, `--manifest-sha256`, `--output`) and `scripts/fetch_public_pack.py` (`--output`) now pass every
   path argument through `confined_path()` in `scripts/path_guard.py`, which resolves the value, requires it under the
