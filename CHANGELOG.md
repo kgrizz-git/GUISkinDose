@@ -19,6 +19,11 @@ That keeps SemVer and contributor history organized.
 
 ## [Unreleased]
 
+### Added
+
+- **Portable release assets for Windows and Linux Light** — `portable-windows-linux-release.yml`
+  attaches unsigned Light zips and sha256 sidecars to published `v*` GitHub Releases (after CI gates).
+
 ### Fixed
 
 - **Multi→single tabular re-parse kept the wrong patient offset and coordinate flags.** Switching an

@@ -12,7 +12,7 @@ This page is the map. Detailed how-tos stay in the linked sources of truth.
 | **Python package** (`pip install guiskindose`) | Primary path; published to PyPI from `1.1.0` | [PUBLISHING.md](../PUBLISHING.md), `.github/workflows/release.yml` |
 | **GitHub Release** (tag + notes + optional assets) | Maintainer-triggered; drives the PyPI workflow when a Release is published | This page § Cutting a release; [FORK_MAINTAINER_GUIDE.md](FORK_MAINTAINER_GUIDE.md) §6 |
 | **Source / editable install** | Developer path; users install from PyPI | [README.md](../README.md), [AGENTS.md](../AGENTS.md) |
-| **Portable GUI executable** (PyInstaller / `nicegui-pack`) | In progress — ad-hoc spikes in `portable-spike.yml`; published macOS staples from `portable-macos-release.yml` when attached to a `v*` release | [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md) |
+| **Portable GUI executable** (PyInstaller / `nicegui-pack`) | In progress — ad-hoc spikes in `portable-spike.yml`; published Light/Full macOS zips from `portable-macos-release.yml`; unsigned Light Windows/Linux zips from `portable-windows-linux-release.yml` on a `v*` release | [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md) |
 
 **Non-goals:** a single binary for all OSes; committing built executables to git; wrapping the stack for the JVM (call CLI/API from Java instead — see the portable-exec note).
 
@@ -91,6 +91,13 @@ Frozen desktop apps are an optional channel for non-Python users. The execution 
 **macOS release downloads:** when a GitHub Release lists them, the assets are Developer ID signed,
 notarized, stapled zips from [.github/workflows/portable-macos-release.yml](../.github/workflows/portable-macos-release.yml)
 (`GUISkinDose-<edition>-macos-arm64.zip` plus a `.sha256` sidecar). Spike workflow artifacts are ad-hoc signed and expire after seven days — they are not release substitutes.
+
+**Windows and Linux Light downloads:** unsigned `GUISkinDose-light-windows-x64.zip` and
+`GUISkinDose-light-linux-x64.zip` (each with a `.sha256` sidecar) are uploaded by
+[.github/workflows/portable-windows-linux-release.yml](../.github/workflows/portable-windows-linux-release.yml)
+when a release is published (or via `workflow_dispatch` with `attach_to_tag`). Light Windows needs
+WebView2 121+ already installed; Linux opens in the system browser. Public Full Windows waits for
+Phase 5 signing in [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md).
 
 ## Related docs
 
