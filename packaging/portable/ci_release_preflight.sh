@@ -25,22 +25,19 @@ if [ "$SUCCESSFUL_RUNS" -lt 1 ]; then
 fi
 
 if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ]; then
-  ref="${GITHUB_REF:-}"
-  if [[ "$ref" != refs/heads/main && ! "$ref" =~ ^refs/tags/v[0-9][0-9A-Za-z.+-]*$ ]]; then
-    echo "dispatch only from main or a v* tag" >&2
+  attach="${ATTACH_TO_TAG:-}"
+  if [ -z "$attach" ]; then
+    echo "workflow_dispatch requires ATTACH_TO_TAG (release tag)" >&2
     exit 1
   fi
-  attach="${ATTACH_TO_TAG:-}"
-  if [ -n "$attach" ]; then
-    if ! printf '%s' "$attach" | grep -Eq '^v[0-9][0-9A-Za-z.+-]*$'; then
-      echo "attach_to_tag must match ^v[0-9][0-9A-Za-z.+-]*$" >&2
-      exit 1
-    fi
-    TAG_COMMIT="$(git rev-parse "${attach}^{commit}")"
-    CHECKOUT="$(git rev-parse "${GITHUB_SHA}^{commit}")"
-    if [ "$TAG_COMMIT" != "$CHECKOUT" ]; then
-      echo "attach tag commit does not match checkout" >&2
-      exit 1
-    fi
+  if ! printf '%s' "$attach" | grep -Eq '^v[0-9][0-9A-Za-z.+-]*$'; then
+    echo "tag must match ^v[0-9][0-9A-Za-z.+-]*$" >&2
+    exit 1
+  fi
+  TAG_COMMIT="$(git rev-parse "${attach}^{commit}")"
+  CHECKOUT="$(git rev-parse "${GITHUB_SHA}^{commit}")"
+  if [ "$TAG_COMMIT" != "$CHECKOUT" ]; then
+    echo "tag checkout does not match the dispatch tag commit" >&2
+    exit 1
   fi
 fi

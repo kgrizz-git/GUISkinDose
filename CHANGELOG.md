@@ -22,7 +22,9 @@ That keeps SemVer and contributor history organized.
 ### Added
 
 - **Portable release assets for Windows and Linux Light** — `portable-windows-linux-release.yml`
-  attaches unsigned Light zips and sha256 sidecars to published `v*` GitHub Releases (after CI gates).
+  builds unsigned Light zips on `workflow_dispatch` and attaches them (and sha256 sidecars) to the
+  **draft** release before publish; `release: published` re-downloads the public assets for
+  read-only verification only.
 
 ### Fixed
 

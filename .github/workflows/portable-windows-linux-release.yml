@@ -1,19 +1,21 @@
-# Unsigned Light portable zips for Windows and Linux on published GitHub Releases.
+# Unsigned Light portable zips for Windows and Linux on GitHub Releases.
+# Attach to the **draft** via workflow_dispatch (immutable releases cannot gain assets
+# after publish). The release: published trigger only re-downloads and verifies sidecars.
 # Full Windows stays internal until Phase 5 (PORTABLE_APP_PLAN.md). macOS: portable-macos-release.yml.
 name: portable-windows-linux-release
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
-      attach_to_tag:
-        description: Existing v* tag to receive assets. Empty keeps artifacts off the release.
+      tag:
+        description: Existing vX.Y.Z tag whose draft release receives the Light zips.
+        required: true
         type: string
-        default: ""
+  release:
+    types: [published]
 
 concurrency:
-  group: portable-windows-linux-release-${{ github.event_name }}-${{ github.ref }}
+  group: portable-windows-linux-release-${{ github.event_name }}-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -30,66 +32,80 @@ jobs:
       actions: read
     outputs:
       release_tag: ${{ steps.tag.outputs.tag }}
-      should_attach: ${{ steps.tag.outputs.should_attach }}
+      workflow_mode: ${{ steps.tag.outputs.workflow_mode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: >-
+            ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'release')
+            && format('refs/tags/{0}', inputs.tag || github.ref_name) || github.sha }}
       - name: Release gates
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
-          ATTACH_TO_TAG: ${{ inputs.attach_to_tag }}
+          ATTACH_TO_TAG: ${{ inputs.tag }}
         run: bash packaging/portable/ci_release_preflight.sh
-      - name: Resolve release tag
+      - name: Resolve tag and workflow mode
         id: tag
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
-          ATTACH_TO_TAG: ${{ inputs.attach_to_tag }}
+          DISPATCH_TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag=""
-          should_attach=false
-          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+          workflow_mode=skip
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="$DISPATCH_TAG"
+            workflow_mode=attach
+          elif [ "$GITHUB_EVENT_NAME" = "release" ]; then
             tag="$GITHUB_REF_NAME"
-            should_attach=true
-          elif [ -n "$ATTACH_TO_TAG" ]; then
-            tag="$ATTACH_TO_TAG"
-            should_attach=true
+            workflow_mode=verify
           fi
-          if [ "$should_attach" = "true" ]; then
-            VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-            test "v${VERSION}" = "$tag"
-            gh release view "$tag" --json isPrerelease,tagName > release.json
-            rc=0
-            ATTACH_TAG="$tag" python3 - <<'PY' || rc=$?
+          if [ -z "$tag" ]; then
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "workflow_mode=skip" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          test "v${VERSION}" = "$tag"
+          gh release view "$tag" --json isDraft,isPrerelease,tagName > release.json
+          rc=0
+          RELEASE_JSON=release.json ATTACH_TAG="$tag" WORKFLOW_MODE="$workflow_mode" python3 - <<'PY' || rc=$?
           import json
           import os
           import sys
 
           tag = os.environ["ATTACH_TAG"]
-          data = json.load(open("release.json", encoding="utf-8"))
+          mode = os.environ["WORKFLOW_MODE"]
+          data = json.load(open(os.environ["RELEASE_JSON"], encoding="utf-8"))
           if data.get("tagName") != tag:
               sys.exit("release tag mismatch")
           if data.get("isPrerelease"):
-              print("prerelease; portable assets are not attached")
+              print("prerelease; portable assets are not attached or verified")
               sys.exit(2)
+          if mode == "attach":
+              if not data.get("isDraft"):
+                  sys.exit("release must be a draft; attach Light zips before publishing")
+          elif mode == "verify":
+              if data.get("isDraft"):
+                  sys.exit("published verification expects a non-draft release")
           PY
-            if [ "$rc" -eq 2 ]; then
-              should_attach=false
-            elif [ "$rc" -ne 0 ]; then
-              exit "$rc"
-            fi
+          if [ "$rc" -eq 2 ]; then
+            workflow_mode=skip
+          elif [ "$rc" -ne 0 ]; then
+            exit "$rc"
           fi
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-          echo "should_attach=${should_attach}" >> "$GITHUB_OUTPUT"
+          echo "workflow_mode=${workflow_mode}" >> "$GITHUB_OUTPUT"
 
   windows-light:
     name: windows-light
     needs: release-preflight
+    if: needs.release-preflight.outputs.workflow_mode == 'attach'
     runs-on: windows-latest
     timeout-minutes: 75
     permissions:
@@ -105,12 +121,12 @@ jobs:
       GUISKINDOSE_PORTABLE_EDITION: light
       SC_SUB: guiskindose-selfcheck
       RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
-      SHOULD_ATTACH: ${{ needs.release-preflight.outputs.should_attach }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: refs/tags/${{ needs.release-preflight.outputs.release_tag }}
       - name: Setup python 3.14
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -163,8 +179,8 @@ jobs:
         run: |
           $hash = (Get-FileHash "out/$env:ZIP_NAME" -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -NoNewline -Path "out/$env:ZIP_NAME.sha256" -Value "$hash  $env:ZIP_NAME"
-      - name: Attach to GitHub Release
-        if: success() && env.SHOULD_ATTACH == 'true'
+      - name: Attach to draft GitHub Release
+        if: success()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -173,6 +189,7 @@ jobs:
   linux-light:
     name: linux-light
     needs: release-preflight
+    if: needs.release-preflight.outputs.workflow_mode == 'attach'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     permissions:
@@ -186,12 +203,12 @@ jobs:
       SC_SUB: guiskindose-selfcheck
       NATIVE_GUI: "false"
       RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
-      SHOULD_ATTACH: ${{ needs.release-preflight.outputs.should_attach }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: refs/tags/${{ needs.release-preflight.outputs.release_tag }}
       - name: Setup python 3.14
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -253,10 +270,30 @@ jobs:
         run: |
           set -euo pipefail
           (cd out && sha256sum "${ZIP_NAME}" > "${ZIP_NAME}.sha256")
-      - name: Attach to GitHub Release
-        if: success() && env.SHOULD_ATTACH == 'true'
+      - name: Attach to draft GitHub Release
+        if: success()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash packaging/portable/ci_attach_github_release.sh \
             "${RELEASE_TAG}" "out/${ZIP_NAME}" "out/${ZIP_NAME}.sha256"
+
+  verify-public-assets:
+    name: verify-public-assets
+    needs: release-preflight
+    if: needs.release-preflight.outputs.workflow_mode == 'verify'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: refs/tags/${{ needs.release-preflight.outputs.release_tag }}
+      - name: Verify published Light zips and sidecars
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
+        run: bash packaging/portable/ci_verify_release_assets.sh "$RELEASE_TAG"
