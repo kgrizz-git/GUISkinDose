@@ -328,7 +328,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: refs/tags/${{ github.event.release.tag_name }}
+          # Same commit preflight validated at publish time (not a second tag resolution).
+          ref: ${{ needs.release-preflight.outputs.release_commit }}
       - name: Verify published Light zips and sidecars
         env:
           GH_TOKEN: ${{ github.token }}

@@ -82,6 +82,38 @@ Every stable `vX.Y.Z` release also publishes `guiskindose-phantom-pack-<version>
 
 If the Trusted Publisher registration is ever removed, the publish step fails rather than publishing silently.
 
+## Next version bump (planned)
+
+**Current shipped library:** `1.1.2` (`pyproject.toml`). **`[Unreleased]`** on `main` includes the Windows/Linux Light portable **release attach** workflow and a multi-exam tabular fix — plan **`1.2.0`** (minor: new maintainer/user distribution path) unless you scope the release to a patch-only fix.
+
+1. Branch `release/1.2.0` from `main`.
+2. Complete steps 1–7 in **Cutting a release** above (version bump, `uv lock` / `uv sync`, fold `CHANGELOG.md`, `git grep` for `1.1.2`, tests and privacy gates, `uv build`, PR → merge).
+3. Wait for a **completed success** `ci.yml` run on the **merge commit** you will tag.
+4. Create annotated tag `v1.2.0` on that commit; push the tag.
+5. Run the **draft → attach → publish → verify** sequence below **before** expecting PyPI consumers to see `1.2.0` (GitHub **Publish** still triggers `release.yml`).
+
+Dry-run option: repeat the draft/dispatch half on a throwaway `v1.2.0-rc.1` **prerelease** draft (portable workflows skip prereleases for attach/verify; use only to practice phantom-pack or spike artifacts if needed).
+
+## Draft → dispatch attach → publish → verify
+
+Immutable GitHub Releases cannot gain assets after **Publish**. Order matters.
+
+| Step | Action | Success signal |
+|------|--------|----------------|
+| 1 | On the **tag commit**, confirm latest `ci.yml` = `completed:success` | Matches `ci_release_preflight.sh` / attach preflight |
+| 2 | GitHub **Releases → Draft a new release**: tag `vX.Y.Z`, **draft**, not prerelease (for full portable attach) | Draft exists; tag points at release commit |
+| 3 | Actions → **`phantom-pack-release`** → `workflow_dispatch`, input **tag** = `vX.Y.Z` | Pack + `.sha256` on draft; job green |
+| 4 | Actions → **`portable-windows-linux-release`** → `workflow_dispatch`, **tag** = `vX.Y.Z` | `windows-light` + `linux-light` green; draft lists `GUISkinDose-light-windows-x64.zip`, `GUISkinDose-light-linux-x64.zip`, each `.sha256` |
+| 5 | (Optional) **`portable-macos-release`** dispatch with `attach_to_tag` = `vX.Y.Z` | Signed macOS zips + sidecars on draft |
+| 6 | Visually confirm **all** draft assets (phantom pack, Light zips, macOS if used) | No missing sidecars |
+| 7 | **Publish release** | `release.yml` → PyPI; `phantom-pack-release` + `portable-windows-linux-release` **verify** jobs on `release: published` |
+| 8 | Confirm verify workflows re-download public URLs and `sha256sum -c` passes | Green verify jobs |
+| 9 | Manual spot-check (recommended): download one Light zip, extract, launch; Windows needs WebView2 121+ | App opens / self-check OK |
+
+**Partial attach failure:** if only one OS attach succeeds, delete that zip and sidecar from the **draft**, then re-run step 4 (`ci_attach_github_release.sh` does not clobber).
+
+**Workflow inputs:** portable Windows/Linux uses input name **`tag`** (not `attach_to_tag`). Preflight checks out the tag; attach jobs build from the same commit SHA recorded in preflight.
+
 ## Portable executables (in progress)
 
 Frozen desktop apps are an optional channel for non-Python users. The execution plan is
@@ -97,7 +129,7 @@ notarized, stapled zips from [.github/workflows/portable-macos-release.yml](../.
 release by `workflow_dispatch` with the release tag in
 [.github/workflows/portable-windows-linux-release.yml](../.github/workflows/portable-windows-linux-release.yml).
 The `release: published` trigger on that workflow only re-downloads the public files and checks the
-sidecars. If `windows-light` attaches but `linux-light` fails (or the reverse), delete the
+sidecars. The verify job checks out the same commit SHA preflight validated (not a second tag resolution). If `windows-light` attaches but `linux-light` fails (or the reverse), delete the
 already-uploaded Light zip and `.sha256` sidecar from the **draft** release, then re-run the same
 `workflow_dispatch` — `ci_attach_github_release.sh` refuses `--clobber` by design. Light Windows
 needs WebView2 121+ already installed; Linux opens in the system browser.
