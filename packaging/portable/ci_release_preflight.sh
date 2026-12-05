@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Shared release-build gates for portable workflows (Windows/Linux/macOS pattern).
-# Requires: GITHUB_SHA, GITHUB_REPOSITORY, GITHUB_TOKEN or GH_TOKEN, bash, git, gh.
+# Requires: checked-out repo at the intended release commit, GITHUB_REPOSITORY,
+# GITHUB_EVENT_NAME, GITHUB_TOKEN or GH_TOKEN, bash, git, gh.
 set -euo pipefail
 
 token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
@@ -10,7 +11,7 @@ if [ -z "$token" ]; then
 fi
 export GH_TOKEN="$token"
 
-TARGET="$(git rev-parse "${GITHUB_SHA}^{commit}")"
+TARGET="$(git rev-parse 'HEAD^{commit}')"
 git fetch origin main
 git merge-base --is-ancestor "$TARGET" origin/main
 
@@ -35,7 +36,7 @@ if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ]; then
     exit 1
   fi
   TAG_COMMIT="$(git rev-parse "${attach}^{commit}")"
-  CHECKOUT="$(git rev-parse "${GITHUB_SHA}^{commit}")"
+  CHECKOUT="$(git rev-parse 'HEAD^{commit}')"
   if [ "$TAG_COMMIT" != "$CHECKOUT" ]; then
     echo "tag checkout does not match the dispatch tag commit" >&2
     exit 1

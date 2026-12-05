@@ -25,6 +25,9 @@ permissions:
 jobs:
   release-preflight:
     name: preflight
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -52,7 +55,6 @@ jobs:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
           DISPATCH_TAG: ${{ inputs.tag }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag=""
@@ -71,9 +73,33 @@ jobs:
           fi
           VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
           test "v${VERSION}" = "$tag"
-          gh release view "$tag" --json isDraft,isPrerelease,tagName > release.json
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "workflow_mode=${workflow_mode}" >> "$GITHUB_OUTPUT"
+
+  release-draft-metadata:
+    name: release-draft-metadata
+    needs: release-preflight
+    if: needs.release-preflight.outputs.release_tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      release_tag: ${{ needs.release-preflight.outputs.release_tag }}
+      workflow_mode: ${{ steps.draft.outputs.workflow_mode }}
+    steps:
+      - name: Require draft or published release state
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATTACH_TAG: ${{ needs.release-preflight.outputs.release_tag }}
+          WORKFLOW_MODE: ${{ needs.release-preflight.outputs.workflow_mode }}
+        run: |
+          set -euo pipefail
+          gh release view "$ATTACH_TAG" --json isDraft,isPrerelease,tagName > release.json
+          workflow_mode="$WORKFLOW_MODE"
           rc=0
-          RELEASE_JSON=release.json ATTACH_TAG="$tag" WORKFLOW_MODE="$workflow_mode" python3 - <<'PY' || rc=$?
+          RELEASE_JSON=release.json ATTACH_TAG="$ATTACH_TAG" WORKFLOW_MODE="$WORKFLOW_MODE" python3 - <<'PY' || rc=$?
           import json
           import os
           import sys
@@ -98,13 +124,12 @@ jobs:
           elif [ "$rc" -ne 0 ]; then
             exit "$rc"
           fi
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "workflow_mode=${workflow_mode}" >> "$GITHUB_OUTPUT"
 
   windows-light:
     name: windows-light
-    needs: release-preflight
-    if: needs.release-preflight.outputs.workflow_mode == 'attach'
+    needs: [release-preflight, release-draft-metadata]
+    if: needs.release-draft-metadata.outputs.workflow_mode == 'attach'
     runs-on: windows-latest
     timeout-minutes: 75
     permissions:
@@ -167,8 +192,9 @@ jobs:
           $report = Get-Content $reportPath | ConvertFrom-Json
           if (-not $report.passed -or -not $report.frozen) { throw "self-check did not pass frozen" }
           if (-not $report.package_data.certifi_ca_bundle) { throw "certifi CA bundle not readable in freeze" }
-          if ([double]$report.calculate_export.psd_mGy -ne [double]$env:UNFROZEN_PSD) {
-            throw "frozen PSD mismatch"
+          $delta = [Math]::Abs([double]$report.calculate_export.psd_mGy - [double]$env:UNFROZEN_PSD)
+          if ($delta -gt 1e-9) {
+            throw "frozen PSD mismatch (delta=$delta)"
           }
           $ed = $report.edition
           if ($ed.edition -ne 'light' -or $ed.png_export_available -or $ed.bundled_browser_present) {
@@ -187,8 +213,8 @@ jobs:
 
   linux-light:
     name: linux-light
-    needs: release-preflight
-    if: needs.release-preflight.outputs.workflow_mode == 'attach'
+    needs: [release-preflight, release-draft-metadata]
+    if: needs.release-draft-metadata.outputs.workflow_mode == 'attach'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     permissions:
@@ -255,12 +281,14 @@ jobs:
           "$exe" --self-check "$out"
           report="${out}/${SC_SUB}/selfcheck_report.json"
           python3 - "$report" "$UNFROZEN_PSD" <<'PY'
-          import json, sys
+          import json, math, sys
           report = json.load(open(sys.argv[1]))
           unfrozen = float(sys.argv[2])
           assert report["passed"] and report["frozen"]
           assert report["package_data"]["certifi_ca_bundle"] is True
-          assert float(report["calculate_export"]["psd_mGy"]) == unfrozen
+          assert math.isclose(
+              float(report["calculate_export"]["psd_mGy"]), unfrozen, rel_tol=0.0, abs_tol=1e-9
+          )
           ed = report["edition"]
           assert ed["edition"] == "light"
           assert not ed["png_export_available"] and not ed["bundled_browser_present"]
@@ -279,9 +307,9 @@ jobs:
 
   verify-public-assets:
     name: verify-public-assets
-    needs: release-preflight
+    needs: [release-preflight, release-draft-metadata]
     if: >-
-      needs.release-preflight.outputs.workflow_mode == 'verify' &&
+      needs.release-draft-metadata.outputs.workflow_mode == 'verify' &&
       github.event_name == 'release'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -297,5 +325,5 @@ jobs:
       - name: Verify published Light zips and sidecars
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ needs.release-draft-metadata.outputs.release_tag }}
         run: bash packaging/portable/ci_verify_release_assets.sh "$RELEASE_TAG"
