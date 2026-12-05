@@ -20,6 +20,7 @@ on:
     branches: [ 'spike/portable-*', 'portable/**', 'main' ]
     paths:
       - '.github/workflows/portable-spike.yml'
+      - '.github/workflows/portable-windows-linux-release.yml'
       - 'packaging/portable/**'
       - 'src/guiskindose/**'
       - 'pyproject.toml'
@@ -221,6 +222,7 @@ jobs:
           }
           $report = Get-Content "$out/selfcheck_report.json" | ConvertFrom-Json
           if (-not $report.frozen) { throw "self-check did not run frozen" }
+          if (-not $report.package_data.certifi_ca_bundle) { throw "certifi CA bundle not readable in freeze" }
           if ($report.git_on_path) { throw "git was visible to the frozen app" }
           if ($report.repo_root_climbs.fun_mesh_manifest_present) { throw "fun-mesh manifest unexpectedly inside the bundle" }
           if ([double]$report.calculate_export.psd_mGy -ne [double]$env:UNFROZEN_PSD) {
@@ -477,6 +479,7 @@ jobs:
         assert report["passed"]
         assert report["frozen"]
         assert not report["git_on_path"]
+        assert report["package_data"]["certifi_ca_bundle"] is True
         assert not report["repo_root_climbs"]["fun_mesh_manifest_present"]
         assert float(report["calculate_export"]["psd_mGy"]) == unfrozen
         ed = report["edition"]
@@ -701,6 +704,7 @@ jobs:
         edition = sys.argv[2]
         unfrozen = float(sys.argv[3])
         assert report["passed"] and report["frozen"] and not report["git_on_path"]
+        assert report["package_data"]["certifi_ca_bundle"] is True
         assert not report["repo_root_climbs"]["fun_mesh_manifest_present"]
         assert float(report["calculate_export"]["psd_mGy"]) == unfrozen
         ed = report["edition"]

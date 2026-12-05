@@ -12,7 +12,7 @@ This page is the map. Detailed how-tos stay in the linked sources of truth.
 | **Python package** (`pip install guiskindose`) | Primary path; published to PyPI from `1.1.0` | [PUBLISHING.md](../PUBLISHING.md), `.github/workflows/release.yml` |
 | **GitHub Release** (tag + notes + optional assets) | Maintainer-triggered; drives the PyPI workflow when a Release is published | This page § Cutting a release; [FORK_MAINTAINER_GUIDE.md](FORK_MAINTAINER_GUIDE.md) §6 |
 | **Source / editable install** | Developer path; users install from PyPI | [README.md](../README.md), [AGENTS.md](../AGENTS.md) |
-| **Portable GUI executable** (PyInstaller / `nicegui-pack`) | In progress — ad-hoc spikes in `portable-spike.yml`; published macOS staples from `portable-macos-release.yml` when attached to a `v*` release | [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md) |
+| **Portable GUI executable** (PyInstaller / `nicegui-pack`) | In progress — ad-hoc spikes in `portable-spike.yml`; published Light/Full macOS zips from `portable-macos-release.yml`; unsigned Light Windows/Linux zips from `portable-windows-linux-release.yml` on a `v*` release | [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md) |
 
 **Non-goals:** a single binary for all OSes; committing built executables to git; wrapping the stack for the JVM (call CLI/API from Java instead — see the portable-exec note).
 
@@ -55,7 +55,7 @@ Use a release PR or written checklist. Condensed from [FORK_MAINTAINER_GUIDE.md]
 
 When the library version in `pyproject.toml` changes, rebuild the maintainer phantom pack and refresh the committed pin: run `scripts/build_phantom_pack.py`, set `EXPECTED_PHANTOM_PACK_SHA256` in `phantom_pack_pin.py`, then confirm with `scripts/build_phantom_pack.py --check`.
 
-Every stable `vX.Y.Z` release also publishes `guiskindose-phantom-pack-<version>.zip` and its `.zip.sha256` on the **draft** release, before publishing. A per-release pack is required even when no mesh changed, because the pack manifest is version-scoped; it does **not** imply new meshes. Run `.github/workflows/phantom-pack-release.yml` by `workflow_dispatch` with the draft's tag, then publish after the pack and the macOS assets are attached. A published immutable release cannot gain assets. The workflow's separate `release: published` job re-downloads the public URL and verifies the committed pin.
+Every stable `vX.Y.Z` release also publishes `guiskindose-phantom-pack-<version>.zip` and its `.zip.sha256` on the **draft** release, before publishing. A per-release pack is required even when no mesh changed, because the pack manifest is version-scoped; it does **not** imply new meshes. Run `.github/workflows/phantom-pack-release.yml` by `workflow_dispatch` with the draft's tag, then attach unsigned Light Windows/Linux zips with `.github/workflows/portable-windows-linux-release.yml` (same `workflow_dispatch` + tag on the draft). Attach signed macOS portable zips from `portable-macos-release.yml` on the draft as well when that workflow is used. **Publish only after** those assets are on the draft; a published immutable release cannot gain assets. After publication, `phantom-pack-release.yml` and `portable-windows-linux-release.yml` run read-only jobs on `release: published` to re-download public assets and verify pins or sha256 sidecars.
 
 1. Compare/sync upstream intent; record in the fork guide if you sync.
 2. Confirm `main` is green for the exact commit you will tag.
@@ -91,6 +91,17 @@ Frozen desktop apps are an optional channel for non-Python users. The execution 
 **macOS release downloads:** when a GitHub Release lists them, the assets are Developer ID signed,
 notarized, stapled zips from [.github/workflows/portable-macos-release.yml](../.github/workflows/portable-macos-release.yml)
 (`GUISkinDose-<edition>-macos-arm64.zip` plus a `.sha256` sidecar). Spike workflow artifacts are ad-hoc signed and expire after seven days — they are not release substitutes.
+
+**Windows and Linux Light downloads:** unsigned `GUISkinDose-light-windows-x64.zip` and
+`GUISkinDose-light-linux-x64.zip` (each with a `.sha256` sidecar) are attached to the **draft**
+release by `workflow_dispatch` with the release tag in
+[.github/workflows/portable-windows-linux-release.yml](../.github/workflows/portable-windows-linux-release.yml).
+The `release: published` trigger on that workflow only re-downloads the public files and checks the
+sidecars. If `windows-light` attaches but `linux-light` fails (or the reverse), delete the
+already-uploaded Light zip and `.sha256` sidecar from the **draft** release, then re-run the same
+`workflow_dispatch` — `ci_attach_github_release.sh` refuses `--clobber` by design. Light Windows
+needs WebView2 121+ already installed; Linux opens in the system browser.
+Public Full Windows waits for Phase 5 signing in [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md).
 
 ## Related docs
 
