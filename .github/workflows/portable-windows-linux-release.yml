@@ -27,7 +27,9 @@ jobs:
     name: preflight
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v'))
+      (github.event_name == 'release' &&
+      startsWith(github.event.release.tag_name, 'v') &&
+      !github.event.release.prerelease)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -36,6 +38,7 @@ jobs:
     outputs:
       release_tag: ${{ steps.tag.outputs.tag }}
       workflow_mode: ${{ steps.tag.outputs.workflow_mode }}
+      release_commit: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -77,6 +80,9 @@ jobs:
           test "v${VERSION}" = "$tag"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "workflow_mode=${workflow_mode}" >> "$GITHUB_OUTPUT"
+      - name: Record checked-out commit
+        id: commit
+        run: echo "sha=$(git rev-parse 'HEAD^{commit}')" >> "$GITHUB_OUTPUT"
 
   release-draft-metadata:
     name: release-draft-metadata
@@ -147,13 +153,13 @@ jobs:
       ZIP_NAME: GUISkinDose-light-windows-x64.zip
       GUISKINDOSE_PORTABLE_EDITION: light
       SC_SUB: guiskindose-selfcheck
-      RELEASE_TAG: ${{ inputs.tag }}
+      RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ needs.release-preflight.outputs.release_commit }}
       - name: Setup python 3.14
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -229,13 +235,13 @@ jobs:
       GUISKINDOSE_PORTABLE_EDITION: light
       SC_SUB: guiskindose-selfcheck
       NATIVE_GUI: "false"
-      RELEASE_TAG: ${{ inputs.tag }}
+      RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ needs.release-preflight.outputs.release_commit }}
       - name: Setup python 3.14
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
