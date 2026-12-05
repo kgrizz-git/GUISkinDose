@@ -97,7 +97,10 @@ notarized, stapled zips from [.github/workflows/portable-macos-release.yml](../.
 release by `workflow_dispatch` with the release tag in
 [.github/workflows/portable-windows-linux-release.yml](../.github/workflows/portable-windows-linux-release.yml).
 The `release: published` trigger on that workflow only re-downloads the public files and checks the
-sidecars. Light Windows needs WebView2 121+ already installed; Linux opens in the system browser.
+sidecars. If `windows-light` attaches but `linux-light` fails (or the reverse), delete the
+already-uploaded Light zip and `.sha256` sidecar from the **draft** release, then re-run the same
+`workflow_dispatch` — `ci_attach_github_release.sh` refuses `--clobber` by design. Light Windows
+needs WebView2 121+ already installed; Linux opens in the system browser.
 Public Full Windows waits for Phase 5 signing in [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md).
 
 ## Related docs

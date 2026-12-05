@@ -15,13 +15,13 @@ TARGET="$(git rev-parse 'HEAD^{commit}')"
 git fetch origin main
 git merge-base --is-ancestor "$TARGET" origin/main
 
-SUCCESSFUL_RUNS="$(
-  gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$TARGET" \
-    --status completed --json conclusion \
-    --jq 'map(select(.conclusion == "success")) | length'
-)"
-if [ "$SUCCESSFUL_RUNS" -lt 1 ]; then
-  echo "no successful ci.yml run on $TARGET" >&2
+# Require the newest ci.yml run for this commit to be a completed success (includes
+# privacy-gates, codeql, and owasp-semgrep jobs in that workflow). Accepting any
+# earlier success would let a later failed or queued run ship portable assets.
+LATEST="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$TARGET" \
+  --limit 1 --json status,conclusion --jq '.[0] | "\(.status):\(.conclusion)"')"
+if [ "$LATEST" != "completed:success" ]; then
+  echo "latest ci.yml run for $TARGET is not a completed success (${LATEST:-none})" >&2
   exit 1
 fi
 

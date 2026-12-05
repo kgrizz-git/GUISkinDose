@@ -41,8 +41,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          # release: published — default ref is the release commit (not dispatch input).
-          ref: ${{ github.event_name == 'release' && github.sha || format('refs/tags/{0}', inputs.tag) }}
+          ref: >-
+            ${{ github.event_name == 'release'
+            && format('refs/tags/{0}', github.event.release.tag_name)
+            || format('refs/tags/{0}', inputs.tag) }}
       - name: Release gates
         env:
           GH_TOKEN: ${{ github.token }}
@@ -134,7 +136,6 @@ jobs:
     timeout-minutes: 75
     permissions:
       contents: write
-      actions: read
     defaults:
       run:
         shell: pwsh
@@ -219,7 +220,6 @@ jobs:
     timeout-minutes: 75
     permissions:
       contents: write
-      actions: read
     env:
       APP_DIR: tmp/portable/dist/GUISkinDose
       APP_EXE: tmp/portable/dist/GUISkinDose/GUISkinDose
@@ -320,8 +320,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          # release: published — github.sha is the tagged release commit (not dispatch input).
-          ref: ${{ github.sha }}
+          ref: refs/tags/${{ github.event.release.tag_name }}
       - name: Verify published Light zips and sidecars
         env:
           GH_TOKEN: ${{ github.token }}
