@@ -40,7 +40,7 @@ These serve different audiences.
 ## Versioning
 
 - **SemVer** via `pyproject.toml` (source of truth for the package version).
-- **Live package today:** GUISkinDose / `guiskindose` `1.1.2`. `1.1.0` was the first version published to PyPI.
+- **Live package today:** GUISkinDose / `guiskindose` `1.1.2` on PyPI until `1.2.0` is published; this branch bumps to `1.2.0`. `1.1.0` was the first version published to PyPI.
   `1.0.0` was the unpublished rename point (formerly MyPySkinDose `25.2.0` / a fork of PySkinDose).
 - **First GUISkinDose / `guiskindose` version (locked): `1.0.0`.** New distribution identity;
   not `26.0.0`, not a patch on `25.2.0`, and not an imitation of upstream PySkinDose.
@@ -82,15 +82,13 @@ Every stable `vX.Y.Z` release also publishes `guiskindose-phantom-pack-<version>
 
 If the Trusted Publisher registration is ever removed, the publish step fails rather than publishing silently.
 
-## Next version bump (planned)
+## Release `1.2.0` (in progress)
 
-**Current shipped library:** `1.1.2` (`pyproject.toml`). **`[Unreleased]`** on `main` includes the Windows/Linux Light portable **release attach** workflow and a multi-exam tabular fix — plan **`1.2.0`** (minor: new maintainer/user distribution path) unless you scope the release to a patch-only fix.
+This release ships **`1.2.0`** (minor: Windows/Linux Light portable draft attach + tabular re-parse fix) on branch `release/1.2.0`. After the PR merges to `main`:
 
-1. Branch `release/1.2.0` from `main`.
-2. Complete steps 1–7 in **Cutting a release** above (version bump, `uv lock` / `uv sync`, fold `CHANGELOG.md`, `git grep` for `1.1.2`, tests and privacy gates, `uv build`, PR → merge).
-3. Wait for a **completed success** `ci.yml` run on the **merge commit** you will tag.
-4. Create annotated tag `v1.2.0` on that commit; push the tag.
-5. Run the **draft → attach → publish → verify** sequence below **before** expecting PyPI consumers to see `1.2.0` (GitHub **Publish** still triggers `release.yml`).
+1. Wait for a **completed success** `ci.yml` run on the **merge commit** you will tag.
+2. Create annotated tag `v1.2.0` on that commit; push the tag.
+3. Run the **draft → attach → publish → verify** sequence below (GitHub **Publish** triggers `release.yml` for PyPI).
 
 Dry-run option: repeat the draft/dispatch half on a throwaway `v1.2.0-rc.1` **prerelease** draft (portable workflows skip prereleases for attach/verify; use only to practice phantom-pack or spike artifacts if needed).
 
