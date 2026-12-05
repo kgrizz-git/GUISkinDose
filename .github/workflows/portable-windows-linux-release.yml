@@ -1,0 +1,336 @@
+# Unsigned Light portable zips for Windows and Linux on GitHub Releases.
+# Attach to the **draft** via workflow_dispatch (immutable releases cannot gain assets
+# after publish). The release: published trigger only re-downloads and verifies sidecars.
+# Full Windows stays internal until Phase 5 (PORTABLE_APP_PLAN.md). macOS: portable-macos-release.yml.
+name: portable-windows-linux-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing vX.Y.Z tag whose draft release receives the Light zips.
+        required: true
+        type: string
+  release:
+    types: [published]
+
+concurrency:
+  group: portable-windows-linux-release-${{ github.event_name }}-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  release-preflight:
+    name: preflight
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'release' &&
+      startsWith(github.event.release.tag_name, 'v') &&
+      !github.event.release.prerelease)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      release_tag: ${{ steps.tag.outputs.tag }}
+      workflow_mode: ${{ steps.tag.outputs.workflow_mode }}
+      release_commit: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: >-
+            ${{ github.event_name == 'release'
+            && format('refs/tags/{0}', github.event.release.tag_name)
+            || format('refs/tags/{0}', inputs.tag) }}
+      - name: Release gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          ATTACH_TO_TAG: ${{ inputs.tag }}
+        run: bash packaging/portable/ci_release_preflight.sh
+      - name: Resolve tag and workflow mode
+        id: tag
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag=""
+          workflow_mode=skip
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="$DISPATCH_TAG"
+            workflow_mode=attach
+          elif [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            tag="$GITHUB_REF_NAME"
+            workflow_mode=verify
+          fi
+          if [ -z "$tag" ]; then
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "workflow_mode=skip" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          test "v${VERSION}" = "$tag"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "workflow_mode=${workflow_mode}" >> "$GITHUB_OUTPUT"
+      - name: Record checked-out commit
+        id: commit
+        run: echo "sha=$(git rev-parse 'HEAD^{commit}')" >> "$GITHUB_OUTPUT"
+
+  release-draft-metadata:
+    name: release-draft-metadata
+    needs: release-preflight
+    if: needs.release-preflight.outputs.release_tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      release_tag: ${{ needs.release-preflight.outputs.release_tag }}
+      workflow_mode: ${{ steps.draft.outputs.workflow_mode }}
+    steps:
+      - name: Require draft or published release state
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ATTACH_TAG: ${{ needs.release-preflight.outputs.release_tag }}
+          WORKFLOW_MODE: ${{ needs.release-preflight.outputs.workflow_mode }}
+        run: |
+          set -euo pipefail
+          gh release view "$ATTACH_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease,tagName > release.json
+          workflow_mode="$WORKFLOW_MODE"
+          rc=0
+          RELEASE_JSON=release.json ATTACH_TAG="$ATTACH_TAG" WORKFLOW_MODE="$WORKFLOW_MODE" python3 - <<'PY' || rc=$?
+          import json
+          import os
+          import sys
+
+          tag = os.environ["ATTACH_TAG"]
+          mode = os.environ["WORKFLOW_MODE"]
+          data = json.load(open(os.environ["RELEASE_JSON"], encoding="utf-8"))
+          if data.get("tagName") != tag:
+              sys.exit("release tag mismatch")
+          if data.get("isPrerelease"):
+              print("prerelease; portable assets are not attached or verified")
+              sys.exit(2)
+          if mode == "attach":
+              if not data.get("isDraft"):
+                  sys.exit("release must be a draft; attach Light zips before publishing")
+          elif mode == "verify":
+              if data.get("isDraft"):
+                  sys.exit("published verification expects a non-draft release")
+          PY
+          if [ "$rc" -eq 2 ]; then
+            workflow_mode=skip
+          elif [ "$rc" -ne 0 ]; then
+            exit "$rc"
+          fi
+          echo "workflow_mode=${workflow_mode}" >> "$GITHUB_OUTPUT"
+
+  windows-light:
+    name: windows-light
+    needs: [release-preflight, release-draft-metadata]
+    if: needs.release-draft-metadata.outputs.workflow_mode == 'attach'
+    runs-on: windows-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      APP_DIR: tmp/portable/dist/GUISkinDose
+      ZIP_NAME: GUISkinDose-light-windows-x64.zip
+      GUISKINDOSE_PORTABLE_EDITION: light
+      SC_SUB: guiskindose-selfcheck
+      RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ needs.release-preflight.outputs.release_commit }}
+      - name: Setup python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          version: "0.11.25"
+      - name: Install locked runtime + freeze toolchain
+        run: uv sync --locked --extra gui-native --group portable
+      - name: Unfrozen self-check (reference PSD)
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "selfcheck-unfrozen"
+          uv run --no-sync python packaging/portable/entry.py --self-check $out
+          if ($LASTEXITCODE -ne 0) { throw "unfrozen self-check failed" }
+          $report = Get-Content (Join-Path $out $env:SC_SUB "selfcheck_report.json") | ConvertFrom-Json
+          "UNFROZEN_PSD=$($report.calculate_export.psd_mGy)" >> $env:GITHUB_ENV
+      - name: Freeze Light (PyInstaller onedir, windowed)
+        run: |
+          uv run --no-sync pyinstaller packaging/portable/guiskindose.spec --noconfirm `
+            --distpath tmp/portable/dist --workpath tmp/portable/work
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Zip onedir
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          7z a -tzip -mx=9 "out/$env:ZIP_NAME" ./tmp/portable/dist/GUISkinDose | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Frozen Light self-check
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP "unzipped"
+          7z x "out/$env:ZIP_NAME" "-o$dest" | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = Join-Path $dest "GUISkinDose/GUISkinDose.exe"
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';'
+          $out = Join-Path $env:RUNNER_TEMP "selfcheck-release"
+          $proc = Start-Process -FilePath $exe -ArgumentList '--self-check', "`"$out`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "self-check failed" }
+          $reportPath = Join-Path $out $env:SC_SUB "selfcheck_report.json"
+          $report = Get-Content $reportPath | ConvertFrom-Json
+          if (-not $report.passed -or -not $report.frozen) { throw "self-check did not pass frozen" }
+          if (-not $report.package_data.certifi_ca_bundle) { throw "certifi CA bundle not readable in freeze" }
+          $delta = [Math]::Abs([double]$report.calculate_export.psd_mGy - [double]$env:UNFROZEN_PSD)
+          if ($delta -gt 1e-9) {
+            throw "frozen PSD mismatch (delta=$delta)"
+          }
+          $ed = $report.edition
+          if ($ed.edition -ne 'light' -or $ed.png_export_available -or $ed.bundled_browser_present) {
+            throw "edition checks failed for Light"
+          }
+      - name: Write sha256 sidecar
+        run: |
+          $hash = (Get-FileHash "out/$env:ZIP_NAME" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -NoNewline -Path "out/$env:ZIP_NAME.sha256" -Value "$hash  $env:ZIP_NAME"
+      - name: Attach to draft GitHub Release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash packaging/portable/ci_attach_github_release.sh "$env:RELEASE_TAG" "out/$env:ZIP_NAME" "out/$env:ZIP_NAME.sha256"
+
+  linux-light:
+    name: linux-light
+    needs: [release-preflight, release-draft-metadata]
+    if: needs.release-draft-metadata.outputs.workflow_mode == 'attach'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    env:
+      APP_DIR: tmp/portable/dist/GUISkinDose
+      APP_EXE: tmp/portable/dist/GUISkinDose/GUISkinDose
+      ZIP_NAME: GUISkinDose-light-linux-x64.zip
+      GUISKINDOSE_PORTABLE_EDITION: light
+      SC_SUB: guiskindose-selfcheck
+      NATIVE_GUI: "false"
+      RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ needs.release-preflight.outputs.release_commit }}
+      - name: Setup python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          version: "0.11.25"
+      - name: Install locked runtime + freeze toolchain
+        run: uv sync --locked --extra gui-native --group portable
+      - name: Unfrozen self-check (reference PSD)
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/selfcheck-unfrozen"
+          uv run --no-sync python packaging/portable/entry.py --self-check "$out"
+          report="${out}/${SC_SUB}/selfcheck_report.json"
+          psd="$(python3 -c "import json; print(json.load(open('${report}'))['calculate_export']['psd_mGy'])")"
+          echo "UNFROZEN_PSD=${psd}" >> "$GITHUB_ENV"
+      - name: Freeze Light (PyInstaller onedir)
+        run: |
+          set -euo pipefail
+          uv run --no-sync pyinstaller packaging/portable/guiskindose.spec --noconfirm \
+            --distpath tmp/portable/dist --workpath tmp/portable/work
+          rm -rf tmp/portable/work
+      - name: Light must not contain chromium
+        run: test ! -d "${APP_DIR}/chromium"
+      - name: Zip onedir
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          (cd tmp/portable/dist && zip -rq "../../../out/${ZIP_NAME}" GUISkinDose)
+      - name: Frozen Light self-check
+        run: |
+          set -euo pipefail
+          dest="${RUNNER_TEMP}/unzipped"
+          rm -rf "$dest"
+          mkdir -p "$dest"
+          unzip -q "out/${ZIP_NAME}" -d "$dest"
+          exe="${dest}/GUISkinDose/GUISkinDose"
+          test -x "$exe"
+          # shellcheck source=packaging/portable/strip_git_from_path.sh
+          source packaging/portable/strip_git_from_path.sh
+          strip_git_from_path
+          out="${RUNNER_TEMP}/selfcheck-release"
+          "$exe" --self-check "$out"
+          report="${out}/${SC_SUB}/selfcheck_report.json"
+          python3 - "$report" "$UNFROZEN_PSD" <<'PY'
+          import json, math, sys
+          report = json.load(open(sys.argv[1]))
+          unfrozen = float(sys.argv[2])
+          assert report["passed"] and report["frozen"]
+          assert report["package_data"]["certifi_ca_bundle"] is True
+          assert math.isclose(
+              float(report["calculate_export"]["psd_mGy"]), unfrozen, rel_tol=0.0, abs_tol=1e-9
+          )
+          ed = report["edition"]
+          assert ed["edition"] == "light"
+          assert not ed["png_export_available"] and not ed["bundled_browser_present"]
+          PY
+      - name: Write sha256 sidecar
+        run: |
+          set -euo pipefail
+          (cd out && sha256sum "${ZIP_NAME}" > "${ZIP_NAME}.sha256")
+      - name: Attach to draft GitHub Release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash packaging/portable/ci_attach_github_release.sh \
+            "${RELEASE_TAG}" "out/${ZIP_NAME}" "out/${ZIP_NAME}.sha256"
+
+  verify-public-assets:
+    name: verify-public-assets
+    needs: [release-preflight, release-draft-metadata]
+    if: >-
+      needs.release-draft-metadata.outputs.workflow_mode == 'verify' &&
+      github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: refs/tags/${{ github.event.release.tag_name }}
+      - name: Verify published Light zips and sidecars
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release-draft-metadata.outputs.release_tag }}
+        run: bash packaging/portable/ci_verify_release_assets.sh "$RELEASE_TAG"

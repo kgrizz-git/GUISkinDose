@@ -19,6 +19,18 @@ That keeps SemVer and contributor history organized.
 
 ## [Unreleased]
 
+### Added
+
+- **Portable release assets for Windows and Linux Light** — `portable-windows-linux-release.yml`
+  builds unsigned Light zips on `workflow_dispatch` and attaches them (and sha256 sidecars) to the
+  **draft** release before publish; `release: published` on `v*` tags re-downloads the public
+  assets for read-only verification only. Maintainer constraints: the dispatch tag must equal
+  `v{pyproject version}` and its commit must be checked out; attach runs only while the release
+  is still a **draft** (published releases cannot gain assets); prereleases skip attach and verify;
+  frozen self-check compares PSD to the unfrozen build on the same runner within `1e-9` mGy.
+  Preflight requires the **latest** green `ci.yml` run on the tag commit (not an older success
+  after a later failure). Partial attach recovery: delete uploaded draft assets before re-dispatch.
+
 ### Fixed
 
 - **Multi→single tabular re-parse kept the wrong patient offset and coordinate flags.** Switching an
