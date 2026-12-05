@@ -94,11 +94,13 @@ jobs:
         id: draft
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           ATTACH_TAG: ${{ needs.release-preflight.outputs.release_tag }}
           WORKFLOW_MODE: ${{ needs.release-preflight.outputs.workflow_mode }}
         run: |
           set -euo pipefail
-          gh release view "$ATTACH_TAG" --json isDraft,isPrerelease,tagName > release.json
+          gh release view "$ATTACH_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease,tagName > release.json
           workflow_mode="$WORKFLOW_MODE"
           rc=0
           RELEASE_JSON=release.json ATTACH_TAG="$ATTACH_TAG" WORKFLOW_MODE="$WORKFLOW_MODE" python3 - <<'PY' || rc=$?
