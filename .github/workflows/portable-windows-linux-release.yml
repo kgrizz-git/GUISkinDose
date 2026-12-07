@@ -91,7 +91,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      contents: read
+      # GITHUB_TOKEN needs write here to resolve draft releases via `gh release view`.
+      contents: write
     outputs:
       release_tag: ${{ needs.release-preflight.outputs.release_tag }}
       workflow_mode: ${{ steps.draft.outputs.workflow_mode }}
