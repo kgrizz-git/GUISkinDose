@@ -40,7 +40,7 @@ These serve different audiences.
 ## Versioning
 
 - **SemVer** via `pyproject.toml` (source of truth for the package version).
-- **Live package today:** GUISkinDose / `guiskindose` `1.1.2`. `1.1.0` was the first version published to PyPI.
+- **Live package today:** GUISkinDose / `guiskindose` `1.1.2` on PyPI until `1.2.0` is published; this branch bumps to `1.2.0`. `1.1.0` was the first version published to PyPI.
   `1.0.0` was the unpublished rename point (formerly MyPySkinDose `25.2.0` / a fork of PySkinDose).
 - **First GUISkinDose / `guiskindose` version (locked): `1.0.0`.** New distribution identity;
   not `26.0.0`, not a patch on `25.2.0`, and not an imitation of upstream PySkinDose.
@@ -82,6 +82,36 @@ Every stable `vX.Y.Z` release also publishes `guiskindose-phantom-pack-<version>
 
 If the Trusted Publisher registration is ever removed, the publish step fails rather than publishing silently.
 
+## Release `1.2.0` (in progress)
+
+This release ships **`1.2.0`** (minor: Windows/Linux Light portable draft attach + tabular re-parse fix) on branch `release/1.2.0`. After the PR merges to `main`:
+
+1. Wait for a **completed success** `ci.yml` run on the **merge commit** you will tag.
+2. Create annotated tag `v1.2.0` on that commit; push the tag.
+3. Run the **draft → attach → publish → verify** sequence below (GitHub **Publish** triggers `release.yml` for PyPI).
+
+Practice-only: you can run **`phantom-pack-release`** or **`portable-spike`** dispatches against throwaway tags without publishing. Do **not** publish a prerelease draft whose tag does not match `v{pyproject.toml version}` — portable attach preflight fails, and publishing any release still runs `release.yml` (PyPI uploads the library version in `pyproject.toml`).
+
+## Draft → dispatch attach → publish → verify
+
+Immutable GitHub Releases cannot gain assets after **Publish**. Order matters.
+
+| Step | Action | Success signal |
+|------|--------|----------------|
+| 1 | On the **tag commit**, confirm latest `ci.yml` = `completed:success` | Matches `ci_release_preflight.sh` / attach preflight |
+| 2 | GitHub **Releases → Draft a new release**: tag `vX.Y.Z`, **draft**, not prerelease (for full portable attach) | Draft exists; tag points at release commit |
+| 3 | Actions → **`phantom-pack-release`** → `workflow_dispatch`, input **tag** = `vX.Y.Z` | Pack + `.sha256` on draft; job green |
+| 4 | Actions → **`portable-windows-linux-release`** → `workflow_dispatch`, **tag** = `vX.Y.Z` | `windows-light` + `linux-light` green; draft lists `GUISkinDose-light-windows-x64.zip`, `GUISkinDose-light-linux-x64.zip`, each `.sha256` |
+| 5 | (Optional) **`portable-macos-release`** dispatch with `attach_to_tag` = `vX.Y.Z` | Signed macOS zips + sidecars on draft |
+| 6 | Visually confirm **all** draft assets (phantom pack, Light zips, macOS if used) | No missing sidecars |
+| 7 | **Publish release** | `release.yml` → PyPI; `phantom-pack-release` + `portable-windows-linux-release` **verify** jobs on `release: published` |
+| 8 | Confirm verify workflows re-download public URLs and `sha256sum -c` passes | Green verify jobs |
+| 9 | Manual spot-check (recommended): download one Light zip, extract, launch; Windows needs WebView2 121+ | App opens / self-check OK |
+
+**Partial attach failure:** if only one OS attach succeeds, delete that zip and sidecar from the **draft**, then re-run step 4 (`ci_attach_github_release.sh` does not clobber).
+
+**Workflow inputs:** portable Windows/Linux uses input name **`tag`** (not `attach_to_tag`). Preflight checks out the tag; attach jobs build from the same commit SHA recorded in preflight.
+
 ## Portable executables (in progress)
 
 Frozen desktop apps are an optional channel for non-Python users. The execution plan is
@@ -97,7 +127,7 @@ notarized, stapled zips from [.github/workflows/portable-macos-release.yml](../.
 release by `workflow_dispatch` with the release tag in
 [.github/workflows/portable-windows-linux-release.yml](../.github/workflows/portable-windows-linux-release.yml).
 The `release: published` trigger on that workflow only re-downloads the public files and checks the
-sidecars. If `windows-light` attaches but `linux-light` fails (or the reverse), delete the
+sidecars. On `release: published`, the verify job checks out `refs/tags/<tag>` from the event (attach builds still use the preflight commit SHA on dispatch). If `windows-light` attaches but `linux-light` fails (or the reverse), delete the
 already-uploaded Light zip and `.sha256` sidecar from the **draft** release, then re-run the same
 `workflow_dispatch` — `ci_attach_github_release.sh` refuses `--clobber` by design. Light Windows
 needs WebView2 121+ already installed; Linux opens in the system browser.

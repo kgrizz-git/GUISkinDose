@@ -19,6 +19,10 @@ That keeps SemVer and contributor history organized.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05
+
+Minor release: unsigned **Windows and Linux Light** portable zips attach to draft GitHub Releases before publish, and tabular re-parse correctly keeps per-exam offsets and coordinate flags when collapsing multi-study sheets to a single study.
+
 ### Added
 
 - **Portable release assets for Windows and Linux Light** — `portable-windows-linux-release.yml`
@@ -30,6 +34,8 @@ That keeps SemVer and contributor history organized.
   frozen self-check compares PSD to the unfrozen build on the same runner within `1e-9` mGy.
   Preflight requires the **latest** green `ci.yml` run on the tag commit (not an older success
   after a later failure). Partial attach recovery: delete uploaded draft assets before re-dispatch.
+- **Phantom pack `1.2.0`** — same clinical meshes as `1.1.2`; the version-scoped manifest and release asset
+  `guiskindose-phantom-pack-1.2.0.zip` match this library version for download and offline install.
 
 ### Fixed
 
@@ -2085,7 +2091,8 @@ First GUISkinDose release prepared for PyPI publication. Version `1.0.0` was the
 - MyPySkinDose fork baseline: peak skin dose estimation and 3D skin dose maps from fluoroscopic RDSR data.
 - NiceGUI application (`python -m mypyskindose --mode gui`).
 
-[Unreleased]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/kgrizz-git/GUISkinDose/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.1.0

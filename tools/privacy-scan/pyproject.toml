@@ -25,6 +25,8 @@ dependencies = [
     "pillow>=13.0.0",
     "pypdf>=6.21.4",
     "pydicom>=2.3",
+    # Transitive (e.g. via tldextract); 4.3.0 closes a batch of GHSA/CVE advisories on 4.2.x.
+    "filelock>=4.3.0",
 ]
 
 # Nothing here is built or installed as a package; this project only carries the lock.

@@ -8,6 +8,10 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **1.2.0 release preparation** (2026-12-05) — `RELEASES_AND_DISTRIBUTION.md` documents draft → dispatch attach → publish → verify.
+  Version bump to `1.2.0`, phantom-pack manifest pin refreshed (`build_phantom_pack.py --check` passes).
+- **Portable verify checkout (CodeQL)** (2026-12-07) — `verify-public-assets` checks out
+  `refs/tags/<tag>` from `github.event.release` (not a job output fed by `workflow_dispatch`). Attach jobs still use `release-preflight` commit SHA.
 - **Multi→single re-parse offset/flag desync** (2026-12-02) — `reconcile_single_exam_offsets_after_load`
   used globals→meta after every lone-exam tabular re-parse. A sheet/schema collapse from several studies
   to one left globals at 0 (multi-exam offsets live only in meta), so the matched preserved offset was

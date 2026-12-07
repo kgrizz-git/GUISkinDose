@@ -328,7 +328,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: refs/tags/${{ github.event.release.tag_name }}
+          # This job runs only on release: published; use the event tag ref, not a job
+          # output (CodeQL flags output-fed checkouts when workflow_dispatch is also enabled).
+          ref: ${{ format('refs/tags/{0}', github.event.release.tag_name) }}
       - name: Verify published Light zips and sidecars
         env:
           GH_TOKEN: ${{ github.token }}
