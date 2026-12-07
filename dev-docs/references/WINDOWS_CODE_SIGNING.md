@@ -2,7 +2,7 @@
 
 Research note for Phase 5 (**Authenticode on direct-download zips**) and for **future** channels (Microsoft Store MSIX, winget) described in [../plans/PORTABLE_APP_PLAN.md](../plans/PORTABLE_APP_PLAN.md) § *Hospital IT and end-user trust* and § *Future distribution channels (post–v1)*. Prices and rules change, so re-check each source before acting.
 
-All sources accessed 2026-11-07. "UNVERIFIED" marks claims not confirmed on a primary source.
+All sources accessed 2026-11-07 unless noted; Store MSI/EXE SmartScreen rows re-verified 2026-12-07. "UNVERIFIED" marks claims not confirmed on a primary source.
 
 ## Comparison
 
@@ -11,7 +11,7 @@ All sources accessed 2026-11-07. "UNVERIFIED" marks claims not confirmed on a pr
 | SignPath Foundation (free OSS) | Free | OSI license, no proprietary code, already released, MFA, defined roles, verifiable CI builds, code-signing policy page | "SignPath Foundation" (project only in file product metadata) | Excellent: official GitHub Action, GitHub-hosted runners required, origin verification | Reputation builds over time; shared Foundation cert may carry existing reputation (UNVERIFIED) |
 | Microsoft Artifact Signing (ex-Trusted Signing) | $9.99/mo Basic (5,000 sigs) | Paid Azure subscription; individuals in US or Canada only | Your validated legal name (CN/O), plus city/state/country | Excellent: GitHub Actions, SignTool, PowerShell, SDK; no hardware | No instant reputation; accumulates |
 | Microsoft Store, MSIX | Free individual registration | Gov ID + selfie verification | Microsoft re-signs | Manual/Partner Center upload (API possible) | No warnings for Store installs |
-| Microsoft Store, EXE/MSI | Free registration, but you must sign | As above | Your cert | Needs your own signing anyway | Store listing does not re-sign; downloaded installer still subject to normal reputation (inferred) |
+| Microsoft Store, EXE/MSI | Free registration, but you must sign | As above | Your cert | Needs your own signing anyway | Store-mediated install: no SmartScreen prompt (re-verified 2026-12-07); UAC may still appear; you must Authenticode before submission |
 | Certum Open Source Code Signing | From EUR 69 (set w/ card+reader) | Individual OSS developers | "Open Source Developer, <your name>" | Poor: physical smart card; no cloud option on that page | No instant reputation |
 | SSL.com OV/IV + eSigner | eSigner Tier 1 $20/mo (20 signings); cert price extra (UNVERIFIED, ~$129+/yr) | Individual (IV) or org (OV) | Your name | Good: cloud HSM, CodeSignTool GitHub Action | No instant reputation |
 | DigiCert OV + KeyLocker | ~$380-445/yr OV (reseller sources, UNVERIFIED); KeyLocker cost not found | Org or individual | Your name | Good (cloud HSM) | No instant reputation |
@@ -41,7 +41,9 @@ All sources accessed 2026-11-07. "UNVERIFIED" marks claims not confirmed on a pr
 ### 4. Microsoft Store
 - Individual registration is free (the $19 fee is waived) via https://storedeveloper.microsoft.com, with gov ID + selfie. Source: https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer (2026-11-07).
 - MSIX gets free Microsoft signing and CDN hosting. EXE/MSI are accepted but must be signed with a cert chaining to the Microsoft Trusted Root Program, hosted on your own versioned HTTPS URL, silent install, offline installer. A zip is not accepted. Source: https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msi/app-package-requirements (2026-11-07).
-- Store-installed apps are re-signed by Microsoft and never get SmartScreen warnings. Source: smartscreen page above. Free (unpaid) apps are allowed; specific policy text for free apps not separately fetched (UNVERIFIED beyond general policy).
+- MSIX/AppX submitted through the Store: Microsoft re-signs after certification; users do not see SmartScreen download warnings for Store installs. Source: smartscreen page and MSIX app-package requirements (2026-11-07).
+- MSI/EXE submitted through the Store: Microsoft does **not** re-sign your installer; you must Authenticode-sign before submission. Store-mediated installation avoids SmartScreen prompts during install (UAC may still appear). Source: https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msi/app-package-requirements and https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options (re-checked 2026-12-07).
+- Free (unpaid) apps are allowed; specific policy text for free apps not separately fetched (UNVERIFIED beyond general policy).
 - Fit: the PyInstaller onedir would need to be wrapped in MSIX (e.g. MSIX Packaging Tool or makeappx) to get free signing.
 
 ### 5. Other CAs
@@ -58,11 +60,11 @@ All sources accessed 2026-11-07. "UNVERIFIED" marks claims not confirmed on a pr
 ## Recommendation
 1. Apply to SignPath Foundation now. It is free, CI-native, and fits an OSI-licensed, GitHub-Actions-built project. Add the code-signing policy section to the README/docs and set up MFA and roles. The downside is the publisher reads "SignPath Foundation."
 2. If SignPath declines or is slow, use Artifact Signing at $9.99/mo. The maintainer qualifies as a US individual. The cert shows the maintainer's legal name and city/state.
-3. Treat the Microsoft Store (MSIX) as the only route that removes SmartScreen warnings outright. Consider it later if MSIX packaging of the onedir proves practical.
+3. Treat Microsoft Store **MSIX** as the simplest Store route that removes SmartScreen warnings without buying a CA cert (EXE/MSI Store paths still need your Authenticode). Consider MSIX later if packaging the onedir proves practical.
 4. Skip EV, Certum hardware, and full-price CA certs. They cost more and give no SmartScreen advantage.
 5. Add winget after signing; it does not require signing but signed binaries reduce AV false positives.
 
-Caveat: no option except the Store gives instant SmartScreen reputation; expect warnings for early releases.
+Caveat: outside Store-mediated installs, no signing option gives instant SmartScreen reputation on direct download; expect warnings for early releases.
 
 ## winget in detail
 
