@@ -8,6 +8,9 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **Portable plan: Store/winget / hospital IT** (2026-12-07) — `PORTABLE_APP_PLAN.md` links
+  Microsoft Store MSIX, winget, and hospital allow-list context to `WINDOWS_CODE_SIGNING.md`;
+  cross-links from the packaging research note.
 - **Releases hub after 1.2.0 ship** (2026-12-07) — `RELEASES_AND_DISTRIBUTION.md` records live
   **`1.2.0`**, shipped `v1.2.0` assets, and the draft-metadata token fix context ([#260](https://github.com/kgrizz-git/GUISkinDose/pull/260)).
 - **1.2.0 release preparation** (2026-12-05) — `RELEASES_AND_DISTRIBUTION.md` documents draft → dispatch attach → publish → verify.

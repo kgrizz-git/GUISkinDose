@@ -111,8 +111,8 @@ Plane and cylinder phantoms are generated in code. They are in every build and a
 - A Java / JVM wrap of the stack.
 - An auto-updater, an update check, or crash reporting. Nothing phones home with usage, hostnames, or exam metadata. A new version is a new download. Uninstall is deleting the unzipped app. The user phantom library is outside that folder and stays until the user deletes it.
 - Replacing `pip install` or the CLI. The frozen app is an extra channel.
-- macOS App Store or Microsoft Store distribution.
-- Defeating AppLocker, WDAC, or other site allow-lists. Signing makes the publisher identifiable. It does not force a hospital policy to allow it.
+- **v1:** macOS **App Store** or Microsoft **Store** distribution (current channel is GitHub Release zips; Phase 5 adds Authenticode for direct download). **Future options** — Store MSIX, winget, and IT context — are documented in [Future distribution channels](#future-distribution-channels-post-v1) with the research note [../references/WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md).
+- Defeating AppLocker, WDAC, or other site allow-lists. Signing makes the publisher identifiable. It does not force a hospital policy to allow it. Some institutions **allow Microsoft Store installs** while blocking unsigned or ad-hoc `.exe` downloads; that is policy-dependent and not something this project can guarantee — see [Hospital IT and end-user trust](#hospital-it-and-end-user-trust).
 - Stripping Mark of the Web, packing or obfuscating the executable, or asking the user to turn antivirus off.
 - Trimming scipy/pandas to shrink the download. That is a different project, and it risks the dose path.
 
@@ -375,6 +375,42 @@ Until Phase 5, Smart App Control or antivirus heuristics may block the unsigned 
 
 **Acceptance:** the Windows binary and the bundled `chrome.exe` with its DLLs have valid Authenticode signatures that show the publisher. On Windows 11 with Smart App Control on, a downloaded Full zip launches and exports a PNG. The macOS app is still notarized and opens without a Gatekeeper block. A new certificate can still show SmartScreen until it has reputation. Defender does not quarantine that build. The notes state the AppLocker limit in one sentence.
 
+Phase 5 covers **direct-download** trust (SmartScreen, reputation, Defender heuristics). It does **not** replace institutional allow-lists or deliver a Store listing. For Microsoft Store / winget / MSIX and how they differ from buying Authenticode, see [Future distribution channels](#future-distribution-channels-post-v1).
+
+## Hospital IT and end-user trust
+
+Hospital and enterprise desktops often block software that is **unsigned**, **unknown to SmartScreen**, or **not on an IT allow-list** (AppLocker, WDAC, EPM, etc.). This plan never promises to bypass those policies.
+
+| Barrier | What v1 does | What it does not do |
+|---------|----------------|---------------------|
+| **Unsigned Windows `.exe`** (e.g. Light **1.2.0** zips) | Ship with sha256 sidecars; document WebView2 requirement | No Authenticode until Phase 5; no publisher name on the binary today |
+| **SmartScreen / MOTW** on browser download | Phase 5 signing + honest release notes about new-cert warnings | Instant reputation (even EV no longer skips SmartScreen) |
+| **AppLocker / WDAC** | Phase 5 makes publisher **identifiable** for IT to allow by name/hash | Auto-allow; hospitals must still approve |
+| **Antivirus heuristics** on PyInstaller + bundled Chromium | Phase 5 Defender smoke; no packers | Silence AV with "disable protection" instructions |
+
+**Microsoft Store (anecdotal / UNVERIFIED):** Some institutions may allow **Store** installs while blocking arbitrary downloaded executables; policies vary and this repo does not prove that pattern. What is documented: Store MSIX is **re-signed by Microsoft** after certification, which removes per-install SmartScreen warnings for Store installs (see [WINDOWS_CODE_SIGNING.md § Microsoft Store](../references/WINDOWS_CODE_SIGNING.md#4-microsoft-store)). Store is **not** the current release path and needs MSIX packaging plus Partner Center — confirm with each institution before relying on it.
+
+**macOS:** Gatekeeper is addressed today with **Developer ID + notarization** on direct-download zips ([Phase 0b / macOS release](archive/PORTABLE_MACOS_RELEASE_SIGNING_PLAN.md)). The **Mac App Store** is a different channel (sandbox, review, Apple entitlement rules). Bundled-browser policy for Store builds is **not researched here** (re-verify against Apple docs before listing Full). Not in scope for v1.
+
+## Future distribution channels (post-v1)
+
+These are **not** scheduled phases in this plan. They are documented so maintainers can choose a follow-on initiative if hospital IT or SmartScreen block direct zips. Canonical research (prices, MSIX, winget, Store rules) lives in **[../references/WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md)** (last researched 2026-11-07; re-verify before acting). High-level map:
+
+| Channel | Fits frozen PyInstaller onedir? | Signing / cost (summary) | IT / SmartScreen notes |
+|---------|--------------------------------|---------------------------|-------------------------|
+| **GitHub zip (v1)** | Yes — Light Windows/Linux via `portable-windows-linux-release.yml`; signed Light/Full **macOS** via `portable-macos-release.yml`; Full Windows internal until Phase 5 | Windows unsigned until Phase 5; macOS Developer ID | MOTW + SmartScreen; allow-lists separate |
+| **Phase 5 Authenticode** | Yes — same zip, signed `.exe` + bundled `chrome.exe` | SignPath / Artifact Signing / paid CA — [recommendation](../references/WINDOWS_CODE_SIGNING.md#recommendation) | Publisher visible; reputation still builds over time |
+| **Microsoft Store + MSIX** | **Repackage** — wrap onedir as MSIX ([packaging notes](../references/WINDOWS_CODE_SIGNING.md#msix-packaging-of-the-pyinstaller-onedir)); raw zip not accepted | Free individual dev registration; **Microsoft re-signs** Store MSIX | Store install path often avoids per-download SmartScreen; **may** help where exe downloads are blocked (policy-dependent) |
+| **Microsoft Store + EXE/MSI** | Poor fit — still need **your** cert; not the zip model | You sign; Store does not re-sign MSI/EXE (documented MSIX policy; see research note) | Similar reputation issues as direct download |
+| **winget** | Yes with `InstallerType: zip` + nested portable — [detail](../references/WINDOWS_CODE_SIGNING.md#winget-in-detail) | Manifest submission; signing recommended | Trusted `winget` source can adjust MOTW; **not** a guarantee for Smart App Control or allow-lists |
+| **Mac App Store** | **Different product** — sandbox, review (policy not researched in this note) | Apple Developer Program; not notarization-only | Separate from Developer ID zips; re-verify embedded-browser rules before Full |
+
+**If Store distribution is pursued later**, treat it as a **new plan** (not Phase 6 of this file): MSIX spike on Windows Light, phantom library path under MSIX local cache vs `%LOCALAPPDATA%` ([WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md#msix-packaging-of-the-pyinstaller-onedir)), Store certification for research/QA software, and whether Full + bundled Chromium is acceptable to Store policy. **Do not** assume Store replaces Phase 5 for users who still download zips from GitHub.
+
+**winget** is a lighter follow-on than Store: publish manifests after Windows signing so `winget install` can serve IT-managed machines; see the winget section in the research note.
+
+Link hub: [PORTABLE_EXECUTABLE_PACKAGING.md](../references/PORTABLE_EXECUTABLE_PACKAGING.md) (packaging research), [RELEASES_AND_DISTRIBUTION.md](../RELEASES_AND_DISTRIBUTION.md) (what ships today).
+
 ## Progress log
 
 - **2026-10-17** — Plan written from disk measurements. No freeze has been run, so compressed app size is still an estimate. The Kaleido browser binary has not been downloaded here, so its size is unmeasured.
@@ -389,6 +425,7 @@ Until Phase 5, Smart App Control or antivirus heuristics may block the unsigned 
 
 - **2026-11-01** — Phase 0b Light reproduced from committed files on an arm64 Mac. The Developer ID build needed no entitlements, notarization was accepted on the first submission, and `spctl` reports `Notarized Developer ID`. The stdout `None` and window-render item stays open until a person sees the window, and the Full shape is not started.
 - **2026-11-05** — First one-shot `figure_to_png` run on Windows Full (run 42107015732 on `main`): `png_images` 2, `render_seconds` 9.92, `browser_processes` 14, `launched_outside_onedir` 0. Compared to the Phase 0 shared-server run 41230921691 (2 PNGs in 9.9 s, 7 browser processes), 9.92 s is ~1.00x, well below the twice-as-slow threshold (19.8 s), so no batching follow-up was opened.
+- **2026-12-07** — Documented [Hospital IT and end-user trust](#hospital-it-and-end-user-trust) and [Future distribution channels](#future-distribution-channels-post-v1) (Microsoft Store MSIX, winget, Mac App Store vs Developer ID). v1 non-goals now point here; Phase 5 remains direct-download Authenticode. Research: [WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md).
 
 ## Decision log
 
@@ -411,7 +448,8 @@ Until Phase 5, Smart App Control or antivirus heuristics may block the unsigned 
 | Doc | Role |
 |-----|------|
 | [archive/PORTABLE_PHASE1_PAYLOAD_CLEANUP_PLAN.md](archive/PORTABLE_PHASE1_PAYLOAD_CLEANUP_PLAN.md) | Phase 1 payload cleanup: pywebview floor, preview proof, packaging note, PNG gates and timing |
-| [references/PORTABLE_EXECUTABLE_PACKAGING.md](../references/PORTABLE_EXECUTABLE_PACKAGING.md) | Earlier research note (tooling, Java non-goal) |
+| [references/PORTABLE_EXECUTABLE_PACKAGING.md](../references/PORTABLE_EXECUTABLE_PACKAGING.md) | Packaging research (tooling, Java non-goal) |
+| [references/WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md) | Windows Authenticode, Microsoft Store MSIX, winget (sourced 2026-11-07) |
 | [RELEASES_AND_DISTRIBUTION.md](../RELEASES_AND_DISTRIBUTION.md) | Where release assets are described |
 | [ADDITIONAL_PHANTOMS.md](../ADDITIONAL_PHANTOMS.md) | How the clinical library is produced |
 | [PRIVACY_AND_SENSITIVE_ASSETS.md](../PRIVACY_AND_SENSITIVE_ASSETS.md) | STL hashes and what may ship |
