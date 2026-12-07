@@ -93,9 +93,9 @@ dev = [
     "shellcheck-py>=0.11",
     "pre-commit>=4.0",
     # virtualenv is transitive via pre-commit. 21.14.13 closes GHSA-cx6f-vjhg-g3cc.
-    # filelock 4.2.1 closes GHSA-v4x8-3wr5-3wq8, GHSA-9vhv-jxww-xfm5, and GHSA-567q-5qvw-pf92.
+    # filelock 4.3.0 closes further GHSA/CVE advisories on 4.2.x (plus earlier lock races).
     "virtualenv>=21.14.13",
-    "filelock>=4.2.1",
+    "filelock>=4.3.0",
     # msgpack is transitive via pip-audit -> cachecontrol. 1.2.3 closes GHSA-j586-36cw-2gc2.
     "msgpack>=1.2.3",
     # pytest 9.1 captures logs from loggers with propagate=False
