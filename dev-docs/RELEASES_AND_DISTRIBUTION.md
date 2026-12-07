@@ -90,7 +90,7 @@ This release ships **`1.2.0`** (minor: Windows/Linux Light portable draft attach
 2. Create annotated tag `v1.2.0` on that commit; push the tag.
 3. Run the **draft → attach → publish → verify** sequence below (GitHub **Publish** triggers `release.yml` for PyPI).
 
-Dry-run option: repeat the draft/dispatch half on a throwaway `v1.2.0-rc.1` **prerelease** draft (portable workflows skip prereleases for attach/verify; use only to practice phantom-pack or spike artifacts if needed).
+Practice-only: you can run **`phantom-pack-release`** or **`portable-spike`** dispatches against throwaway tags without publishing. Do **not** publish a prerelease draft whose tag does not match `v{pyproject.toml version}` — portable attach preflight fails, and publishing any release still runs `release.yml` (PyPI uploads the library version in `pyproject.toml`).
 
 ## Draft → dispatch attach → publish → verify
 
@@ -127,7 +127,7 @@ notarized, stapled zips from [.github/workflows/portable-macos-release.yml](../.
 release by `workflow_dispatch` with the release tag in
 [.github/workflows/portable-windows-linux-release.yml](../.github/workflows/portable-windows-linux-release.yml).
 The `release: published` trigger on that workflow only re-downloads the public files and checks the
-sidecars. The verify job checks out the same commit SHA preflight validated (not a second tag resolution). If `windows-light` attaches but `linux-light` fails (or the reverse), delete the
+sidecars. On `release: published`, the verify job checks out `refs/tags/<tag>` from the event (attach builds still use the preflight commit SHA on dispatch). If `windows-light` attaches but `linux-light` fails (or the reverse), delete the
 already-uploaded Light zip and `.sha256` sidecar from the **draft** release, then re-run the same
 `workflow_dispatch` — `ci_attach_github_release.sh` refuses `--clobber` by design. Light Windows
 needs WebView2 121+ already installed; Linux opens in the system browser.
