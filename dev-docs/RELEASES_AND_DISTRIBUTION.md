@@ -12,7 +12,7 @@ This page is the map. Detailed how-tos stay in the linked sources of truth.
 | **Python package** (`pip install guiskindose`) | Primary path; published to PyPI from `1.1.0` | [PUBLISHING.md](../PUBLISHING.md), `.github/workflows/release.yml` |
 | **GitHub Release** (tag + notes + optional assets) | Maintainer-triggered; drives the PyPI workflow when a Release is published | This page § Cutting a release; [FORK_MAINTAINER_GUIDE.md](FORK_MAINTAINER_GUIDE.md) §6 |
 | **Source / editable install** | Developer path; users install from PyPI | [README.md](../README.md), [AGENTS.md](../AGENTS.md) |
-| **Portable GUI executable** (PyInstaller / `nicegui-pack`) | In progress — ad-hoc spikes in `portable-spike.yml`; published Light/Full macOS zips from `portable-macos-release.yml`; unsigned Light Windows/Linux zips from `portable-windows-linux-release.yml` on a `v*` release | [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md) |
+| **Portable GUI executable** (PyInstaller / `nicegui-pack`) | Partially shipped — signed Light/Full **macOS** zips via `portable-macos-release.yml` (e.g. [v1.1.2](https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.1.2)); unsigned **Light Windows/Linux** via draft-then-publish `portable-windows-linux-release.yml` ([v1.2.0](https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.2.0) first); spikes in `portable-spike.yml` | [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md) |
 
 **Non-goals:** a single binary for all OSes; committing built executables to git; wrapping the stack for the JVM (call CLI/API from Java instead — see the portable-exec note).
 
@@ -40,7 +40,7 @@ These serve different audiences.
 ## Versioning
 
 - **SemVer** via `pyproject.toml` (source of truth for the package version).
-- **Live package today:** GUISkinDose / `guiskindose` `1.1.2` on PyPI until `1.2.0` is published; this branch bumps to `1.2.0`. `1.1.0` was the first version published to PyPI.
+- **Live package today:** GUISkinDose / `guiskindose` **`1.2.0`** on PyPI and [GitHub Releases](https://github.com/kgrizz-git/GUISkinDose/releases) ([v1.2.0 notes](https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.2.0), published 2026-12-07). `1.1.0` was the first version published to PyPI.
   `1.0.0` was the unpublished rename point (formerly MyPySkinDose `25.2.0` / a fork of PySkinDose).
 - **First GUISkinDose / `guiskindose` version (locked): `1.0.0`.** New distribution identity;
   not `26.0.0`, not a patch on `25.2.0`, and not an imitation of upstream PySkinDose.
@@ -82,15 +82,18 @@ Every stable `vX.Y.Z` release also publishes `guiskindose-phantom-pack-<version>
 
 If the Trusted Publisher registration is ever removed, the publish step fails rather than publishing silently.
 
-## Release `1.2.0` (in progress)
+## Latest shipped release (`1.2.0`)
 
-This release ships **`1.2.0`** (minor: Windows/Linux Light portable draft attach + tabular re-parse fix) on branch `release/1.2.0`. After the PR merges to `main`:
+Replace this block when the next version publishes; durable checklist stays in **Cutting a release** and **Draft → dispatch attach → publish → verify** below.
 
-1. Wait for a **completed success** `ci.yml` run on the **merge commit** you will tag.
-2. Create annotated tag `v1.2.0` on that commit; push the tag.
-3. Run the **draft → attach → publish → verify** sequence below (GitHub **Publish** triggers `release.yml` for PyPI).
+**[v1.2.0](https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.2.0)** (changelog dated 2026-12-05, published 2026-12-07):
 
-Practice-only: you can run **`phantom-pack-release`** or **`portable-spike`** dispatches against throwaway tags without publishing. Do **not** publish a prerelease draft whose tag does not match `v{pyproject.toml version}` — portable attach preflight fails, and publishing any release still runs `release.yml` (PyPI uploads the library version in `pyproject.toml`).
+- **Tag / PyPI:** `v1.2.0` → `39e9d3ab` (PR #259); PyPI **`1.2.0`**.
+- **Assets:** phantom pack zip + sidecar; unsigned Light Windows/Linux zips + sidecars.
+- **Not on this release:** macOS portable zips (see [v1.1.2](https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.1.2)).
+- **Attach note:** tag does not include PR [#260](https://github.com/kgrizz-git/GUISkinDose/pull/260) (`release-draft-metadata` needs `contents: write` to read drafts). #260 merged on `main` immediately before the successful attach dispatch; builds check out the tag while the workflow on `main` supplies the fix.
+
+Practice-only: run **`phantom-pack-release`** or **`portable-spike`** dispatches against throwaway tags without publishing. Do **not** publish a prerelease draft whose tag does not match `v{pyproject.toml version}` — portable attach preflight fails, and publishing any release still runs `release.yml` (PyPI uploads the library version in `pyproject.toml`).
 
 ## Draft → dispatch attach → publish → verify
 
@@ -112,7 +115,7 @@ Immutable GitHub Releases cannot gain assets after **Publish**. Order matters.
 
 **Workflow inputs:** portable Windows/Linux uses input name **`tag`** (not `attach_to_tag`). Preflight checks out the tag; attach jobs build from the same commit SHA recorded in preflight.
 
-## Portable executables (in progress)
+## Portable executables (partially shipped)
 
 Frozen desktop apps are an optional channel for non-Python users. The execution plan is
 [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md): a per-OS onedir zip, a Light build and a Full build, then a user phantom library. Feasibility and the Java non-goal stay in
