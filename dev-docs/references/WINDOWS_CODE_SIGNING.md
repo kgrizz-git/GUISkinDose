@@ -1,6 +1,6 @@
 # Windows code signing and distribution options
 
-Research note for Phase 5 (**Authenticode on direct-download zips**) and for **future** channels (Microsoft Store MSIX, winget) described in [../plans/PORTABLE_APP_PLAN.md](../plans/PORTABLE_APP_PLAN.md) § *Hospital IT and end-user trust* and § *Future distribution channels (post–v1)*. Prices and rules change, so re-check each source before acting.
+Research note for Phase 5 (**Authenticode on direct-download zips**) and for **future** channels (Microsoft Store MSIX, winget) described in [../plans/PORTABLE_APP_PLAN.md](../plans/PORTABLE_APP_PLAN.md) § *Hospital IT and end-user trust* and § *Future distribution channels (post-v1)*. Prices and rules change, so re-check each source before acting.
 
 All sources accessed 2026-11-07 unless noted; Store MSI/EXE SmartScreen rows re-verified 2026-12-07. "UNVERIFIED" marks claims not confirmed on a primary source.
 
