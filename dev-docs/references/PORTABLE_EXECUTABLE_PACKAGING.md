@@ -71,6 +71,10 @@ Windows AV false positives, and ongoing rebuild cost when dependencies change.
   weak ROI versus subprocess/API.
 - Committing built executables or bundling PHI-bearing fixtures into release zips.
 
+**Store / winget (not v1):** Microsoft Store (MSIX), winget, and hospital-IT context for unsigned
+versus Store installs are **not** part of the current zip release path. See [plans/PORTABLE_APP_PLAN.md](../plans/PORTABLE_APP_PLAN.md)
+§ *Future distribution channels* and [WINDOWS_CODE_SIGNING.md](WINDOWS_CODE_SIGNING.md).
+
 ## Current open items before general release
 
 - The Windows spike and package-data proof are done (`--self-check` opens data through `importlib.resources`).

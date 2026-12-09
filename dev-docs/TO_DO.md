@@ -31,7 +31,7 @@ be archived.
 - [ ] **Portable phantom packs (in progress)** — user library, manifest, and safe zip install:
   [PORTABLE_PHANTOM_PACKS_PLAN.md](plans/PORTABLE_PHANTOM_PACKS_PLAN.md) (acceptance / manual Light smoke remain; Phase 3 download: [PORTABLE_PHASE3_PACK_DOWNLOAD_PLAN.md](plans/PORTABLE_PHASE3_PACK_DOWNLOAD_PLAN.md)).
 - [ ] **Portable desktop app** — Light and Full double-click builds. Phase 1 partial (editions, pywebview floor, Light PNG gate, WebView2 registry pre-check, preview proof, packaging note, Windows edition matrix, PNG timing, Unix pipe-wrapper code, macOS Helpers plus Linux `chromium/` layout, `portable-spike.yml` macOS/Linux jobs, frozen Full `--png-check` on run [42339804464](https://github.com/kgrizz-git/GUISkinDose/actions/runs/42339804464) (2026-11-07), notarized macOS release zips on run [42653026211](https://github.com/kgrizz-git/GUISkinDose/actions/runs/42653026211) (2026-11-09), and unsigned Light Windows/Linux release uploads via `portable-windows-linux-release.yml`):
-  [PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md). Wrapper and CI build proof: [archive/PORTABLE_BROWSER_WRAPPER_PLAN.md](plans/archive/PORTABLE_BROWSER_WRAPPER_PLAN.md), [archive/PORTABLE_MAC_LINUX_CI_BUILDS_PLAN.md](plans/archive/PORTABLE_MAC_LINUX_CI_BUILDS_PLAN.md). Detail in Active Work.
+  [PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md). Store/winget/hospital IT: plan § Future distribution channels. Wrapper and CI build proof: [archive/PORTABLE_BROWSER_WRAPPER_PLAN.md](plans/archive/PORTABLE_BROWSER_WRAPPER_PLAN.md), [archive/PORTABLE_MAC_LINUX_CI_BUILDS_PLAN.md](plans/archive/PORTABLE_MAC_LINUX_CI_BUILDS_PLAN.md). Detail in Active Work.
 
 ## Active Work
 
@@ -64,7 +64,7 @@ be archived.
     run `python -m guiskindose --mode gui --native`, load the example RDSR, run a calculation, and confirm the
     3D views draw; also confirm a WebView2 below 121 is refused with the install message.
 - [ ] **Portable desktop app (PyInstaller)** — Phase 1 partial (the Light/Full editions, the pywebview floor, the Light PNG gate, the WebView2 registry pre-check, the preview proof, the packaging note, the Windows edition matrix, the PNG timing, the Unix pipe-wrapper code, the macOS/Linux CI workflow jobs, frozen Full `--png-check` on macOS and Linux (run [42339804464](https://github.com/kgrizz-git/GUISkinDose/actions/runs/42339804464), 2026-11-07), and Developer ID signed, notarized macOS Light/Full arm64 and Full x64 zips from `portable-macos-release.yml` (run [42653026211](https://github.com/kgrizz-git/GUISkinDose/actions/runs/42653026211), 2026-11-09) are in; the Linux air-gapped library proof, the manual offline PNG check, and the clean-VM checks remain):
-  [PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md). Archived execution plans:
+  [PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md). Store/winget/hospital IT: plan § Future distribution channels. Archived execution plans:
   [archive/PORTABLE_BROWSER_WRAPPER_PLAN.md](plans/archive/PORTABLE_BROWSER_WRAPPER_PLAN.md),
   [archive/PORTABLE_MAC_LINUX_CI_BUILDS_PLAN.md](plans/archive/PORTABLE_MAC_LINUX_CI_BUILDS_PLAN.md). Light is a small phantom set with no PNG export
   and no bundled browser. Full is the clinical library plus Chromium for offline Kaleido PNG
