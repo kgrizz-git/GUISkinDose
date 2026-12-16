@@ -72,7 +72,6 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | numpy-stl | 4.1.4 | BSD-3-Clause | Homepage, https://github.com/WoLpH/numpy-stl/ |
 | openpyxl | 3.1.5 | MIT | https://openpyxl.readthedocs.io |
 | opentelemetry-api | 1.45.2 | Apache-2.0 | Homepage, https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api |
-| orjson | 3.11.9 | Apache-2.0, MIT | changelog, https://github.com/ijl/orjson/blob/master/CHANGELOG.md |
 | packageurl-python | 0.17.6 | MIT | https://github.com/package-url/packageurl-python |
 | packaging | 26.3 | Apache-2.0, BSD-2-Clause | Documentation, https://packaging.pypa.io/ |
 | pandas | 3.1.1 | BSD-3-Clause | homepage, https://pandas.pydata.org |

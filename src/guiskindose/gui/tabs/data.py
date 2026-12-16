@@ -144,7 +144,7 @@ def _refresh_raw_table(raw_data_table: ui.table) -> None:
         for column in ordered
     ]
     # JSON-safe coercion: the RAW frame carries pydicom natives (DSfloat, ...)
-    # and numpy scalars that crash orjson socket serialization otherwise.
+    # and numpy scalars that crash JSON socket serialization otherwise.
     raw_data_table.rows = to_json_safe_records(dataframe)
     raw_data_table.update()
 

@@ -182,16 +182,16 @@ _UINT64_MAX = 2**64 - 1
 
 
 def _bounded_int(value: int) -> int | str:
-    """Keep ints orjson can represent (signed/unsigned 64-bit); oversized values become text."""
+    """Keep ints the JSON serializer can represent (signed/unsigned 64-bit); oversized values become text."""
     if _INT64_MIN <= value <= _UINT64_MAX:
         return value
     return str(value)
 
 
 def _json_safe_value(value: object) -> object:
-    """Coerce one table cell to an orjson-serializable scalar.
+    """Coerce one table cell to a JSON-serializable scalar.
 
-    NiceGUI tables serialize rows with orjson, which rejects non-native
+    NiceGUI tables serialize rows with meteorjson (an orjson-compatible fork), which rejects non-native
     scalars that pandas happily carries (pydicom ``DSfloat``/``DSdecimal``/
     ``PersonName``, numpy scalars, ``pd.NA``/``NaT``, ``bytes``, ...).
     Numbers stay numbers so sortable columns keep sorting; anything else
@@ -204,8 +204,8 @@ def _json_safe_value(value: object) -> object:
     if isinstance(value, int):
         return _bounded_int(int(value))
     if isinstance(value, float):
-        # Normalizes float subclasses orjson rejects (e.g. DSfloat).
-        # NaN passes through; orjson renders it as null.
+        # Normalizes float subclasses the serializer rejects (e.g. DSfloat).
+        # NaN passes through; meteorjson renders it as null.
         return float(value)
     if isinstance(value, str):
         return str(value)
@@ -219,7 +219,7 @@ def _json_safe_value(value: object) -> object:
         except (ArithmeticError, TypeError, ValueError):
             return str(value)
     if isinstance(value, datetime.datetime | datetime.date | datetime.time):
-        # orjson serializes only the exact builtin types; subclasses such as
+        # The serializer handles only the exact builtin types; subclasses such as
         # pd.Timestamp go through isoformat instead.
         if type(value) in (datetime.datetime, datetime.date, datetime.time):
             return value
@@ -244,7 +244,7 @@ def _json_safe_value(value: object) -> object:
 
 
 def to_json_safe_records(dataframe: pd.DataFrame) -> list[dict[str, object]]:
-    """Convert a DataFrame to orjson-serializable row dicts for NiceGUI tables.
+    """Convert a DataFrame to JSON-serializable row dicts for NiceGUI tables.
 
     Use at the GUI boundary instead of ``DataFrame.to_dict("records")`` when
     the frame may carry pydicom natives or numpy scalars (e.g. the RAW
