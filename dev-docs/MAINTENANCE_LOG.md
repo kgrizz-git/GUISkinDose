@@ -8,6 +8,12 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **NiceGUI 4.2.0 for three orjson advisories** (2026-12-15) — the scheduled `static-analysis` audit
+  failed on orjson 3.11.9 (PYSEC-2026-4403 / PYSEC-2026-4405 / PYSEC-2026-4406), pulled only through
+  `nicegui 4.0.0` in the `gui`/`gui-native` extras. All three advisories affect orjson through 3.13.0
+  with no upstream fix. `gui`/`gui-native` now require `nicegui>=4.2.0,<5`; the lock moves NiceGUI
+  4.0.0 → 4.2.0, swaps orjson → `meteorjson 3.13.0` (Trail of Bits' drop-in fork, maintained through
+  May 2027), and regenerated `THIRD_PARTY_NOTICES.md`. `uv audit`, non-GUI tests, and GUI tests pass.
 - **Portable plan: Store/winget / hospital IT** (2026-12-07) — `PORTABLE_APP_PLAN.md` links
   Microsoft Store MSIX, winget, and hospital allow-list context to `WINDOWS_CODE_SIGNING.md`;
   cross-links from the packaging research note. Follow-up: maintainer hospital Store anecdote
