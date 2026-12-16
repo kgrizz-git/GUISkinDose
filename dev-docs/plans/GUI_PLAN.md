@@ -41,7 +41,7 @@ python -m guiskindose --mode headless|gui [--file-path PATH] [--settings PATH] [
 
 Location: `src/guiskindose/gui/app.py`. Default URL: http://localhost:8765.
 
-Runs on **NiceGUI 4.0** (`nicegui>=4.0.0,<5`). Browser mode needs Chrome or Edge 121+ or Safari 17.2+
+Runs on **NiceGUI 4.2** (`nicegui>=4.2.0,<5`). Browser mode needs Chrome or Edge 121+ or Safari 17.2+
 (WebKit). `--native` on macOS needs macOS 14.2+ (Safari 17.2 WebKit); on Windows it needs WebView2/Edge 121+
 and the launch pre-check refuses an older runtime.
 

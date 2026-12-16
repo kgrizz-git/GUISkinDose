@@ -10,8 +10,9 @@ import pytest
 from pydicom.valuerep import DSdecimal
 
 pytest.importorskip("nicegui")
+pytest.importorskip("meteorjson")
 
-import orjson
+import meteorjson
 from nicegui import ui
 
 from guiskindose.export import failure_guidance as fg
@@ -91,10 +92,10 @@ def test_refresh_raw_table_with_exam_column() -> None:
 
 
 def test_refresh_raw_table_pydicom_native_rows_serialize() -> None:
-    """Boundary regression: RAW pydicom natives must reach the table orjson-safe.
+    """Boundary regression: RAW pydicom natives must reach the table JSON-safe.
 
     Reverting ``data.py`` to bare ``to_dict("records")`` must fail this test:
-    the socket emit serializes ``table.rows`` with orjson. Note ``DSdecimal``
+    the socket emit serializes ``table.rows`` with meteorjson. Note ``DSdecimal``
     (not ``DSfloat``): ``to_dict`` self-converts float subclasses to plain
     floats, while ``DSdecimal``/``PersonName``/``Timestamp`` survive as exotic
     instances; production frames additionally carry nested ``DSfloat`` tuples
@@ -107,7 +108,7 @@ def test_refresh_raw_table_pydicom_native_rows_serialize() -> None:
     table = MagicMock()
     data_tab._refresh_raw_table(table)
     assert len(table.rows) == 1
-    orjson.dumps(table.rows)  # what the socket emit does; must not raise
+    meteorjson.dumps(table.rows)  # what the socket emit does; must not raise
     assert table.rows[0]["dose"] == 12.5
     cast(MagicMock, table.update).assert_called()
 

@@ -19,6 +19,13 @@ That keeps SemVer and contributor history organized.
 
 ## [Unreleased]
 
+### Security
+
+- **NiceGUI 4.2.0** (2026-12-15) — replaces `orjson 3.11.9` with `meteorjson 3.13.0` and clears
+  PYSEC-2026-4403, PYSEC-2026-4405, and PYSEC-2026-4406 (orjson hash collisions, released-memoryview
+  use-after-free, and compact-serializer out-of-bounds write), which had no fixed orjson release. The
+  `gui` and `gui-native` extras now require `nicegui>=4.2.0,<5`. Dose calculation is unchanged.
+
 ## [1.2.0] - 2026-12-05
 
 Minor release: unsigned **Windows and Linux Light** portable zips attach to draft GitHub Releases before publish, and tabular re-parse correctly keeps per-exam offsets and coordinate flags when collapsing multi-study sheets to a single study.

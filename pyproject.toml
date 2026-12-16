@@ -40,8 +40,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-gui = ["nicegui>=4.0.0,<5", "itsdangerous>=2.1.2,<3", "pytest-asyncio>=1.3.0"]
-gui-native = ["nicegui>=4.0.0,<5", "itsdangerous>=2.1.2,<3", "pywebview>=6.1", "pytest-asyncio>=1.3.0"]
+gui = ["nicegui>=4.2.0,<5", "itsdangerous>=2.1.2,<3", "pytest-asyncio>=1.3.0"]
+gui-native = ["nicegui>=4.2.0,<5", "itsdangerous>=2.1.2,<3", "pywebview>=6.1", "pytest-asyncio>=1.3.0"]
 # Rich report export backends (PDF via reportlab, DOCX via python-docx) are now
 # core dependencies so exports work out of the box. This extra is retained as a
 # no-op alias so existing `pip install guiskindose[export]` commands still work.

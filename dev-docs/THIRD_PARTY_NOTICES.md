@@ -7,7 +7,7 @@ static-analysis environment (`dev` + `gui` extras):
 uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices
 ```
 
-Regenerate with `uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices` (last updated: 2026-12-05).
+Regenerate with `uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices` (last updated: 2026-12-15).
 
 Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIANCE.md`](LICENSE_COMPLIANCE.md).
 
@@ -61,17 +61,17 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | markdown2 | 2.5.5 | MIT | https://github.com/trentm/python-markdown2 |
 | MarkupSafe | 3.0.3 | BSD-3-Clause | Donate, https://palletsprojects.com/donate |
 | mdurl | 0.1.2 | MIT | Homepage, https://github.com/executablebooks/mdurl |
+| meteorjson | 3.13.0 | Apache-2.0, MIT | changelog, https://github.com/trailofbits/meteorjson/blob/main/CHANGELOG.md |
 | msgpack | 1.2.4 | Apache-2.0 | Homepage, https://msgpack.org/ |
 | multidict | 6.9.1 | Apache-2.0 | https://github.com/aio-libs/multidict |
 | narwhals | 2.22.1 | MIT | Homepage, https://github.com/narwhals-dev/narwhals |
-| nicegui | 4.0.0 | MIT | Changelog, https://github.com/zauberzeug/nicegui/releases |
+| nicegui | 4.2.0 | MIT | Changelog, https://github.com/zauberzeug/nicegui/releases |
 | nodeenv | 1.10.0 | BSD-3-Clause | https://github.com/ekalinin/nodeenv |
 | nodejs-wheel-binaries | 24.16.0 | MIT | repository, https://github.com/njzjz/nodejs-wheel |
 | numpy | 2.4.6 | BSD-3-Clause, 0BSD, MIT, Zlib, CC0-1.0 | homepage, https://numpy.org |
 | numpy-stl | 4.1.4 | BSD-3-Clause | Homepage, https://github.com/WoLpH/numpy-stl/ |
 | openpyxl | 3.1.5 | MIT | https://openpyxl.readthedocs.io |
 | opentelemetry-api | 1.45.2 | Apache-2.0 | Homepage, https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api |
-| orjson | 3.11.9 | Apache-2.0, MIT | changelog, https://github.com/ijl/orjson/blob/master/CHANGELOG.md |
 | packageurl-python | 0.17.6 | MIT | https://github.com/package-url/packageurl-python |
 | packaging | 26.3 | Apache-2.0, BSD-2-Clause | Documentation, https://packaging.pypa.io/ |
 | pandas | 3.1.1 | BSD-3-Clause | homepage, https://pandas.pydata.org |
