@@ -1,194 +1,284 @@
 # Expanded functional tests and built-app CI
 
 _Status: active (branch `feature/expanded-tests-and-built-app-ci`)._
-_Created: 2026-12-21._
+_Created: 2026-12-21. Revised after helium + savant plan review._
 
 ## Goal
 
 Close the gaps between what the test suite exercises and what users actually run, and prove the
 built artifacts (wheel, sdist, portable app bundles) work in the workflows that produce them.
 
-The plan covers every worthwhile proposal raised in the 2026-12-21 review by the Antigravity
-(`helium`) and OpenCode (`savant`) planning agents plus the orchestrator. Items that are
-impractical for PR CI or duplicate existing coverage are listed as explicit non-goals.
+This plan combines the 2026-12-21 ideas from the orchestrator, the Antigravity (`helium`) planning
+agent, and the OpenCode (`savant`) planning agent. Items that are impractical for PR CI,
+duplicate existing coverage, or conflict with repo policy are explicit non-goals.
 
 ## Current state (verified 2026-12-21)
 
 - `tests/` has ~200 unit/GUI/CLI files; `tests/unittests/test_cli_end_to_end.py` runs real
-  subprocess CLI calls on bundled examples; `tests/gui/` uses NiceGUI's simulated `User` fixture.
-- `tests/unittests/test_packaging.py` inspects wheel/sdist **file lists** only.
-- `scripts/verify_distribution.py` already builds a wheel, installs it into a hermetic venv, and
-  proves checkout-vs-installed numeric parity, table hashes, CWD DB isolation, and path-leak
-  checks. **No workflow invokes it.**
-- `.github/workflows/release.yml` runs `uv build`, scans `dist/` with grype, and publishes to
-  PyPI without installing or running the artifacts.
-- `.github/workflows/portable-spike.yml` builds Light/Full on Windows, macOS arm64, and Linux,
-  and runs unfrozen + frozen `--self-check`, Full `--png-check`, network-block probe, and
-  Windows/macOS native GUI launch smoke.
-- Release portable workflows have gaps:
-  - `portable-macos-release.yml`: macOS Full (arm64 and Intel) runs only `--png-check`, never
-    `--self-check` (Light arm64 does run `--self-check`). Neither edition runs the native GUI
-    launch smoke.
-  - `portable-windows-linux-release.yml`: Windows and Linux Light run frozen `--self-check` but
-    no native/loopback GUI launch smoke.
-- `playwright` / `pytest-playwright` are dev dependencies but zero tests use a real browser.
-- Plot modes (`plot_setup`, `plot_event`, `plot_procedure`, `plot_dosemap`) are exercised only by
-  manual tests/notebooks and scattered unit tests; no full `main()`/CLI end-to-end coverage.
-- GUI tests run only on `ubuntu-latest`; no Windows/macOS GUI test runs.
-- Only `siemens_axiom_artis.dcm` and `siemens_axiom_example_procedure.dcm` are run end-to-end;
-  the Philips example RDSRs and `fake_scanner.dcm` are not.
+  subprocess `python -m guiskindose` calls on `siemens_axiom_artis.dcm` and tabular fixtures.
+- `tests/gui/` uses NiceGUI's simulated `User` fixture (`gui-smoke` on Ubuntu; combined coverage
+  in `coverage-pr`); Windows/macOS never run GUI tests. No test uses Playwright.
+- RDSR example coverage beyond the CLI: `philips_allura_clarity_u104.dcm` runs in
+  `tests/unittests/test_multi_exam.py` (`analyze_multiple_input_files`), `fake_scanner.dcm` in
+  `tests/unittests/test_equipment_capture_replay.py` (`analyze_input_file` + `analyze_data`); only
+  `philips_allura_clarity_u601.dcm` has no full run. CLI subprocess E2E does not cover the Philips
+  or fake-scanner files.
+- `tests/unittests/test_packaging.py` inspects wheel/sdist **file lists** only; its docstring says
+  sdist install is out of scope.
+- `scripts/verify_distribution.py` builds a wheel, installs it into a hermetic venv
+  (`tmp/dist-proof/venv`), and proves checkout-vs-installed parity, table hashes, CWD DB isolation,
+  and path-leak checks. **No workflow invokes it.** It requires `tests/manual_tests/corrections.db`
+  as the explicit-mode fixture; that path is gitignored and absent from clean checkouts. The script
+  resolves the proof venv's `Scripts/` (not `.venv/Scripts`) on Windows.
+- `.github/workflows/release.yml` runs `uv build`, grype, and publishes to PyPI in one
+  `id-token: write` job without installing or executing the artifacts. Release runs on
+  `ubuntu-latest` with Python 3.12.
+- `.github/workflows/portable-spike.yml`: Windows/Linux/macOS arm64 build Light/Full, run unfrozen
+  + frozen `--self-check`, Full `--png-check` with bundled Chromium, network-block probe
+  (Windows/Linux only; macOS records `skipped`), and Native GUI launch smoke on Windows/macOS.
+- Release portable workflows:
+  - `portable-macos-release.yml`: Light arm64 runs `--self-check` (asserts only `passed`/`frozen`);
+    Full (arm64 and Intel) runs only `--png-check`; no edition/GUI launch smoke on any release
+    artifact. No unfrozen self-check baseline exists in this workflow; golden PSD is checked
+    internally by `selfcheck.py` against `GOLDEN_PSD_MGY`.
+  - `portable-windows-linux-release.yml`: Windows/Linux Light run frozen `--self-check`; no GUI
+    launch check. `ci_attach_github_release.sh` uploads without `--clobber`, so release smoke must
+    run before attach.
+- `tests/unittests/test_portable_macos_release_workflow.py` asserts macOS release step order and
+  forbids inline `${{ }}` in `run:` blocks. `tests/unittests/test_ci_scanner_security_policy.py`
+  slices `ci.yml` jobs by adjacent job names. `ci-issue-notify`/`ci-issue-close` maintain explicit
+  `needs:` lists and failure summaries.
+- Plot modes: `settings.mode` allows `calculate_dose`, `plot_setup`, `plot_event`,
+  `plot_procedure`; `plot_dosemap` is the boolean `settings.plot.plot_dosemap` under
+  `calculate_dose`. For plot modes `calculate_dose()` returns `(None, None, None)`; `analyze_data`
+  raises for `dict`/`json` output when output is `None`; geometry plots are rendered for side effect
+  and not returned. `plot_dosemap` with `dict` output skips the dose-map plot. These modes have no
+  automated end-to-end coverage.
+- NiceGUI server: `run_gui()` always auto-opens the browser in browser mode, generates the launch
+  token internally, and blocks in `ui.run`; only `/` is an HTTP page (help markdown is read from
+  disk), and static assets live under the `register_gui_static_files()` route. Every non-root HTTP
+  request needs the token-derived session cookie (`gui/loopback_security.py`).
+- `playwright` / `pytest-playwright` are in `[dev]`; per `dev-docs/AGENT_PLAYBOOK.md` Playwright is
+  for explicit visual verification only and must not enter the routine CI loop. `ci.yml` has a
+  weekly schedule (no nightly workflow); its `coverage-pr` comment still claims Playwright tests run
+  (stale). `matrix-prep`: PRs run Ubuntu + Windows 3.14; `main` pushes run Ubuntu 3.11–3.14 +
+  Windows 3.14; macOS only on schedule/dispatch.
 
 ## Scope and work chunks
 
-Each chunk is a reviewable, committable unit: tests/scripts for the chunk, workflow wiring where
-stated, and doc updates. Run `python scripts/check_doc_freshness.py`, the relevant pytest suites,
-`ruff`, and `basedpyright`/complexity checks for every chunk that touches Python.
+Each chunk is a reviewable, committable unit with tests/scripts and doc updates. Run
+`python scripts/check_doc_freshness.py`, relevant pytest suites, `ruff`, `basedpyright`, complexity
+and file-size checks for every chunk that touches Python. Update workflow guard tests in the same
+commit as workflow edits.
 
 ### Chunk 1 — Distribution proof and clean-install CLI smoke
 
-Goal: every CI/release build of the Python distributions installs and runs the artifact in a clean
-environment.
-
-1. **Wire `scripts/verify_distribution.py --skip-build` into CI.**
+1. **Make `scripts/verify_distribution.py` self-contained for CI.**
+   - Replace the hard dependency on gitignored `tests/manual_tests/corrections.db` with a
+     generated legacy SQLite fixture built under `tmp/dist-proof/` from the packaged correction
+     tables (mirror `_legacy_db` in `tests/unittests/test_correction_data_provider.py`: create
+     `hvl_combined`, `correction_medium_and_backscatter`,
+     `correction_table_and_pad_attenuation`, and `device_info` from the package's CSV tables).
+     Keep an optional `--legacy-db PATH` override for local real-DB checks; never commit the DB.
+   - Add pure-helper unit tests (new `tests/unittests/test_verify_distribution.py`, or extend an
+     existing script test) for fixture creation, path sanitization/leak detection, and failure
+     reporting. Keep output free of absolute paths.
+2. **Wire distribution proof into CI and release.**
    - `.github/workflows/ci.yml` `build` job: after `uv build`, run
      `uv run --no-sync python scripts/verify_distribution.py --skip-build` on Ubuntu and Windows
-     (the script already resolves `.venv/Scripts` on Windows). Confirm the hermetic venv install
-     source works in CI (index/network allowed; no `--quick`).
-   - `.github/workflows/release.yml`: after `uv build` and before PyPI publish, run the same proof
-     using the already-built `dist/` artifacts.
-   - Keep parity direct-comparison (no new hardcoded goldens) and privacy: pass/fail output only
-     counts, booleans, and repo-relative paths.
-2. **Add sdist + console-script smoke** (extends the same gap; may be a new small script or a
-   flag on `verify_distribution.py`).
-   - In fresh hermetic venvs from the built `dist/*.whl` and `dist/*.tar.gz` (sdist install also
-     proves the sdist is complete and buildable), run `guiskindose --help` and one
-     `guiskindose` CLI calculation on a bundled example RDSR with a temp settings JSON, asserting
-     a finite positive PSD and no absolute path leakage in stdout/stderr.
-   - Assert the console script exists at `bin/guiskindose` (`Scripts/guiskindose.exe` on Windows)
-     and that the installed package imports from the venv (not the checkout).
-   - Add focused unit tests for any new script helper functions (stdlib-only helpers, injected
-     runner, no network in unit tests).
-   - Run the smoke in the `build` matrix on Ubuntu + Windows, and in `release.yml` before publish.
+     only (explicit `if:` excluding the scheduled macOS matrix cells). Confirm hermetic venv
+     resolution works in CI (network/uv cache allowed; no `--quick`). Measure added time and raise
+     the 30-minute build timeout if needed.
+   - `.github/workflows/release.yml`: **split the single release job** into a no-OIDC
+     build/verify job (checkout, commit-on-main check, setup, privacy gates, `uv build`, grype,
+     distribution proof, clean-install smoke, upload `dist/` artifact) and a dependent publish job
+     that alone has `id-token: write`, downloads `dist/`, and publishes via Trusted Publishing.
+     Do not install or build untrusted sdist/dependency code in the OIDC job. Update
+     `PUBLISHING.md` / `dev-docs/RELEASES_AND_DISTRIBUTION.md` if job names or flow change.
+3. **Clean-venv wheel + sdist + console-script smoke.**
+   - Add a small script or flag (prefer extending `verify_distribution.py` or a sibling
+     `scripts/smoke_dist_cli.py`) that creates fresh hermetic venvs from `dist/*.whl` and
+     `dist/*.tar.gz` (sdist install triggers PEP 517 backend resolution: needs network or uv cache;
+     budget ~30–60 s and a bounded timeout), verifies the import resolves inside the venv, runs the
+     installed `guiskindose` console script (`.venv/Scripts/guiskindose.exe` on Windows) and
+     `python -m guiskindose --help`, and one CLI calculation on a bundled example with a temp
+     settings JSON. Assert finite positive PSD and no absolute path leakage.
+   - Optionally install `guiskindose[gui]` in an Ubuntu-only leg and import `guiskindose.gui.app`
+     so the common user extra is proven (skip on Windows/macOS if runtime cost is too high).
+   - Add the smoke to the `ci.yml` build job (Ubuntu + Windows) and to the release verify job
+     before publish. Update `test_packaging.py`'s "sdist install out of scope" docstring.
 
-### Chunk 2 — Portable release verification parity
+### Chunk 2 — Portable release verification parity and GUI launch checks
 
-Goal: the signed/zipped release artifacts run the same verifications as the spike builds.
-
-1. **macOS Full `--self-check`.**
-   - In `.github/workflows/portable-macos-release.yml` run the frozen `--self-check` for Full on
-     both `sign-macos` (`matrix.edition == 'full'`) and `macos-intel-full`, on the expanded
-     stapled app (reuse the existing Light step pattern and report assertions: `passed`, `frozen`,
-     edition `full`, `png_export_available`, browser present, golden PSD parity).
-2. **Release native/loopback GUI launch smoke.**
-   - Extract the proven native launch smoke from `.github/workflows/portable-spike.yml` into a
-     reusable script under `packaging/portable/` (POSIX) and a PowerShell counterpart for Windows,
-     or parameterize an existing script, so release workflows and spike call one implementation.
-   - Add the smoke to `portable-windows-linux-release.yml` (Windows native window child/process
-     check; Linux loopback listen check with `NATIVE_GUI=false`) and to
-     `portable-macos-release.yml` (arm64 Light/Full and Intel Full) after unzip/expansion of the
-     final release artifact.
-   - Must not log paths or tokens; redact any launch token; clean up child processes on timeout.
-   - Cover new helper scripts with unit tests (mirroring `test_portable_selfcheck.py` style).
-3. **Frozen GUI server check (`--gui-check`)** (optional stretch within this chunk; do it if it
-   can be made reliable headless).
-   - Add a frozen `--gui-check <dir>` mode to `packaging/portable/entry.py` that starts the
-     browser-mode NiceGUI server on an ephemeral loopback port without auto-opening a browser, GETs
-     `/` plus one static asset and one help page over HTTP, and shuts down cleanly, writing a
-     small value-free report.
-   - Run it in `portable-spike.yml` and release workflows after `--self-check`. Keep the existing
-     native launch smoke separate.
+1. **macOS Full `--self-check` parity.**
+   - In `.github/workflows/portable-macos-release.yml`, run frozen `--self-check` for Full on both
+     the arm64 matrix job and `macos-intel-full` against the stapled/expanded app (before upload),
+     using env vars rather than inline `${{ }}` in `run:` blocks (existing guard test).
+   - Assert report fields explicitly: `passed`, `frozen`, `package_data.certifi_ca_bundle`,
+     `edition.edition == "full"`, `edition.png_export_available == true`,
+     `edition.bundled_browser_present == true`, `edition.non_starter_mesh == "loads"`. Golden PSD
+     parity relies on `selfcheck.py`'s internal `GOLDEN_PSD_MGY` check (no unfrozen baseline step is
+     added). Strengthen the existing Light assertions in the same workflow to check
+     `edition.edition == "light"`, `png_export_available == false`,
+     `bundled_browser_present == false`, and `certifi_ca_bundle == true`.
+2. **Reusable GUI launch smoke for release artifacts.**
+   - Extract the proven smoke from `portable-spike.yml` into reusable helpers under
+     `packaging/portable/` (POSIX shell + Windows PowerShell or a small Python driver):
+     parameterize native-window-child vs browser-mode loopback assertions; use an ephemeral/preferred
+     free port rather than a hardcoded `8765` where feasible; redact `token=` in any captured output
+     (match `redact_launch_token` in `entry.py`) and never upload raw console logs; always terminate
+     child processes on timeout.
+   - Run the smoke in `portable-windows-linux-release.yml` on the unzipped final artifact before
+     `ci_attach_github_release.sh`: Windows native-window smoke; Linux **browser-mode loopback**
+     smoke with `BROWSER` pointed at a no-op (or `--gui-check` below) because Linux has no native
+     launch check and a headless `xdg-open` can hang (`NATIVE_GUI` in the workflow is only a summary
+     label; `entry.py` selects native mode by platform). On `portable-macos-release.yml`, run the
+     established native smoke for arm64 Light/Full and Intel Full before upload/attach.
+   - Keep `portable-spike.yml` working (call the extracted helpers or stay equivalent). Add unit
+     tests for any new Python helper (token redaction, port/process handling).
+3. **Shared headless GUI server seam + frozen `--gui-check`.**
+   - First add a tested seam in `src/guiskindose/gui/app.py`: server startup that can disable
+     browser auto-open (`open_browser=False`), exposes the bound loopback port and launch token to
+     the caller (never logged), and supports explicit shutdown (NiceGUI `app.shutdown()` / server
+     stop) without relying on disconnect-idle shutdown (plain HTTP GETs do not hold sockets).
+     `run_gui()` uses the same seam.
+   - Add `packaging/portable/guicheck.py`: starts the GUI headless on an ephemeral port, uses the
+     launch token to bootstrap a session cookie, GETs `/` and one static asset from
+     `register_gui_static_files()` with the cookie, asserts unauthenticated requests are rejected
+     (403), writes a value-free report, and shuts down cleanly. Do **not** assert an HTTP help
+     page (help markdown is read from disk; package-data self-check already covers it).
+   - Wire `--gui-check <dir>` into `entry.py` (`_HEADLESS_FLAGS`, CLI docstring), add `guicheck` to
+     `guiskindose.spec` `hiddenimports`, and extend `tests/unittests/test_portable_entry.py` for
+     missing/blank dir handling/dispatch plus unit tests for `guicheck` helpers.
+   - Run `--gui-check` in `portable-spike.yml` and release workflows after `--self-check` (gives
+     Linux and all editions a headless GUI proof). Keep the native launch smoke separate.
 
 ### Chunk 3 — Functional end-to-end test breadth
-
-Goal: exercise real user paths beyond the current CLI slice.
 
 1. **CLI export format E2E** (`tests/unittests/test_cli_end_to_end.py`): subprocess
    `--export-format` runs for `pdf`, `docx`, `xlsx`, `html` on a bundled example. Assert the file
    exists, is non-empty, parses (`zipfile`/readers or magic bytes), and contains no local path
-   strings. Keep `xlsx`/`html` existing coverage intact.
-2. **All bundled RDSR examples through the CLI** (parameterized smoke): every shipped
-   `src/guiskindose/example_data/RDSR/*.dcm` completes with a finite/expected PSD; for
-   `fake_scanner.dcm` assert the documented warning/fallback rather than treating it as a normal
-   case. No new fixtures.
-3. **Full NiceGUI `User` flow** (`tests/gui/`): load the bundled example → run calculation →
-   assert Results shows a PSD/result state → export path produces an output in `tmp_path` (or the
-   test's temp area). Follow existing GUI test timing/retry conventions and `expected_gui_errors`
-   expectations; no real browser.
-4. **Human-mesh `calculate_dose` smoke** (non-GUI unittest): `main()` with `phantom.model =
-   "human"` for `hudfrid` and one `*_arms_down` mesh, plus directional habitus scaling
-   (`scale_lat`/`scale_ap`/`scale_lon`) changing geometry, asserting finite PSD and expected mesh
-   resolution. Use a fast bundled RDSR/settings.
-5. **Plot modes end-to-end**: drive `main()`/`analyze_data()` in `plot_setup`, `plot_event`,
-   `plot_procedure`, and `plot_dosemap` (where supported without browser) with `output_format` dict;
-   assert figure/trace/slider structure, `plot_setup` performs no dose calculation, and Plotly
-   config keeps cloud sharing off.
+   strings. Keep existing `xlsx`/`html` helper tests intact.
+2. **All bundled RDSR examples through the CLI** (parameterized smoke): add a per-file expectation
+   table rather than a naive positive-PSD assertion. Verified read-only with `settings_example.json`,
+   cylinder phantom, default offsets on 2026-12-21: `siemens_axiom_artis.dcm` (known golden),
+   `siemens_axiom_example_procedure.dcm` (self-check golden), `philips_allura_clarity_u601.dcm`
+   PSD ≈ 1.09405 with k_tab fallback on all events, `fake_scanner.dcm` PSD ≈ 1.302021 with k_tab
+   fallback on all events, `philips_allura_clarity_u104.dcm` PSD 0.0 because all events miss the
+   patient. Assert finite non-negative PSD, per-file expected statuses/warnings/counts (and exact
+   golden where meaningful); document that `u104` zero PSD is expected geometry-miss behavior, not
+   a failure. No new fixtures.
+3. **Full NiceGUI `User` flow** (`tests/gui/`): load the bundled example (reuse
+   `_load_philips_example` in `test_gui_flows.py` or a Siemens example), run calculation, assert
+   Results shows a PSD/result state, then exercise the Export tab with download/save captured by
+   monkeypatching `ui.download` or the native save path (see `tests/gui/test_export_tab_coverage.py`)
+   to assert an output is produced in a temp dir/named temp file. Follow existing GUI timing/retry
+   conventions and expected error handling. Keep runtime bounded (~10–20 s); it runs in `gui-smoke`
+   and `coverage-pr` with the rest of `tests/gui/`.
+4. **Human-mesh `calculate_dose` smoke** (non-GUI unittest): `main()` with
+   `phantom.model = "human"` for `hudfrid` and one `*_arms_down` mesh, plus directional habitus
+   scaling (`scale_lat`/`scale_ap`/`scale_lon`) changing geometry; assert finite PSD, expected mesh
+   resolution, and scaling behavior. Use a fast bundled RDSR/settings; keep under ~15 s; mark `slow`
+   only if it cannot stay fast enough for PR CI (document runtime in the test or plan progress log).
+5. **Plot-mode tests with the real contracts**: test `plot_setup`, `plot_event`, and
+   `plot_procedure` through `main()`/`analyze_data()` with the plot/save function monkeypatched to
+   capture the `go.Figure` passed to geometry plotting (since plot figures are side-effect rendered
+   and not returned), asserting figure/trace/slider structure, `output is None` for plot modes,
+   the expected `RuntimeError` for `dict`/`json` output with `None` result, and Plotly config keeps
+   cloud sharing off. For dose-map plotting, test `calculate_dose` with
+   `settings.plot.plot_dosemap = True` (including that `dict` output skips creating a dose-map plot)
+   rather than treating `plot_dosemap` as a mode. Do not assert "calculate_dose was not called"
+   (it is always called by `analyze_data`).
 
-### Chunk 4 — Cross-OS GUI and real-browser smoke
+### Chunk 4 — Cross-OS GUI and opt-in real-browser smoke
 
-Goal: catch OS-specific GUI/path failures and real JS/WebSocket/static-asset breakage.
+1. **Live HTTP server asset smoke** (non-frozen test, using the Chunk 2 seam): start the GUI in
+   browser mode on an ephemeral loopback port, fetch `/` with the launch token/cookie, fetch a
+   shipped static icon/font under the static route and assert 200 + expected content type/body
+   marker, assert unauthenticated `/` is rejected, then shut down. Do not fetch help pages over
+   HTTP. Verify loopback token/Host/Origin behavior is unchanged.
+2. **Cross-OS GUI subset**: run a prerequisite local/CI-measured spike of a fast subset on
+   Windows and macOS, record results in this plan, then add a lightweight `gui-cross-os` job in
+   `ci.yml` (own `uv sync --extra dev --extra gui --locked`, `needs: [schedule-gate,
+   privacy-gates]`, `if:` schedule-gate true). Windows runs on PR + main + schedule/dispatch;
+   macOS only on schedule/dispatch (preserve `matrix-prep` billing policy; do not add macOS to
+   PR/main). Suggested explicit list: `tests/gui/test_gui_smoke.py`,
+   `tests/gui/test_gui_helpers.py`, `tests/gui/test_export_open_path.py`,
+   `tests/gui/test_save_dialog_errors.py`, `tests/unittests/test_path_safety.py`, plus
+   `tests/gui/test_webview2_check.py` on Windows only (macOS only has the non-applicable branch).
+   Add the job to `ci-issue-notify`/`ci-issue-close` `needs:` lists and failure summary
+   (`test_ci_scanner_security_policy.py` slicing: avoid placing PR-gated jobs between `sonar-scan`
+   and `gitleaks`, or update that test accordingly). Update the `ci.yml` header DAG comment.
+3. **Opt-in browser smoke (Playwright)**: honor `dev-docs/AGENT_PLAYBOOK.md` — do **not** add
+   Playwright to routine pre-commit/CI (`ci.yml`, `gui-smoke`, `coverage-pr`, or the weekly
+   schedule). Add an explicitly opt-in manual smoke (pytest marker/script or a
+   `workflow_dispatch`-only job clearly outside required PR/scheduled checks) that starts the
+   server via the seam on loopback, opens it with headless Chromium using plain Playwright API
+   (browser binaries are not installed by `ci.yml`), waits for initial UI, exercises onboarding /
+   example load (and calculate if reliable), and asserts no page/console errors. If scheduling it
+   is later desired, amend `AGENT_PLAYBOOK.md` first with maintainer approval and record the
+   decision; if flaky, keep the smoke manual-only and record the decision here.
 
-1. **Live HTTP server asset smoke** (non-frozen test): start the GUI in browser mode on an
-   ephemeral loopback port (no auto-open), fetch `/`, a shipped static icon/font, and a help page,
-   assert 200 and expected content type/body marker, then shut down. Verify loopback token
-   behavior is not weakened.
-2. **Cross-OS GUI subset**: add a Windows GUI smoke job/step (PR + main) and macOS run (main +
-   schedule/dispatch per existing macOS billing policy) running a fast subset such as
-   `tests/gui/test_gui_smoke.py`, `test_gui_webview2_check.py` (Windows-focused),
-   `test_gui_helpers.py`, and platform-sensitive IO/path tests. Do not add the full GUI suite to
-   every matrix cell.
-3. **Playwright real-browser smoke** (nightly or opt-in workflow, never `coverage-pr`/`gui-smoke`):
-   start the server on loopback, open it with headless Chromium, wait for initial UI, exercise
-   onboarding/example load (and calculate if reliable), assert no console/page errors. Add
-   `playwright install chromium` caching and bounded timeouts; keep it out of required PR checks.
-   If this proves flaky, record the decision and keep the smoke manual-only.
+### Chunk 5 — Documentation, tracking, and harness bookkeeping
 
-### Chunk 5 — Documentation, changelog, and harness records
-
-- Update `dev-docs/HARNESS_ENGINEERING.md` (validation commands / CI expectations) for new
-  scripts and jobs; update `.github/workflows/ci.yml` header DAG comment if jobs change.
-- Update `CHANGELOG.md` (Unreleased/Added if applicable), `dev-docs/MAINTENANCE_LOG.md`, and any
-  relevant active plans (`PORTABLE_APP_PLAN.md`, `RELEASES_AND_DISTRIBUTION.md`) with the new
-  verification coverage.
-- Record any deferred item explicitly in `dev-docs/TO_DO.md` or this plan's follow-up section
-  before completion; archive this plan and update `dev-docs/index.md` when done.
+- Update `dev-docs/HARNESS_ENGINEERING.md` validation/CI expectations for new scripts/jobs;
+  update `ci.yml` header DAG comment, remove the stale "runs the Playwright GUI tests" comment in
+  `coverage-pr`, and add any new `.sh` files to the `static-analysis` ShellCheck command list.
+- Update `dev-docs/TO_DO.md`: replace/update the "GUI test depth" item with a link to this plan
+  (required: every active execution plan has a `TO_DO.md` entry); remove it when the work completes
+  per the backlog lifecycle. Record any deferred items in `TO_DO.md` or this plan's follow-up
+  section before archiving.
+- Bookkeeping per `AGENT_PLAYBOOK.md`: log test/CI/harness changes under **Unreleased** in
+  `dev-docs/MAINTENANCE_LOG.md`; log user-facing changes (e.g., any new `run_gui` seam/CLI flag) in
+  `CHANGELOG.md`; update `AGENTS.md` harness-focus summary, `FEATURE_INVENTORY.md` §0,
+  `dev-docs/feature_doc_matrix.json` as required, `dev-docs/index.md` entries for new scripts,
+  and `dev-docs/HARNESS_ENGINEERING.md` script references. Update `test_portable_entry.py`,
+  `test_portable_macos_release_workflow.py`, and any other guard tests whose expectations change.
+- When implementation is complete: archive this plan under `dev-docs/plans/archive/` and update
+  `dev-docs/index.md` (and in-plan progress/decision log).
 
 ## Non-goals
 
 - Running full PyInstaller portable builds on every PR (too slow/expensive; `portable-spike.yml`
   already covers main/portable paths). A label-gated or scheduled portable smoke is acceptable
   only if added later and recorded.
-- Adding Playwright to `coverage-pr`/`gui-smoke` or making a flaky browser test a required gate.
+- Adding Playwright to the routine CI loop or making a browser test a required gate (policy
+  change would require maintainer approval).
 - New clinical/patient fixtures; use only existing bundled de-identified examples under
   `src/guiskindose/example_data/` and `tests/fixtures/`.
 - Replacing or duplicating existing `--self-check` package-data/edition/PSD checks.
 - Adding real PII or absolute paths to reports/logs.
+- Adding macOS to PR/main matrices (billing policy).
 
 ## Acceptance criteria
 
-- `ci.yml` `build` and `release.yml` run `verify_distribution.py` and clean wheel+sdist install/CLI
-  smoke; failures block the job.
-- macOS Full release runs `--self-check` on arm64 and Intel; all release portable jobs run the
-  native/loopback GUI launch smoke (and `--gui-check` if implemented).
-- New functional tests pass under the existing locked dev/gui extras, respect privacy gates
-  (no PHI, no path leaks), and keep runtime practical (each new test group small).
-- Cross-OS GUI subset runs on Windows (and macOS on main/schedule); Playwright smoke runs in a
-  non-required workflow if reliable.
-- Ruff, basedpyright, complexity, doc-freshness, file-size, and privacy checks pass; `git diff`
-  contains no unrelated changes.
-- Plan archived/indexed and changelog/log entries updated when implementation completes.
+- `ci.yml` `build` runs `verify_distribution.py` (Ubuntu/Windows, after fixture fix) and clean
+  wheel+sdist install/CLI smoke; failures block the job. Release build/verify job runs the same
+  without OIDC; publish remains a separate `id-token: write` job.
+- macOS Full release runs `--self-check` with the listed assertions on arm64 and Intel; all release
+  portable jobs run the reusable GUI launch smoke (`--gui-check` and/or native/browser loopback) on
+  the final artifact before upload/attach.
+- New functional tests pass under existing locked dev/gui extras, respect privacy gates (no PHI,
+  no path leaks), and keep runtime practical; plot-mode tests match the real `(None, None, None)`
+  and `plot_dosemap` contracts.
+- Cross-OS GUI subset runs on Windows (PR/main/schedule) and macOS (schedule/dispatch); Playwright
+  smoke is opt-in/manual only.
+- Ruff, basedpyright, complexity, doc-freshness, file-size, privacy, workflow guard tests, and
+  ShellCheck pass; `git diff` contains no unrelated changes.
+- Plan archived/indexed and changelog/log/TO_DO entries updated when implementation completes.
 
 ## Risks / notes
 
-- `verify_distribution.py` hermetic venv needs package resolution; in CI this uses the network/
-  uv cache and may be slower than local `--quick`; measure and keep under a few minutes.
-- Release workflows use secrets/environments; edits must not expose secrets or attach assets
-  earlier than before. Self-check/GUI smokes run after artifact creation/expiry checks and before
-  attach/upload where possible, or on the expanded artifact in temp dirs.
-- Frozen `--gui-check` must not require a display (browser mode HTTP only) and must kill child
-  processes reliably on all OSes.
-- Windows/macOS GUI test subsets may need environment guards (e.g., WebView2 probe, no GUI display)
-  and generous timeouts to avoid flakiness.
-- Playwright adds browser download cost; keep isolated and cached.
+- `verify_distribution.py` hermetic venv resolution and sdist build-isolation need network/uv
+  cache in CI; measure wall time and raise the 30-min build timeout if needed.
+- Release workflow edits touch signing/secrets; keep existing step order and no inline expressions
+  in `run:` blocks, run smoke before attach (no `--clobber` on release assets), and never expose
+  secrets or unredacted launch tokens.
+- Frozen `--gui-check` must work without a display (browser-mode HTTP only), handle the launch
+  token/cookie without logging it, and terminate child processes reliably on all OSes.
+- Windows/macOS GUI test subsets may need environment guards and generous timeouts to avoid
+  flakiness; validate with a measured spike before gating PRs.
+- Playwright browser download cost stays out of required CI; keep isolated/cached and manual-only.
 
 ## Follow-ups recorded during implementation
 

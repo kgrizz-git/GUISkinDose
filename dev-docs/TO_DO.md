@@ -195,7 +195,7 @@ be archived.
 - [ ] **Confirm docs-build notebook** — plot/HTML raise is fixed
   ([archived plan](plans/archive/NOTEBOOK_PLOT_HTML_FIX_PLAN.md)); tqdm fallback shipped. Remaining:
   confirm Sphinx/RTD is green, then remove this item.
-- [ ] **GUI test depth** — add per-tab smoke coverage. Playwright is already in `[dev]` for remaining browser-specific gaps.
+- [ ] **GUI test depth** — add per-tab smoke coverage; see [plans/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md](plans/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md) for the broader functional-test and built-app CI plan. Playwright is already in `[dev]` for opt-in browser-specific gaps.
 - [ ] **Coordinate diagrams** — expand and validate `VENDOR_COORDINATE_SYSTEMS.md` diagrams against vendor data.
 - [ ] **Plan template** — add shared headers for objective, acceptance criteria, progress log, and decision log.
 - [ ] **Expand `dev-docs/references/` stubs** before the next major dependency review.
