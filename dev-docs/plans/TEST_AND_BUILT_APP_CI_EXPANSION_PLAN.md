@@ -14,7 +14,7 @@ duplicate existing coverage, or conflict with repo policy are explicit non-goals
 
 ## Current state (verified 2026-12-21)
 
-- `tests/` has ~200 unit/GUI/CLI files; `tests/unittests/test_cli_end_to_end.py` runs real
+- `tests/` contains 261 `test_*.py` files (including script/guard tests); `tests/unittests/test_cli_end_to_end.py` runs real
   subprocess `python -m guiskindose` calls on `siemens_axiom_artis.dcm` and tabular fixtures.
 - `tests/gui/` uses NiceGUI's simulated `User` fixture (`gui-smoke` on Ubuntu; combined coverage
   in `coverage-pr`); Windows/macOS never run GUI tests. No test uses Playwright.
@@ -174,7 +174,9 @@ commit as workflow edits.
 ### Chunk 3 — Functional end-to-end test breadth
 
 1. **CLI export format E2E** (`tests/unittests/test_cli_end_to_end.py`): subprocess
-   `--export-format` runs for `pdf`, `docx`, `xlsx`, `html` on a bundled example. `run_cli_export()`
+   `--export-format` runs for `pdf`, `docx`, `xlsx`, `html` on a bundled example with an explicit
+   `--export-path <tmp file>` destination (`--export-path` is required by `--export-format`; see
+   `src/guiskindose/main.py:689-690`). `run_cli_export()`
    calls `collect_export_payload()` with images by default (`main.py:705`,
    `export/payload.py:225,260`), so each export may render two PNGs through Kaleido or record
    "image unavailable"; do not assert image content, account for browser/runtime variance, and
@@ -191,9 +193,10 @@ commit as workflow edits.
    asserting the all-miss warning from `calculate_irradiation_event_result.py:79` and PSD 0.0
    (do not claim it is desired geometry behavior), and record a follow-up in this plan/`TO_DO.md`
    to confirm whether default offsets for `u104` are correct or need tuned offsets. No new fixtures.
-3. **Full NiceGUI `User` flow** (`tests/gui/`): load the bundled example (reuse
-   `_load_philips_example` in `test_gui_flows.py` or a Siemens example), run calculation, assert
-   Results shows a PSD/result state, then exercise the Export tab with download/save captured by
+3. **Full NiceGUI `User` flow** (`tests/gui/`): load a positive-PSD bundled Siemens example (not
+   `_load_philips_example`/`u104`, whose default-offset PSD is 0.0), run calculation, assert
+   Results shows a PSD/result state with PSD > 0, then exercise the Export tab with download/save
+   captured by
    monkeypatching `ui.download` or the native save path (see `tests/gui/test_export_tab_coverage.py`)
    to assert an output is produced in a temp dir/named temp file. Follow existing GUI timing/retry
    conventions and expected error handling. Keep runtime bounded (~10–20 s); it runs in `gui-smoke`
@@ -287,7 +290,8 @@ commit as workflow edits.
 - New functional tests pass under existing locked dev/gui extras, respect privacy gates (no PHI,
   no path leaks), and keep runtime practical; plot-mode tests match the real `(None, None, None)`
   and `plot_dosemap` contracts.
-- Cross-OS GUI subset runs on Windows (PR/main/schedule) and macOS (schedule/dispatch); Playwright
+- Cross-OS GUI subset runs on Windows (PR/main/schedule/dispatch) and macOS (schedule/dispatch);
+  Playwright
   smoke is opt-in/manual only.
 - Ruff, basedpyright, complexity, doc-freshness, file-size, privacy, workflow guard tests, and
   ShellCheck pass; `git diff` contains no unrelated changes.
