@@ -234,6 +234,12 @@ def _existing_file(value: str) -> Path:
     return path
 
 
+def _venv_python(bin_dir: Path, *, windows: bool | None = None) -> Path:
+    """The proof interpreter in *bin_dir* for this OS (``python.exe`` on Windows)."""
+    is_windows = os.name == "nt" if windows is None else windows
+    return bin_dir / ("python.exe" if is_windows else "python")
+
+
 def _build_and_select_wheel(uv: str, skip_build: bool) -> Path | None:
     """Build (unless skipped) and return the exactly-one guiskindose wheel."""
     dist = REPO / "dist"
@@ -316,7 +322,7 @@ def main() -> int:
         print("NOTE: --quick mode (system-site-packages); not canonical §5 evidence")
     subprocess.run(venv_args, cwd=REPO, check=True, capture_output=True)
     bin_dir = venv_dir / ("Scripts" if os.name == "nt" else "bin")
-    proof_python = bin_dir / "python"
+    proof_python = _venv_python(bin_dir)
     print("--- install wheel into proof venv ---")
     proc = subprocess.run(
         # argv list (no shell) of validated repo-local paths; values are never user input.

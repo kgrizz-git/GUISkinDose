@@ -41,6 +41,12 @@ def test_legacy_db_is_not_written_to_a_tracked_path() -> None:
     assert not verify_distribution.PROOF_DIR.is_relative_to(verify_distribution.REPO / "tests")
 
 
+def test_venv_python_uses_platform_executable_name(tmp_path: Path) -> None:
+    """Windows venvs expose ``python.exe``; POSIX venvs expose ``python``."""
+    assert verify_distribution._venv_python(tmp_path, windows=True) == tmp_path / "python.exe"
+    assert verify_distribution._venv_python(tmp_path, windows=False) == tmp_path / "python"
+
+
 def test_safe_redacts_repo_and_home_paths() -> None:
     """Failure text loses the checkout and home prefixes before it can be printed."""
     text = f"failed at {verify_distribution.REPO}/tmp/x and {Path.home()}/notes.txt"
