@@ -50,7 +50,8 @@ def test_single_artifact_requires_exactly_one(tmp_path: Path, capsys: pytest.Cap
     (tmp_path / "b.whl").write_text("x", encoding="utf-8")
     assert smoke_dist_cli._single_artifact(tmp_path, "*.whl", "wheel") is None
     out = capsys.readouterr().out
-    assert "a.whl" in out and "b.whl" in out
+    assert "a.whl" in out
+    assert "b.whl" in out
 
 
 def test_safe_redacts_repo_and_home_paths() -> None:

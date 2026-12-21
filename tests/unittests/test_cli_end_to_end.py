@@ -278,7 +278,8 @@ def test_export_formats_through_the_cli(tmp_path: Path, export_format: str) -> N
     )
 
     assert proc.returncode == 0, proc.stderr[-500:]
-    assert destination.is_file() and destination.stat().st_size > 0
+    assert destination.is_file()
+    assert destination.stat().st_size > 0
     assert _export_parses(destination, export_format), export_format
     _assert_no_local_paths(destination, tmp_path, _REPO)
 
@@ -308,7 +309,8 @@ def test_bundled_rdsr_examples_run_through_the_cli(tmp_path: Path, name: str) ->
 
     assert result["events"]["number_of_events"] == expected["events"]
     assert set(result["events"]["k_tab_statuses"]) == expected["k_tab"]
-    assert math.isfinite(result["psd"]) and result["psd"] >= 0
+    assert math.isfinite(result["psd"])
+    assert result["psd"] >= 0
     assert result["psd"] == pytest.approx(expected["psd"], abs=1e-6)
     if name == "fake_scanner.dcm":
         assert "fallback k_tab_val" in stderr

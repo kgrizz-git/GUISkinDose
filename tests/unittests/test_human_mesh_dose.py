@@ -45,7 +45,8 @@ def test_arms_down_mesh_is_shipped() -> None:
 def test_human_mesh_calculate_dose_is_finite(mesh: str) -> None:
     result = _dose(mesh)
 
-    assert math.isfinite(float(result["psd"])) and float(result["psd"]) > 0
+    assert math.isfinite(float(result["psd"]))
+    assert float(result["psd"]) > 0
     assert len(result["dose_map"]) > 0
 
 
@@ -60,4 +61,5 @@ def test_directional_scaling_changes_geometry_and_dose() -> None:
 
     assert len(scaled["dose_map"]) != len(baseline["dose_map"])
     assert float(scaled["psd"]) != pytest.approx(float(baseline["psd"]))
-    assert math.isfinite(float(scaled["psd"])) and float(scaled["psd"]) > 0
+    assert math.isfinite(float(scaled["psd"]))
+    assert float(scaled["psd"]) > 0

@@ -192,7 +192,7 @@ def _write_settings(python: Path, path: Path, cwd: Path) -> bool:
         return False
     try:
         payload = _last_json_line(proc.stdout)
-    except (ValueError, json.JSONDecodeError):
+    except ValueError:
         return False
     path.write_text(json.dumps(payload), encoding="utf-8")
     return True
@@ -219,7 +219,7 @@ def _calculation_reason(python: Path, console: Path, work: Path, venv: Path) -> 
         return f"CLI exit {proc.returncode}"
     try:
         report = _last_json_line(proc.stdout)
-    except (ValueError, json.JSONDecodeError):
+    except ValueError:
         return "CLI printed no JSON report"
     try:
         psd = float(report["psd"])

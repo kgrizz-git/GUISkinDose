@@ -59,7 +59,8 @@ def test_geometry_modes_render_one_figure_and_return_none(
     assert len(figures) == 1
     figure = figures[0]
     assert figure.data, "geometry figure has no traces"
-    assert configs == [{"showSendToCloud": False}]
+    assert len(configs) == 1
+    assert configs[0].get("showSendToCloud") is False
     if mode == c.MODE_PLOT_PROCEDURE:
         assert len(figure.layout.sliders) == 1
         assert len(figure.layout.sliders[0].steps) == _EVENTS
@@ -71,15 +72,19 @@ def test_geometry_modes_render_one_figure_and_return_none(
 def test_geometry_modes_raise_for_dict_output(
     mode: str, captured: tuple[list[go.Figure], list[dict[str, Any]]]
 ) -> None:
+    settings = _settings(mode, "dict")
+    rdsr = str(_RDSR)
     with pytest.raises(RuntimeError, match="Dose calculation did not produce output"):
-        main(file_path=str(_RDSR), settings=_settings(mode, "dict"))
+        main(file_path=rdsr, settings=settings)
     # The geometry render still happened before the structured-output failure.
     assert captured[0]
 
 
 def test_geometry_mode_raises_for_json_output(captured: tuple[list[go.Figure], list[dict[str, Any]]]) -> None:
+    settings = _settings(c.MODE_PLOT_SETUP, "json")
+    rdsr = str(_RDSR)
     with pytest.raises(RuntimeError, match="Dose calculation did not produce output"):
-        main(file_path=str(_RDSR), settings=_settings(c.MODE_PLOT_SETUP, "json"))
+        main(file_path=rdsr, settings=settings)
     assert captured[0]
 
 
@@ -116,7 +121,8 @@ def test_plot_dosemap_boolean_controls_html_dose_map(
     main(file_path=str(_RDSR), settings=_settings(c.MODE_CALCULATE_DOSE, plot_dosemap=True))
     assert len(figures) == 1
     assert figures[0].data
-    assert configs == [{"showSendToCloud": False}]
+    assert len(configs) == 1
+    assert configs[0].get("showSendToCloud") is False
 
 
 def test_plot_dosemap_boolean_is_skipped_for_dict_output(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -60,7 +60,8 @@ async def test_load_calculate_results_and_export(user: User, monkeypatch: pytest
     user.find("▶  Run Calculation").click()
 
     await _wait_for(lambda: state.calculation_done)
-    assert state.psd is not None and state.psd > 0
+    assert state.psd is not None
+    assert state.psd > 0
     await user.should_see(f"PSD: {state.psd:.2f} mGy", retries=30)
 
     saved = tmp_path / "gui_results.json"
