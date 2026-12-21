@@ -645,7 +645,7 @@ class _GuiLaunch:
     native: bool
     host: str
     port: int
-    token: str | None
+    token: str | None = field(repr=False)
     window_size: tuple[int, int] | None
     # Held for the server lifetime so disconnect-scheduled tasks are not GC'd (python:S7502).
     browser_shutdown_tasks: list[asyncio.Task[None]] = field(default_factory=list)

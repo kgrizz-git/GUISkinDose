@@ -141,7 +141,11 @@ def _run_browser(port: int, token: str, *, calculate: bool, failures: list[str])
             _check(False, failures, _redact(_launch_failure_message(exc)))
             return
         try:
-            page = browser.new_page()
+            try:
+                page = browser.new_page()
+            except Error as exc:
+                _check(False, failures, f"new browser page ({type(exc).__name__})")
+                return
             page.on("console", record_console)
             page.on("pageerror", lambda _exception: errors.append("pageerror"))
             url = f"http://127.0.0.1:{port}/?token={quote(token, safe='')}"
@@ -162,7 +166,10 @@ def _run_browser(port: int, token: str, *, calculate: bool, failures: list[str])
             labels = ",".join(sorted(set(errors))) or "none"
             _check(not errors, failures, f"no page or console errors ({labels})")
         finally:
-            browser.close()
+            try:
+                browser.close()
+            except Error as exc:
+                _check(False, failures, f"close browser ({type(exc).__name__})")
 
 
 def main(argv: list[str] | None = None) -> int:

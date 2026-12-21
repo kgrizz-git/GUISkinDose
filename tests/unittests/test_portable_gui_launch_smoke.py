@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib
 import socket
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -74,3 +75,56 @@ def test_console_text_reads_without_printing(smoke: Any) -> None:
     with tempfile.TemporaryFile() as console:
         console.write(b"hello\n")
         assert smoke._console_text(console) == "hello\n"
+
+
+def test_launch_env_browser_uses_noop_opener(smoke: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BROWSER", "custom-opener")
+    assert smoke._launch_env("browser")["BROWSER"] == "true"
+    assert smoke._launch_env("native")["BROWSER"] == "custom-opener"
+
+
+def test_terminate_kills_surviving_processes(smoke: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    exe = tmp_path / "GUISkinDose"
+    remaining = {"count": 1}
+    killed: list[Path] = []
+
+    class _FakeProcess:
+        def terminate(self) -> None:
+            pass
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+    monkeypatch.setattr(smoke, "_process_count", lambda _exe: remaining["count"])
+    monkeypatch.setattr(smoke, "_kill_matching", lambda path: (killed.append(path), remaining.update(count=0)))
+    monkeypatch.setattr(smoke.time, "sleep", lambda _seconds: None)
+
+    assert smoke._terminate(_FakeProcess(), exe, timeout=1.0) == 0
+    assert killed == [exe]
+
+
+def test_terminate_kills_process_that_ignores_terminate(
+    smoke: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    exe = tmp_path / "GUISkinDose"
+
+    class _HangingProcess:
+        killed = False
+
+        def terminate(self) -> None:
+            pass
+
+        def wait(self, timeout: float | None = None) -> int:
+            if not self.killed:
+                raise subprocess.TimeoutExpired(cmd="GUISkinDose", timeout=timeout or 0)
+            return 0
+
+        def kill(self) -> None:
+            self.killed = True
+
+    monkeypatch.setattr(smoke, "_process_count", lambda _exe: 0)
+    monkeypatch.setattr(smoke, "_kill_matching", lambda _path: None)
+
+    proc = _HangingProcess()
+    assert smoke._terminate(proc, exe, timeout=0.01) == 0
+    assert proc.killed is True

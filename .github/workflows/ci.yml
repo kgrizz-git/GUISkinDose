@@ -373,7 +373,8 @@ jobs:
     if: >
       needs.schedule-gate.outputs.should_run == 'true' &&
       github.event_name == 'pull_request'
-    # Usually ~11 min; it runs the Playwright GUI tests too, which can hang.
+    # Usually ~11 min; runs combined non-GUI + GUI coverage (NiceGUI user simulation;
+    # Playwright is manual-only, see dev-docs/AGENT_PLAYBOOK.md).
     timeout-minutes: 40
     runs-on: ubuntu-latest
     permissions:

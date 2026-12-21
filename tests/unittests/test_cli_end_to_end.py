@@ -250,8 +250,16 @@ def _export_parses(path: Path, export_format: str) -> bool:
 
 def _assert_no_local_paths(path: Path, *roots: Path) -> None:
     """No root path may appear in the export; never print the marker itself."""
-    raw = path.read_bytes()
-    found = [root for root in roots if str(root) and str(root).encode() in raw]
+    markers = [(root, str(root).encode()) for root in roots if str(root)]
+    found: set[Path] = set()
+    if path.suffix.lower() in {".docx", ".xlsx"}:
+        with zipfile.ZipFile(path) as archive:
+            for member in archive.namelist():
+                payload = member.encode() + archive.read(member)
+                found.update(root for root, marker in markers if marker in payload)
+    else:
+        raw = path.read_bytes()
+        found.update(root for root, marker in markers if marker in raw)
     assert not found, f"export contains {len(found)} local path marker(s)"
 
 

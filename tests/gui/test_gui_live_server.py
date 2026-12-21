@@ -8,11 +8,13 @@ not fetched here.
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 from urllib.parse import quote
 
 import pytest
 from nicegui import Client, core
+from nicegui.app.app_config import AppConfig
 
 import guiskindose.gui.app as gui_app
 from guiskindose.gui.loopback_security import configure_loopback_security
@@ -24,6 +26,7 @@ pytestmark = pytest.mark.nicegui_main_file("tests/gui/nicegui_main.py")
 
 _REAL_ADD_MIDDLEWARE = gui_app.app.add_middleware
 _STATIC_ASSET = "/guiskindose-static/guiskindose_icon.svg"
+_MISSING = object()
 
 
 def _get(port: int, path: str, cookie: str = "") -> tuple[int, str, str, bytes]:
@@ -59,6 +62,8 @@ def live_server(monkeypatch: pytest.MonkeyPatch):
         "shutdown": list(gui_app.app._shutdown_handlers),
         "state": gui_app.app._state,
         "loop": core.loop,
+        "root": getattr(core, "root", None),
+        "config": {name: getattr(gui_app.app.config, name, _MISSING) for name in AppConfig.__slots__},
         "clients": dict(Client.instances),
     }
     monkeypatch.setattr(gui_app.app, "add_middleware", _REAL_ADD_MIDDLEWARE)
@@ -80,6 +85,13 @@ def live_server(monkeypatch: pytest.MonkeyPatch):
         gui_app.app._shutdown_handlers[:] = saved["shutdown"]
         gui_app.app._state = saved["state"]
         core.loop = saved["loop"]
+        core.root = saved["root"]
+        for name, value in saved["config"].items():
+            if value is _MISSING:
+                with contextlib.suppress(AttributeError):
+                    delattr(gui_app.app.config, name)
+            else:
+                setattr(gui_app.app.config, name, value)
         Client.instances.clear()
         Client.instances.update(saved["clients"])
         configure_loopback_security(None)
