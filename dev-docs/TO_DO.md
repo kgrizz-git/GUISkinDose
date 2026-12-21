@@ -195,7 +195,8 @@ be archived.
 - [ ] **Confirm docs-build notebook** — plot/HTML raise is fixed
   ([archived plan](plans/archive/NOTEBOOK_PLOT_HTML_FIX_PLAN.md)); tqdm fallback shipped. Remaining:
   confirm Sphinx/RTD is green, then remove this item.
-- [ ] **GUI test depth** — add per-tab smoke coverage; see [plans/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md](plans/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md) for the broader functional-test and built-app CI plan. Playwright is already in `[dev]` for opt-in browser-specific gaps.
+- [ ] **Philips u104 default-offset check** — confirm whether `philips_allura_clarity_u104.dcm` default offsets are correct or need tuned offsets; the CLI smoke pins the current known all-miss behavior (PSD 0.0, all 25 events miss the patient). Acceptance: documented decision or fixed offsets/test update.
+- [ ] **Optional clean-install `[gui]` smoke** — Chunk 1 skipped the Ubuntu-only clean-venv `guiskindose[gui]` install/import smoke to keep CI time down; add it if build runtime allows. Acceptance: Ubuntu leg installs the wheel with `[gui]` and imports the GUI app.
 - [ ] **Coordinate diagrams** — expand and validate `VENDOR_COORDINATE_SYSTEMS.md` diagrams against vendor data.
 - [ ] **Plan template** — add shared headers for objective, acceptance criteria, progress log, and decision log.
 - [ ] **Expand `dev-docs/references/` stubs** before the next major dependency review.

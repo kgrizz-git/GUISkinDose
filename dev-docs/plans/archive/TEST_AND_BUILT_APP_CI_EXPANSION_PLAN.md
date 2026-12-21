@@ -1,7 +1,7 @@
 # Expanded functional tests and built-app CI
 
-_Status: active (branch `feature/expanded-tests-and-built-app-ci`)._
-_Created: 2026-12-21. Revised after helium + savant plan review._
+_Status: complete (archived 2026-12-21; branch `feature/expanded-tests-and-built-app-ci`)._
+_Created: 2026-12-21. Revised after helium + savant plan review; final Helium review clean._
 
 ## Goal
 
@@ -313,8 +313,8 @@ commit as workflow edits.
 ## Follow-ups recorded during implementation
 
 - 2026-12-21 (Chunk 5): all five chunks are implemented on
-  `feature/expanded-tests-and-built-app-ci`. The plan stays **active** pending Helium
-  review; archive/index/`TO_DO.md` removal follows in orchestration.
+  `feature/expanded-tests-and-built-app-ci`; final Helium review clean, plan archived,
+  index updated, and remaining follow-ups moved to `dev-docs/TO_DO.md`.
 - 2026-12-21 (Chunk 1): the optional Ubuntu-only `guiskindose[gui]` clean-venv leg was
   skipped to keep CI time down; the GUI extra is already exercised by `gui-smoke` and the
   cross-OS GUI subset.

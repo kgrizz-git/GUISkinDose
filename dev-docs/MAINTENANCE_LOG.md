@@ -9,7 +9,7 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 ## [Unreleased]
 
 - **Expanded functional tests and built-app CI** (2026-12-21) — delivered
-  [TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md](plans/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md) in five chunks.
+  [TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md](plans/archive/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md) in five chunks.
   Chunk 1 generates the explicit-DB fixture from packaged tables (no gitignored
   `tests/manual_tests/corrections.db`), wires `verify_distribution.py` into the `build` matrix and release,
   adds `scripts/smoke_dist_cli.py` (clean wheel/sdist install, console script, positive-PSD CLI run), and
