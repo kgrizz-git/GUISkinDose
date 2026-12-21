@@ -1,0 +1,76 @@
+"""Tests for packaging/portable/gui_launch_smoke.py helpers.
+
+A real launch needs a frozen portable app, so the workflows exercise that. The
+pure pieces (port polling, process matching, log classification, safe console
+reads) run here without launching anything.
+"""
+
+from __future__ import annotations
+
+import importlib
+import socket
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+_PORTABLE = Path(__file__).resolve().parents[2] / "packaging" / "portable"
+
+
+@pytest.fixture(scope="module")
+def smoke() -> Any:
+    sys.path.insert(0, str(_PORTABLE))
+    try:
+        yield importlib.import_module("gui_launch_smoke")
+    finally:
+        sys.path.remove(str(_PORTABLE))
+
+
+class _FakeProcess:
+    def __init__(self, exe: str) -> None:
+        self.info = {"exe": exe}
+
+
+def test_matching_processes_filters_by_executable(
+    smoke: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    exe = tmp_path / "GUISkinDose"
+    exe.write_bytes(b"")
+    other = tmp_path / "other"
+    other.write_bytes(b"")
+    monkeypatch.setattr(
+        smoke.psutil,
+        "process_iter",
+        lambda _fields: [_FakeProcess(str(exe)), _FakeProcess(str(other)), _FakeProcess(str(exe))],
+    )
+
+    assert smoke._process_count(exe) == 2
+
+
+def test_wait_for_port_detects_a_listener(smoke: Any) -> None:
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        port = server.getsockname()[1]
+        assert smoke._wait_for_port("127.0.0.1", port, timeout=2.0) is True
+
+    assert smoke._wait_for_port("127.0.0.1", port, timeout=0.2) is False
+
+
+def test_log_lines_reports_each_marker(smoke: Any) -> None:
+    assert smoke._log_lines(f"{smoke.STARTUP_LINE}\n{smoke.READY_LINE}") == (True, True)
+    assert smoke._log_lines(smoke.STARTUP_LINE) == (True, False)
+    assert smoke._log_lines("nothing") == (False, False)
+
+
+def test_read_text_missing_file_is_empty(smoke: Any, tmp_path: Path) -> None:
+    assert smoke._read_text(tmp_path / "missing.log") == ""
+    assert smoke._read_text(None) == ""
+
+
+def test_console_text_reads_without_printing(smoke: Any) -> None:
+    with tempfile.TemporaryFile() as console:
+        console.write(b"hello\n")
+        assert smoke._console_text(console) == "hello\n"

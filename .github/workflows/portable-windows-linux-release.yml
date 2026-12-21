@@ -154,6 +154,7 @@ jobs:
       ZIP_NAME: GUISkinDose-light-windows-x64.zip
       GUISKINDOSE_PORTABLE_EDITION: light
       SC_SUB: guiskindose-selfcheck
+      GC_SUB: guiskindose-guicheck
       RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -210,6 +211,24 @@ jobs:
           if ($ed.edition -ne 'light' -or $ed.png_export_available -or $ed.bundled_browser_present) {
             throw "edition checks failed for Light"
           }
+      - name: Headless GUI check
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "unzipped/GUISkinDose/GUISkinDose.exe"
+          if (-not (Test-Path $exe)) { throw "unzipped exe missing" }
+          $out = Join-Path $env:RUNNER_TEMP "guicheck"
+          $proc = Start-Process -FilePath $exe -ArgumentList '--gui-check', "`"$out`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "gui-check failed" }
+          $report = Get-Content (Join-Path $out "$env:GC_SUB/guicheck_report.json") | ConvertFrom-Json
+          if (-not $report.passed -or -not $report.frozen) { throw "gui-check did not pass frozen" }
+          $failed = @($report.checks.PSObject.Properties | Where-Object { -not $_.Value })
+          if ($failed.Count -ne 0) { throw "gui-check has failing checks" }
+      - name: Native GUI launch smoke
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "unzipped/GUISkinDose/GUISkinDose.exe"
+          if (-not (Test-Path $exe)) { throw "unzipped exe missing" }
+          $uv = (Get-Command uv).Source
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';'
+          & $uv run --no-sync python packaging/portable/gui_launch_smoke.py --exe $exe --mode native --min-processes 2 --require-log-lines
       - name: Write sha256 sidecar
         run: |
           $hash = (Get-FileHash "out/$env:ZIP_NAME" -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -235,6 +254,7 @@ jobs:
       ZIP_NAME: GUISkinDose-light-linux-x64.zip
       GUISKINDOSE_PORTABLE_EDITION: light
       SC_SUB: guiskindose-selfcheck
+      GC_SUB: guiskindose-guicheck
       NATIVE_GUI: "false"
       RELEASE_TAG: ${{ needs.release-preflight.outputs.release_tag }}
     steps:
@@ -302,6 +322,25 @@ jobs:
           assert ed["edition"] == "light"
           assert not ed["png_export_available"] and not ed["bundled_browser_present"]
           PY
+      - name: Headless GUI check
+        run: |
+          set -euo pipefail
+          exe="${RUNNER_TEMP}/unzipped/GUISkinDose/GUISkinDose"
+          test -x "$exe"
+          out="${RUNNER_TEMP}/guicheck"
+          "$exe" --gui-check "$out"
+          python3 - "${out}/${GC_SUB}/guicheck_report.json" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["passed"] and report["frozen"]
+          assert all(report["checks"].values())
+          PY
+      - name: Browser-mode GUI launch smoke
+        run: |
+          set -euo pipefail
+          exe="${RUNNER_TEMP}/unzipped/GUISkinDose/GUISkinDose"
+          test -x "$exe"
+          uv run --no-sync python packaging/portable/gui_launch_smoke.py --exe "$exe" --mode browser
       - name: Write sha256 sidecar
         run: |
           set -euo pipefail

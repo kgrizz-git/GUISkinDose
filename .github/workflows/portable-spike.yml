@@ -57,6 +57,7 @@ jobs:
       CHROMIUM_SHA256: 360406931fb55b04ac276bcf409511bd86e4e67e6950029fc45ca5ca63443090
       # selfcheck.OWNED_SUBDIR: the checks write only inside this subfolder.
       SC_SUB: guiskindose-selfcheck
+      GC_SUB: guiskindose-guicheck
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
@@ -253,6 +254,16 @@ jobs:
         "SELFCHECK_WARM_S=$($timings[1])" >> $env:GITHUB_ENV
         Copy-Item (Join-Path $env:RUNNER_TEMP "selfcheck-1/$env:SC_SUB/selfcheck_report.json") out/
 
+    - name: Headless GUI check
+      run: |
+        $out = Join-Path $env:RUNNER_TEMP "guicheck"
+        $proc = Start-Process -FilePath $env:APP_EXE -ArgumentList '--gui-check', "`"$out`"" -Wait -PassThru
+        if ($proc.ExitCode -ne 0) { throw "gui-check failed" }
+        $report = Get-Content (Join-Path $out "$env:GC_SUB/guicheck_report.json") | ConvertFrom-Json
+        if (-not $report.passed -or -not $report.frozen) { throw "gui-check did not pass frozen" }
+        $failed = @($report.checks.PSObject.Properties | Where-Object { -not $_.Value })
+        if ($failed.Count -ne 0) { throw "gui-check has failing checks" }
+
     - name: Frozen offline PNG from the bundled Chromium (Full only)
       if: matrix.edition == 'full'
       run: |
@@ -288,44 +299,9 @@ jobs:
 
     - name: Native GUI launch smoke (server up + window child)
       run: |
+        $uv = (Get-Command uv).Source
         $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';'
-        $log = Join-Path $env:TEMP "guiskindose/guiskindose-native.log"
-        # The self-check runs above wrote this log too; start clean so only this launch counts.
-        Remove-Item "$log*" -Force -ErrorAction SilentlyContinue
-        if (Test-Path $log) { throw "could not clear the earlier log" }
-        $sw = [Diagnostics.Stopwatch]::StartNew()
-        $proc = Start-Process -FilePath $env:APP_EXE -PassThru
-        $up = $false
-        while ($sw.Elapsed.TotalSeconds -lt 120 -and -not $up) {
-          Start-Sleep -Milliseconds 500
-          $client = New-Object Net.Sockets.TcpClient
-          try { $client.Connect('127.0.0.1', 8765); $up = $true } catch { } finally { $client.Dispose() }
-          if ($proc.HasExited) { break }
-        }
-        $startup = [math]::Round($sw.Elapsed.TotalSeconds, 1)
-        Start-Sleep -Seconds 15
-        $procs = @(Get-Process GUISkinDose -ErrorAction SilentlyContinue)
-        Write-Output "server_up=$up seconds=$startup exited=$($proc.HasExited) guiskindose_processes=$($procs.Count)"
-        # Summarize the log without printing its lines (they can carry paths or a URL).
-        $started = $false
-        $ready = $false
-        if (Test-Path $log) {
-          $lines = @(Get-Content $log)
-          $levels = $lines | ForEach-Object { if ($_ -match '\[(DEBUG|INFO|WARNING|ERROR|CRITICAL)\]') { $Matches[1] } } |
-            Group-Object | ForEach-Object { "$($_.Name)=$($_.Count)" }
-          $started = [bool]($lines | Select-String -SimpleMatch 'Portable GUI starting' -Quiet)
-          $ready = [bool]($lines | Select-String -SimpleMatch 'NiceGUI ready' -Quiet)
-          Write-Output "log file present: lines=$($lines.Count) levels=[$($levels -join ', ')] startup_logged=$started server_ready_logged=$ready"
-        } else { Write-Output "log file missing" }
-        $procs | Stop-Process -Force -ErrorAction SilentlyContinue
-        "GUI_UP=$up" >> $env:GITHUB_ENV
-        "GUI_START_S=$startup" >> $env:GITHUB_ENV
-        "GUI_PROCS=$($procs.Count)" >> $env:GITHUB_ENV
-        if (-not $up) { throw "GUI server never listened" }
-        if (-not (Test-Path $log)) { throw "native log file missing" }
-        if ($procs.Count -lt 2) { throw "native window child process not seen" }
-        if (-not $started) { throw "log lacks the portable startup line" }
-        if (-not $ready) { throw "log lacks the NiceGUI ready line" }
+        & $uv run --no-sync python packaging/portable/gui_launch_smoke.py --exe $env:APP_EXE --mode native --min-processes 2 --require-log-lines
 
     - name: Summary
       if: always()
@@ -344,7 +320,6 @@ jobs:
         | Zip size | $env:ZIP_MB MB |
         | Unfrozen reference PSD (mGy) | $env:UNFROZEN_PSD |
         | Self-check cold / warm (s) | $env:SELFCHECK_COLD_S / $env:SELFCHECK_WARM_S |
-        | GUI server up / seconds / processes | $env:GUI_UP / $env:GUI_START_S / $env:GUI_PROCS |
         | Bundled browser | $browserRow |
         | Offline PNG wall (s) / images / browser flags | $pngRow |
         "@ >> $env:GITHUB_STEP_SUMMARY
@@ -372,6 +347,7 @@ jobs:
       ARTIFACT_NAME: guiskindose-${{ matrix.edition }}-macos-arm64
       GUISKINDOSE_PORTABLE_EDITION: ${{ matrix.edition }}
       SC_SUB: guiskindose-selfcheck
+      GC_SUB: guiskindose-guicheck
       CHROMIUM_VERSION: 156.0.8078.79-1.1
       CHROMIUM_URL: https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/download/156.0.8078.79-1.1/ungoogled-chromium_156.0.8078.79-1.1_arm64-macos.dmg
       CHROMIUM_SHA256: 4ff3b084c49d2391aecdd3924ebd1bd7417fb1dd88e3da45891bee73f8e5c173
@@ -508,49 +484,25 @@ jobs:
             echo "SELFCHECK_WARM_S=${wall}" >> "$GITHUB_ENV"
           fi
         done
+    - name: Headless GUI check
+      run: |
+        set -euo pipefail
+        out="${RUNNER_TEMP}/guicheck"
+        "$APP_EXE" --gui-check "$out"
+        python3 - "${out}/${GC_SUB}/guicheck_report.json" <<'PY'
+        import json, sys
+        report = json.load(open(sys.argv[1]))
+        assert report["passed"] and report["frozen"]
+        assert all(report["checks"].values())
+        PY
     - name: Native GUI launch smoke (listen on loopback)
       run: |
         set -euo pipefail
+        uv_bin="$(command -v uv)"
         # shellcheck source=packaging/portable/strip_git_from_path.sh
         source packaging/portable/strip_git_from_path.sh
         strip_git_from_path
-        log="$(uv run --no-sync python -c "from guiskindose.debug import default_native_log_path; p=default_native_log_path(); import sys; assert p; sys.stdout.write(str(p))")"
-        rm -f "${log}"* 2>/dev/null || true
-        start=$SECONDS
-        # NiceGUI prints its ready line to stdout, and a terminal launch keeps stdout,
-        # so the line lands in the console capture rather than the native log.
-        console="${RUNNER_TEMP}/gui-console.txt"
-        "$APP_EXE" >"$console" 2>&1 &
-        pid=$!
-        up=false
-        while [ $((SECONDS - start)) -lt 120 ]; do
-          if nc -z 127.0.0.1 8765 2>/dev/null; then up=true; break; fi
-          kill -0 "$pid" 2>/dev/null || break
-          sleep 0.5
-        done
-        startup=$((SECONDS - start))
-        started=false
-        ready=false
-        if $up; then
-          log_deadline=$((SECONDS + 15))
-          while [ $SECONDS -lt $log_deadline ]; do
-            grep -qs 'Portable GUI starting' "$log" && started=true
-            grep -qs 'NiceGUI ready' "$log" "$console" && ready=true
-            $started && $ready && break
-            kill -0 "$pid" 2>/dev/null || break
-            sleep 0.5
-          done
-        fi
-        kill "$pid" 2>/dev/null || true
-        wait "$pid" 2>/dev/null || true
-        mkdir -p out
-        cp "$console" out/gui_console.txt 2>/dev/null || true
-        echo "GUI_UP=${up} GUI_START_S=${startup} startup_logged=${started} ready_logged=${ready}"
-        echo "GUI_UP=${up}" >> "$GITHUB_ENV"
-        echo "GUI_START_S=${startup}" >> "$GITHUB_ENV"
-        $up || exit 1
-        $started || exit 1
-        $ready || exit 1
+        "$uv_bin" run --no-sync python packaging/portable/gui_launch_smoke.py --exe "$APP_EXE" --mode native --require-log-lines
     - name: Summary
       if: always()
       run: |
@@ -565,7 +517,6 @@ jobs:
           echo "| Phantom STLs | ${PHANTOM_STLS:-n/a} |"
           echo "| Unfrozen reference PSD (mGy) | ${UNFROZEN_PSD:-n/a} |"
           echo "| Self-check cold / warm (s) | ${SELFCHECK_COLD_S:-n/a} / ${SELFCHECK_WARM_S:-n/a} |"
-          echo "| GUI server up / seconds | ${GUI_UP:-n/a} / ${GUI_START_S:-n/a} |"
           echo "| Network block | ${NETWORK_BLOCK} |"
           if [ "$full" -eq 1 ]; then
             echo "| Chromium | ${CHROMIUM_VERSION} (${CREDITS_PRODUCTS:-n/a} credits entries) |"
@@ -602,6 +553,7 @@ jobs:
       ARTIFACT_NAME: guiskindose-${{ matrix.edition }}-linux-x64
       GUISKINDOSE_PORTABLE_EDITION: ${{ matrix.edition }}
       SC_SUB: guiskindose-selfcheck
+      GC_SUB: guiskindose-guicheck
       CHROMIUM_VERSION: 156.0.8078.79-1
       CHROMIUM_URL: https://github.com/ungoogled-software/ungoogled-chromium-portablelinux/releases/download/156.0.8078.79-1/ungoogled-chromium-156.0.8078.79-1-x86_64_linux.tar.xz
       CHROMIUM_SHA256: d35a9064068274af1a2efa8bcb9b42306e590f9b5c929789f2e0e51a35880499
@@ -730,6 +682,17 @@ jobs:
             echo "SELFCHECK_WARM_S=${wall}" >> "$GITHUB_ENV"
           fi
         done
+    - name: Headless GUI check
+      run: |
+        set -euo pipefail
+        out="${RUNNER_TEMP}/guicheck"
+        "$APP_EXE" --gui-check "$out"
+        python3 - "${out}/${GC_SUB}/guicheck_report.json" <<'PY'
+        import json, sys
+        report = json.load(open(sys.argv[1]))
+        assert report["passed"] and report["frozen"]
+        assert all(report["checks"].values())
+        PY
     - name: Frozen offline PNG from bundled Chromium (Full only)
       if: matrix.edition == 'full'
       run: |
@@ -831,6 +794,7 @@ jobs:
       ARTIFACT_NAME: guiskindose-full-macos-x64
       GUISKINDOSE_PORTABLE_EDITION: full
       SC_SUB: guiskindose-selfcheck
+      GC_SUB: guiskindose-guicheck
       CHROMIUM_VERSION: 156.0.8078.79-1.1
       CHROMIUM_URL: https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/download/156.0.8078.79-1.1/ungoogled-chromium_156.0.8078.79-1.1_x86_64-macos.dmg
       CHROMIUM_SHA256: 152f0d67ab9301a2e6fa4d38b25e1382c0c74c72772d533ce7c4390e599a1db4
@@ -891,6 +855,17 @@ jobs:
         PNG_CHECK_LABEL: post_resign
         BROWSER_REL: Helpers/Chromium.app/Contents/MacOS/Chromium
       run: packaging/portable/macos_frozen_png_check.sh
+    - name: Headless GUI check
+      run: |
+        set -euo pipefail
+        out="${RUNNER_TEMP}/guicheck"
+        "$APP_EXE" --gui-check "$out"
+        python3 - "${out}/${GC_SUB}/guicheck_report.json" <<'PY'
+        import json, sys
+        report = json.load(open(sys.argv[1]))
+        assert report["passed"] and report["frozen"]
+        assert all(report["checks"].values())
+        PY
     - name: Summary
       if: always()
       run: |

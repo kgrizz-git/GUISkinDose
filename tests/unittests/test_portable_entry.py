@@ -220,11 +220,14 @@ def fake_dispatch(entry_module, monkeypatch):
         ["--self-check"],
         ["--network-probe"],
         ["--png-check"],
+        ["--gui-check"],
         ["--self-check", ""],
         ["--network-probe", ""],
         ["--png-check", ""],
+        ["--gui-check", ""],
         ["--self-check", "   "],
         ["--png-check", "   "],
+        ["--gui-check", "   "],
     ],
 )
 def test_headless_flag_without_directory_fails_closed(entry_module, fake_dispatch, argv):
@@ -273,6 +276,20 @@ def test_png_check_flag_dispatches(entry_module, fake_dispatch, monkeypatch, tmp
     code = entry_module.main(["--png-check", str(tmp_path)])
     assert code == 0
     assert fake_dispatch == [("log",), ("png_check", str(tmp_path), entry_module._PROCESS_START)]
+
+
+def test_gui_check_flag_dispatches(entry_module, fake_dispatch, monkeypatch, tmp_path):
+    fake = types.ModuleType("guicheck")
+    monkeypatch.setattr(
+        fake,
+        "run_gui_check",
+        lambda out: fake_dispatch.append(("gui_check", out)) or 0,
+        raising=False,
+    )
+    monkeypatch.setitem(sys.modules, "guicheck", fake)
+    code = entry_module.main(["--gui-check", str(tmp_path)])
+    assert code == 0
+    assert fake_dispatch == [("log",), ("gui_check", str(tmp_path))]
 
 
 def test_no_arguments_start_the_gui(entry_module, fake_dispatch):
