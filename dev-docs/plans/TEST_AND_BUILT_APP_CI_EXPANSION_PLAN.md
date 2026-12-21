@@ -314,8 +314,19 @@ commit as workflow edits.
 
 - 2026-12-21 (Chunk 1): the optional Ubuntu-only `guiskindose[gui]` clean-venv leg was
   skipped to keep CI time down; the GUI extra is already exercised by `gui-smoke` and the
-  planned cross-OS GUI subset.
+  cross-OS GUI subset.
 - 2026-12-21 (Chunk 3): `philips_allura_clarity_u104.dcm` with `settings_example.json`, the
   cylinder phantom, and default offsets reports PSD 0.0 because every event misses the
   patient. The CLI smoke pins that known all-miss behavior and its warning; confirm whether
   the default offsets are correct or whether the Philips frame needs tuned offsets.
+- 2026-12-21 (Chunk 4): the cross-OS subset was measured on this macOS checkout: 57 passed
+  (16.6 s cold, 9.0 s warm) for `test_gui_smoke.py`, `test_gui_helpers.py`,
+  `test_export_open_path.py`, `test_save_dialog_errors.py`, `test_path_safety.py`.
+  `gui-cross-os` runs that set on Windows on every event (plus `test_webview2_check.py`)
+  and on macOS only for schedule/dispatch; Windows platform safety is by inspection and
+  will be exercised in CI.
+- 2026-12-21 (Chunk 4): the live HTTP smoke (`tests/gui/test_gui_live_server.py`) snapshots and
+  restores NiceGUI's process-global server state, and the full `tests/gui/` suite passes after
+  it. Playwright stays manual-only (`scripts/browser_gui_smoke.py`, opt-in `--calculate`); no
+  workflow runs it, per `AGENT_PLAYBOOK.md`, and a missing browser is reported with the
+  `python -m playwright install chromium` hint.

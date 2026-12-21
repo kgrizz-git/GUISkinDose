@@ -1,5 +1,5 @@
 # Job DAG (privacy-first): schedule-gate → privacy-gates → {static-analysis, owasp-semgrep,
-# gui-smoke, build, scan-for-secrets (PRs), codeql, coverage-pr (PRs)} → sonar-scan (opt-in protected-main only).
+# gui-smoke, gui-cross-os, build, scan-for-secrets (PRs), codeql, coverage-pr (PRs)} → sonar-scan (opt-in protected-main only).
 # (The former main-only Safety cloud scan job was removed when the safety dev dependency was dropped;
 # dependency auditing runs in the static-analysis job via scripts/audit_dependencies.py.)
 #
@@ -240,6 +240,46 @@ jobs:
       run: uv sync --extra dev --extra gui --locked
     - name: GUI smoke tests
       run: uv run --no-sync pytest tests/gui/ -n auto -v --tb=short
+
+  gui-cross-os:
+    needs: [schedule-gate, privacy-gates]
+    if: needs.schedule-gate.outputs.should_run == 'true'
+    # Fast GUI subset on the other supported OSes. Windows rides every event;
+    # macOS only the schedule/dispatch sweep (10x billing), matching matrix-prep.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('["windows-latest", "macos-latest"]') || fromJSON('["windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Install uv
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      with:
+        version: ">=0.11.19"
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: '3.12'
+    - name: Install dependencies (locked)
+      run: uv sync --extra dev --extra gui --locked
+    - name: GUI subset (all OSes)
+      run: >
+        uv run --no-sync pytest
+        tests/gui/test_gui_smoke.py
+        tests/gui/test_gui_helpers.py
+        tests/gui/test_export_open_path.py
+        tests/gui/test_save_dialog_errors.py
+        tests/unittests/test_path_safety.py
+        -n auto -v --tb=short
+    - name: WebView2 probe tests (Windows only)
+      if: matrix.os == 'windows-latest'
+      run: uv run --no-sync pytest tests/gui/test_webview2_check.py -n auto -v --tb=short
 
   matrix-prep:
     needs: schedule-gate
@@ -509,7 +549,7 @@ jobs:
   ci-issue-notify:
     name: Open / update tracking issue on failure
     needs: [schedule-gate, privacy-gates, static-analysis, owasp-semgrep,
-            gui-smoke, build, coverage-pr, gitleaks, codeql,
+            gui-smoke, gui-cross-os, build, coverage-pr, gitleaks, codeql,
             sonar-scan]
     if: >
       always() &&
@@ -528,6 +568,7 @@ jobs:
         STATIC_ANALYSIS: ${{ needs.static-analysis.result }}
         OWASP_SEMGREP: ${{ needs.owasp-semgrep.result }}
         GUI_SMOKE: ${{ needs.gui-smoke.result }}
+        GUI_CROSS_OS: ${{ needs.gui-cross-os.result }}
         BUILD: ${{ needs.build.result }}
         COVERAGE_PR: ${{ needs.coverage-pr.result }}
         GITLEAKS: ${{ needs.gitleaks.result }}
@@ -543,6 +584,7 @@ jobs:
           "static-analysis:$STATIC_ANALYSIS" \
           "owasp-semgrep:$OWASP_SEMGREP" \
           "gui-smoke:$GUI_SMOKE" \
+          "gui-cross-os:$GUI_CROSS_OS" \
           "build:$BUILD" \
           "coverage-pr:$COVERAGE_PR" \
           "gitleaks:$GITLEAKS" \
@@ -672,7 +714,7 @@ jobs:
   ci-issue-close:
     name: Close ci tracking issues on success
     needs: [schedule-gate, privacy-gates, static-analysis, owasp-semgrep,
-            gui-smoke, build, coverage-pr, gitleaks, codeql,
+            gui-smoke, gui-cross-os, build, coverage-pr, gitleaks, codeql,
             sonar-scan]
     if: >
       always() &&
