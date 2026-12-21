@@ -28,8 +28,8 @@ def test_last_json_line_rejects_empty_output() -> None:
         smoke_dist_cli._last_json_line("\n")
 
 
-def test_leak_labels_reports_labels_not_values() -> None:
-    home = str(Path("/").joinpath("home", "runner"))
+def test_leak_labels_reports_labels_not_values(tmp_path: Path) -> None:
+    home = str(tmp_path / "home")
     labels = smoke_dist_cli._leak_labels(f"failed at {home}/work/x", {"home": home})
 
     assert set(labels) == {"abs_path_shape", "home"}
