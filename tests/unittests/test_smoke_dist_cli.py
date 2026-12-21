@@ -1,0 +1,63 @@
+"""Tests for the pure helpers in ``scripts/smoke_dist_cli.py``.
+
+The script itself creates hermetic venvs and installs built artifacts, so it is
+omitted from coverage like ``verify_distribution.py``. Parsing, leak labelling,
+and artifact selection are pure and tested here.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from scripts import smoke_dist_cli
+
+
+def test_last_json_line_skips_noise() -> None:
+    assert smoke_dist_cli._last_json_line('progress\n\n{"psd": 1.5}\n') == {"psd": 1.5}
+
+
+def test_last_json_line_rejects_non_object() -> None:
+    with pytest.raises(ValueError):
+        smoke_dist_cli._last_json_line("[1, 2, 3]")
+
+
+def test_last_json_line_rejects_empty_output() -> None:
+    with pytest.raises(ValueError):
+        smoke_dist_cli._last_json_line("\n")
+
+
+def test_leak_labels_reports_labels_not_values() -> None:
+    home = str(Path("/").joinpath("home", "runner"))
+    labels = smoke_dist_cli._leak_labels(f"failed at {home}/work/x", {"home": home})
+
+    assert set(labels) == {"abs_path_shape", "home"}
+    assert home not in " ".join(labels)
+
+
+def test_leak_labels_ignores_clean_output() -> None:
+    assert smoke_dist_cli._leak_labels("PSD 1.1773 mGy", {"home": str(Path("/").joinpath("home", "runner"))}) == []
+
+
+def test_single_artifact_requires_exactly_one(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert smoke_dist_cli._single_artifact(tmp_path, "*.whl", "wheel") is None
+    assert "found 0" in capsys.readouterr().out
+
+    (tmp_path / "a.whl").write_text("x", encoding="utf-8")
+    assert smoke_dist_cli._single_artifact(tmp_path, "*.whl", "wheel") == tmp_path / "a.whl"
+
+    (tmp_path / "b.whl").write_text("x", encoding="utf-8")
+    assert smoke_dist_cli._single_artifact(tmp_path, "*.whl", "wheel") is None
+    out = capsys.readouterr().out
+    assert "a.whl" in out and "b.whl" in out
+
+
+def test_safe_redacts_repo_and_home_paths() -> None:
+    text = f"failed at {smoke_dist_cli.REPO}/tmp/x and {Path.home()}/notes.txt"
+    redacted = smoke_dist_cli._safe(text)
+
+    assert str(smoke_dist_cli.REPO) not in redacted
+    assert str(Path.home()) not in redacted
+    assert "<repo>" in redacted
+    assert "<home>" in redacted

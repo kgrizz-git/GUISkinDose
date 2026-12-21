@@ -311,6 +311,15 @@ jobs:
     # skip, so build the artifact in the same job that runs pytest.
     - name: Build wheel (packaging test needs a real artifact)
       run: uv build
+    # The distribution proof and clean-install smoke need a real wheel/sdist and
+    # a hermetic venv. They run on the two merge-path OSes only; the scheduled
+    # macOS sweep keeps the plain test matrix.
+    - name: Distribution proof (installed wheel parity)
+      if: matrix.os == 'ubuntu-latest' || matrix.os == 'windows-latest'
+      run: uv run --no-sync python scripts/verify_distribution.py --skip-build
+    - name: Clean-install wheel + sdist CLI smoke
+      if: matrix.os == 'ubuntu-latest' || matrix.os == 'windows-latest'
+      run: uv run --no-sync python scripts/smoke_dist_cli.py
     - name: Test with pytest
       # Cross-version test-pass matrix only (no coverage gate). Coverage is enforced at a single
       # 80% standard by coverage-pr (PRs) and sonar-scan (main); -n auto parallelizes.

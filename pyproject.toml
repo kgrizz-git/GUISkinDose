@@ -149,9 +149,10 @@ markers = [
 
 [tool.coverage.run]
 # Runbook scripts verified by execution (PASS report), not import coverage:
-# verify_distribution.py orchestrates uv build + venv + subprocess runs that
-# cannot execute under pytest-xdist. Its pure helpers stay lint/type-gated.
-omit = ["scripts/verify_distribution.py"]
+# verify_distribution.py and smoke_dist_cli.py orchestrate uv build + venvs +
+# subprocess runs that cannot execute under pytest-xdist. Their pure helpers
+# stay lint/type-gated and are unit-tested.
+omit = ["scripts/verify_distribution.py", "scripts/smoke_dist_cli.py"]
 
 [tool.ruff]
 line-length = 120

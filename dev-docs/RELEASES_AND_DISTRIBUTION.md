@@ -71,14 +71,16 @@ Every stable `vX.Y.Z` release also publishes `guiskindose-phantom-pack-<version>
    - update citation/support bits if needed;
    - release notes name the in-app phantom-pack download, the manual `…zip` asset, the offline fallback (installed meshes and local zip), and state that the pack is optional data.
 4. Run full tests and documented privacy, secret, dependency, license, type, build, and doc checks. Confirm the documentation assessment is current — the matrix in [assessments/DOCUMENTATION_ASSESSMENT_2026-09-07.md](assessments/DOCUMENTATION_ASSESSMENT_2026-09-07.md) was touched this cycle, or note N/A with a reason.
-5. Locally `uv build` (or equivalent); inspect wheel/sdist contents. For correction-data
-   changes, run `python scripts/verify_distribution.py` (hermetic install + packaged-data
-   parity proof) and attach the PASS report.
+5. Locally `uv build` (or equivalent); inspect wheel/sdist contents. CI runs the
+   installed-distribution proof (`python scripts/verify_distribution.py --skip-build`) and the
+   clean wheel/sdist CLI smoke (`python scripts/smoke_dist_cli.py`) in `ci.yml`'s `build` job and
+   in `release.yml`; for correction-data changes you can still run them locally and attach the
+   PASS report.
 6. Privacy: no identifiers, private paths, or unapproved assets in fixtures, logs, or artifacts.
 7. Open a PR from `release/x.y.z` to `main`, wait for CI, and merge it (`main` is protected, so never push the
    bump directly).
 8. Wait for the `ci.yml` run on the merge commit on `main` to succeed; `release.yml` refuses a commit without one. Then publish a **GitHub Release** on that commit (user-facing notes per above). Publishing runs `release.yml`; saving a draft does not.
-9. Verify workflow: privacy gates → build → grype → PyPI publish through the registered Trusted Publisher (see `PUBLISHING.md`).
+9. Verify workflow: privacy gates → build → grype → distribution proof + clean-install smoke → PyPI publish from the separate OIDC job through the registered Trusted Publisher (see `PUBLISHING.md`).
 
 If the Trusted Publisher registration is ever removed, the publish step fails rather than publishing silently.
 

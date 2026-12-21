@@ -9,6 +9,10 @@ ignored-DB resurrection, and no absolute paths in exports.
 Parity is direct comparison (installed vs checkout), never new hardcoded
 goldens. Tolerances mirror the golden suite (PSD abs=1e-6, rel=1e-9).
 
+The explicit-DB proof runs against a legacy SQLite fixture generated from the
+packaged correction tables under ``tmp/dist-proof/``; ``--legacy-db PATH``
+runs a local real database instead (never committed).
+
 Preconditions: ``uv`` on PATH. The hermetic venv resolves runtime deps from
 the index (CI) or the local ``uv`` cache (offline). ``--quick`` reuses the
 host environment via ``--system-site-packages`` for offline iteration only
@@ -32,8 +36,17 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
 PROOF_DIR = REPO / "tmp" / "dist-proof"
-LEGACY_DB = REPO / "tests" / "manual_tests" / "corrections.db"
 RDSR_NAME = "siemens_axiom_artis.dcm"
+
+# Legacy SQLite tables the explicit-DB proof needs. The fixture is generated
+# from the packaged CSVs: it proves the explicit adapter against normalized
+# tables, not a historical database schema.
+LEGACY_TABLES = (
+    "hvl_combined",
+    "correction_medium_and_backscatter",
+    "correction_table_and_pad_attenuation",
+    "device_info",
+)
 
 # Golden-suite tolerances for installed-vs-checkout parity.
 PSD_ABS, PSD_REL = 1e-6, 1e-9
@@ -145,6 +158,26 @@ def _safe(text: str) -> str:
     return redacted
 
 
+def _legacy_db(path: Path) -> None:
+    """Write the legacy SQLite fixture the explicit-DB proof runs against.
+
+    Mirrors ``_legacy_db`` in ``tests/unittests/test_correction_data_provider.py``:
+    each packaged CSV table is copied into a SQLite table with its pandas-inferred
+    column types. The real DB is not shipped, so this proves the explicit adapter
+    against normalized tables, not a historical schema. The caller never commits it.
+    """
+    from guiskindose.correction_data import get_table
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(path)
+    try:
+        for name in LEGACY_TABLES:
+            get_table(name).to_sql(name, connection, if_exists="replace", index=False)
+        connection.commit()
+    finally:
+        connection.close()
+
+
 def _run(python: Path, snippet: Path, cwd: Path, extra: dict[str, str]) -> dict[str, Any]:
     """Execute the proof snippet in one interpreter, return its JSON report."""
     proc = subprocess.run(
@@ -193,9 +226,67 @@ def _report_result(failures: list[str]) -> int:
     return 0
 
 
+def _existing_file(value: str) -> Path:
+    """argparse type: an existing file path, reported without echoing the value."""
+    path = Path(value)
+    if not path.is_file():
+        raise argparse.ArgumentTypeError("must be an existing file")
+    return path
+
+
+def _build_and_select_wheel(uv: str, skip_build: bool) -> Path | None:
+    """Build (unless skipped) and return the exactly-one guiskindose wheel."""
+    dist = REPO / "dist"
+    if not skip_build:
+        print("--- uv build ---")
+        proc = subprocess.run(
+            [uv, "build", "--clear"], cwd=REPO, capture_output=True, text=True, timeout=600, check=False
+        )
+        if proc.returncode != 0:
+            print(f"FAIL: uv build failed:\n{_safe(proc.stderr[-2000:])}")
+            return None
+    wheels = sorted(dist.glob("guiskindose-*.whl"))
+    if not wheels:
+        print("FAIL: no guiskindose wheel in dist/ (run without --skip-build)")
+        return None
+    if len(wheels) != 1:
+        # Never guess: lexicographic [-1] can select a stale artifact across
+        # versions (e.g. 1.0.10 sorts before 1.0.9). Fail with names only.
+        names = sorted(candidate.name for candidate in wheels)
+        print(f"FAIL: expected exactly one guiskindose wheel, found {len(names)}: {names}")
+        return None
+    print(f"wheel under test: {wheels[0].name}")
+    return wheels[0]
+
+
+def _prepare_legacy_db(override: Path | None) -> Path | None:
+    """Return the explicit-DB fixture: the caller's file or one generated in tmp/.
+
+    None means generation failed; the error line is value-free because the
+    exception text can carry absolute paths.
+    """
+    if override is not None:
+        print("legacy fixture: caller-provided database")
+        return override
+    legacy_db = PROOF_DIR / "legacy-corrections.db"
+    try:
+        _legacy_db(legacy_db)
+    except Exception as exc:
+        print(f"FAIL: could not generate the legacy SQLite fixture ({type(exc).__name__})")
+        return None
+    print("legacy fixture: generated from packaged tables")
+    return legacy_db
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-build", action="store_true", help="reuse the dist/* wheel (fails unless exactly one)")
+    parser.add_argument(
+        "--legacy-db",
+        type=_existing_file,
+        default=None,
+        help="explicit legacy SQLite DB for the explicit-mode proof (default: generated from packaged tables)",
+    )
     parser.add_argument(
         "--quick", action="store_true", help="offline shortcut: --system-site-packages (not canonical evidence)"
     )
@@ -206,34 +297,18 @@ def main() -> int:
     if uv is None:
         print("FAIL: `uv` not found on PATH (precondition for build + venv)")
         return 1
-    if not LEGACY_DB.is_file():
-        print(f"FAIL: explicit-DB fixture missing: {LEGACY_DB.relative_to(REPO)}")
-        return 1
 
-    dist = REPO / "dist"
-    if not args.skip_build:
-        print("--- uv build ---")
-        proc = subprocess.run(
-            [uv, "build", "--clear"], cwd=REPO, capture_output=True, text=True, timeout=600, check=False
-        )
-        if proc.returncode != 0:
-            print(f"FAIL: uv build failed:\n{_safe(proc.stderr[-2000:])}")
-            return 1
-    wheels = sorted(dist.glob("guiskindose-*.whl"))
-    if not wheels:
-        print("FAIL: no guiskindose wheel in dist/ (run without --skip-build)")
+    wheel = _build_and_select_wheel(uv, args.skip_build)
+    if wheel is None:
         return 1
-    if len(wheels) != 1:
-        # Never guess: lexicographic [-1] can select a stale artifact across
-        # versions (e.g. 1.0.10 sorts before 1.0.9). Fail with names only.
-        names = sorted(candidate.name for candidate in wheels)
-        print(f"FAIL: expected exactly one guiskindose wheel, found {len(names)}: {names}")
-        return 1
-    wheel = wheels[0]
-    print(f"wheel under test: {wheel.name}")
 
     if PROOF_DIR.exists():
         shutil.rmtree(PROOF_DIR)
+    PROOF_DIR.mkdir(parents=True, exist_ok=True)
+    legacy_db = _prepare_legacy_db(args.legacy_db)
+    if legacy_db is None:
+        return 1
+
     venv_dir = PROOF_DIR / "venv"
     venv_args = [uv, "venv", str(venv_dir)]
     if args.quick:
@@ -353,8 +428,8 @@ def main() -> int:
         explicit_cwd,
         {
             "PROOF_MODE": "explicit",
-            "PROOF_EXPLICIT_DB": str(LEGACY_DB),
-            "PROOF_HVL_DB": str(LEGACY_DB),
+            "PROOF_EXPLICIT_DB": str(legacy_db),
+            "PROOF_HVL_DB": str(legacy_db),
             "PROOF_CWD": str(explicit_cwd),
             "PROOF_REPO": str(REPO),
         },
@@ -364,7 +439,7 @@ def main() -> int:
         Path(sys.executable),
         snippet,
         checkout_explicit_cwd,
-        baseline_env(checkout_explicit_cwd, "explicit", explicit_db=str(LEGACY_DB)),
+        baseline_env(checkout_explicit_cwd, "explicit", explicit_db=str(legacy_db)),
     )
     check_baseline_import(checkout_explicit, failures)
     _check(list(explicit_cwd.iterdir()) == [], failures, "explicit run writes no CWD artifacts")

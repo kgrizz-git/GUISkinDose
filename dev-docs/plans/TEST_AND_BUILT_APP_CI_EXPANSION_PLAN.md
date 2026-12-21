@@ -312,4 +312,6 @@ commit as workflow edits.
 
 ## Follow-ups recorded during implementation
 
-(Record any deferred items here or in `dev-docs/TO_DO.md` before archiving.)
+- 2026-12-21 (Chunk 1): the optional Ubuntu-only `guiskindose[gui]` clean-venv leg was
+  skipped to keep CI time down; the GUI extra is already exercised by `gui-smoke` and the
+  planned cross-OS GUI subset.
