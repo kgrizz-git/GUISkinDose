@@ -319,6 +319,8 @@ def main() -> int:
     proof_python = bin_dir / "python"
     print("--- install wheel into proof venv ---")
     proc = subprocess.run(
+        # argv list (no shell) of validated repo-local paths; values are never user input.
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
         [uv, "pip", "install", "--python", str(proof_python), str(wheel)],
         cwd=REPO,
         capture_output=True,
