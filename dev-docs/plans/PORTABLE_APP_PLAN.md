@@ -229,6 +229,8 @@ Two lookups climb `parents[3]` toward a source checkout. The self-check probes b
 
 The self-check also counts the equipment-profile templates under `example_data/equipment_profiles/`, which users copy to write their own profiles.
 
+The frozen entry also has a headless `--gui-check DIR` mode (`packaging/portable/guicheck.py`): through the shared `guiskindose.gui.server` seam it starts browser-mode NiceGUI on an ephemeral loopback port, bootstraps the session cookie from the launch token, fetches `/` and one bundled static asset, rejects unauthenticated requests, writes a value-free report, and shuts down. The spike and release workflows run it after `--self-check`, together with `packaging/portable/gui_launch_smoke.py` (native window on Windows/macOS, browser-mode loopback on Linux).
+
 These spec settings in `packaging/portable/guiskindose.spec` worked:
 
 - Package data is an explicit glob list, placed under `guiskindose/` in the bundle. It covers `phantom_data/*.stl`, `table_data/*.csv|*.json`, `table_data/hvl_tables/*.csv`, `gui/help/*.md`, the `gui/static` icons and fonts, `gui/ui_copy.json`, `settings_example.json`, `normalization_settings.json`, the example RDSR `.dcm` files, the tabular CSVs, the kerma-meter CSV and README, and the equipment-profile templates (`example_data/equipment_profiles/*.json|*.csv|*.md`).

@@ -19,6 +19,16 @@ That keeps SemVer and contributor history organized.
 
 ## [Unreleased]
 
+### Added
+
+- **Headless GUI server seam** (2026-12-21) — `guiskindose.gui.app.run_gui()` accepts
+  `open_browser=False` (the launch URL is still printed, but no browser is opened), and the new
+  `guiskindose.gui.server.start_gui_server()` starts browser-mode NiceGUI in a worker thread and
+  returns a handle with the bound loopback port, the launch token, and an explicit `stop()`.
+  `run_gui()` uses the same launch preparation. The portable app's hidden `--gui-check` mode uses
+  it to fetch `/` and a bundled static asset with the token-bootstrapped session cookie and to
+  reject unauthenticated requests; it is a verification mode, not a new user command.
+
 ### Security
 
 - **NiceGUI 4.2.0** (2026-12-15) — replaces `orjson 3.11.9` with `meteorjson 3.13.0` and clears

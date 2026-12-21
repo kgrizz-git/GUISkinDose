@@ -21,6 +21,11 @@ Repository harness features completed in [HARNESS_ENGINEERING_IMPROVEMENT_PLAN.m
 | Dependabot (pip + Actions) | Shipped | Phase 3 |
 | Package layering docs + structural tests | Shipped | Phase 4; `test_architecture_layers.py` |
 | GUI smoke tests (`tests/gui/`) | Shipped | Phase 5; NiceGUI user simulation, `gui-smoke` CI job |
+| GUI cross-OS subset (`gui-cross-os`) | Shipped | Windows on every event; macOS schedule/dispatch; fast subset plus the Windows WebView2 probe |
+| Live GUI server smoke (`tests/gui/test_gui_live_server.py`) | Shipped | Real ASGI server through the `gui/server.py` seam: token/cookie gate, static asset, unauthenticated 403 |
+| Portable GUI verification (`--gui-check`, launch smoke) | Shipped | `packaging/portable/guicheck.py` and `gui_launch_smoke.py`; run after `--self-check` in spike and release workflows |
+| Built-distribution proof + clean-install smoke | Shipped | `scripts/verify_distribution.py`, `scripts/smoke_dist_cli.py`; `build` matrix and release verify job |
+| Opt-in browser smoke (`scripts/browser_gui_smoke.py`) | Manual only | Playwright; never routine CI per `AGENT_PLAYBOOK.md` |
 | Basedpyright strict typecheck | Shipped | CI `typecheck` job |
 | Gitleaks secret scanning | Shipped | `.github/workflows/gitleaks.yml` |
 | Sensitive-content and approved-asset gate | Shipped (strict) | `scripts/check_sensitive_content.py`; all current assets reviewed/hash-approved; strict hooks/CI, path-component checks, container-member-name checks, and value-safe path tokens |

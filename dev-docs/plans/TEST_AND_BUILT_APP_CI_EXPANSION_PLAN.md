@@ -312,6 +312,9 @@ commit as workflow edits.
 
 ## Follow-ups recorded during implementation
 
+- 2026-12-21 (Chunk 5): all five chunks are implemented on
+  `feature/expanded-tests-and-built-app-ci`. The plan stays **active** pending Helium
+  review; archive/index/`TO_DO.md` removal follows in orchestration.
 - 2026-12-21 (Chunk 1): the optional Ubuntu-only `guiskindose[gui]` clean-venv leg was
   skipped to keep CI time down; the GUI extra is already exercised by `gui-smoke` and the
   cross-OS GUI subset.

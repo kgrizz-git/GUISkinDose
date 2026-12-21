@@ -136,6 +136,9 @@ sidecars. On `release: published`, the verify job checks out `refs/tags/<tag>` f
 already-uploaded Light zip and `.sha256` sidecar from the **draft** release, then re-run the same
 `workflow_dispatch` — `ci_attach_github_release.sh` refuses `--clobber` by design. Light Windows
 needs WebView2 121+ already installed; Linux opens in the system browser.
+Release artifacts are verified before attach: macOS runs Full `--self-check`, `--gui-check`, and the
+native launch smoke; Windows/Linux run `--gui-check` plus the Windows native-window and Linux
+browser-mode loopback smokes (`packaging/portable/guicheck.py`, `gui_launch_smoke.py`).
 Public Full Windows waits for Phase 5 signing in [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md).
 
 ## Related docs

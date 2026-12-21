@@ -26,6 +26,9 @@ Catalog of every file under `dev-docs/`. Start from [AGENTS.md](../AGENTS.md) fo
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | **Canonical location** — generated license inventory (not repo root). |
 | [../scripts/check_licenses.py](../scripts/check_licenses.py) | CI/local license audit: forbidden copyleft gate and notices inventory generator. |
 | [../scripts/check_doc_freshness.py](../scripts/check_doc_freshness.py) | CI/local doc-freshness checker: broken links, stale path references, inventory contradictions (AGENTS + CHANGELOG), advisory stale-pattern scan. |
+| [../scripts/verify_distribution.py](../scripts/verify_distribution.py) | Installed-wheel distribution proof: hermetic venv, checkout parity, packaged-table hashes, CWD DB isolation, and path-leak checks; CI `build` matrix and release verify job. |
+| [../scripts/smoke_dist_cli.py](../scripts/smoke_dist_cli.py) | Clean-venv wheel/sdist install smoke: in-venv import, console script, `python -m guiskindose --help`, and a positive-PSD CLI calculation. |
+| [../scripts/browser_gui_smoke.py](../scripts/browser_gui_smoke.py) | Opt-in manual Playwright GUI smoke (headless Chromium; never routine CI per `AGENT_PLAYBOOK.md`). |
 | [../scripts/check_complexity.py](../scripts/check_complexity.py) | Ruff C901 complexity gate with qualified function keys and grandfathered caps; wired as pre-push hook and CI static-analysis step. |
 | [../scripts/complexity_caps_helpers.py](../scripts/complexity_caps_helpers.py) | Qualified-key synthesis, cap schema, Git-history comparison, and cap update/migration helpers for the complexity checker. |
 | [complexity_caps.json](complexity_caps.json) | Machine-readable initial per-function complexity caps for the ratcheting gate. |
@@ -64,7 +67,7 @@ Catalog of every file under `dev-docs/`. Start from [AGENTS.md](../AGENTS.md) fo
 | [ui_copy.json](ui_copy.json) | Catalog of high-risk GUI tooltip/help/warning strings used through `copy_text()`. |
 | [glossary.json](glossary.json) | Canonical glossary terms and aliases used by UI copy and help terminology checks. |
 | [feature_doc_matrix.json](feature_doc_matrix.json) | Feature-to-code/test/doc/help traceability matrix for doc-impact review. |
-| GUI smoke tests | `tests/gui/` (requires `pip install -e '.[gui]'`); see `tests/scripts/launch_gui_headless.py` |
+| GUI smoke tests | `tests/gui/` (requires `pip install -e '.[gui]'`); see `tests/scripts/launch_gui_headless.py`; live-server smoke in `tests/gui/test_gui_live_server.py` |
 | [references/](references/README.md) | Links to pydicom, NiceGUI, Plotly, and other dependency docs. |
 
 ---

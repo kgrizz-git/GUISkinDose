@@ -59,6 +59,10 @@ Agents working in this repository should be able to answer three questions quick
 | Latest-deps canary (scheduled) | `.github/workflows/ci-latest.yml` (unpinned install into `.venv`; soft-fails with issue notify so `main` stays green; `scripts/ci_latest_report.py` adds each failed probe's log excerpt and the versions that differ from `uv.lock` to the issue; a second probe installs the pyproject floors with `--resolution lowest-direct` on Python 3.11 and runs the suite) |
 | Local git hooks | `.pre-commit-config.yaml` |
 | Changelog enforcement (CI on PRs + pre-push) | `scripts/check_changelog.py` |
+| Built-distribution proof (installed wheel parity) | `scripts/verify_distribution.py` (CI `build` on Ubuntu/Windows and the release build-verify job) |
+| Clean wheel/sdist CLI smoke | `scripts/smoke_dist_cli.py` |
+| Portable frozen verification | `packaging/portable/selfcheck.py`, `packaging/portable/guicheck.py`, `packaging/portable/gui_launch_smoke.py` |
+| Opt-in real-browser GUI smoke (manual, never routine CI) | `scripts/browser_gui_smoke.py` (Playwright; see `AGENT_PLAYBOOK.md`) |
 | Stale-brand allowlist (GUISkinDose rename) | `scripts/check_stale_brand.py` (live-tree gate is active; dual-read config/env and historical identity phrases are allowlisted; `CHANGELOG.md` Unreleased is scanned, then the gate stops at the first `## [25.` historical header) |
 | Inventory path rewrite helper (GUISkinDose rename) | `scripts/rewrite_package_paths.py` (`rewrite` dry-run/apply; `scan` report-only) |
 | Agent guidance drift check (advisory) | `scripts/check_agent_guidance.py` |
@@ -334,6 +338,17 @@ python tests/scripts/launch_gui_headless.py
 
 Uses NiceGUI user simulation (no browser). CI runs `tests/gui/` on Ubuntu in the `gui-smoke` job, in parallel with `-n auto` (the coverage runs in `coverage-pr` and `sonar-scan` do the same). Parallel workers vary test order, so a test that leans on a patch made in another module, or on state left by an earlier test, fails there. Run `pytest tests/gui/ -n auto` locally before pushing GUI test changes. Core matrix tests exclude `tests/gui/` (see `--ignore=tests/gui` in CI).
 
+The `gui-cross-os` job runs a fast subset on Windows on every event and on macOS only for schedule/dispatch (billing policy): `test_gui_smoke.py`, `test_gui_helpers.py`, `test_export_open_path.py`, `test_save_dialog_errors.py`, `test_path_safety.py`, plus `test_webview2_check.py` on Windows. `tests/gui/test_gui_live_server.py` starts the real ASGI server through `guiskindose.gui.server.start_gui_server()` and checks the token/cookie gate and static route, restoring NiceGUI's process-global state afterward.
+
+Portable GUI checks run against frozen artifacts, not this checkout: `packaging/portable/guicheck.py` (`--gui-check DIR`) starts the GUI headless and checks the token-gated `/` and one static asset; `packaging/portable/gui_launch_smoke.py` checks a native window on Windows/macOS or browser-mode loopback on Linux. Release workflows run them after `--self-check` and before attaching assets.
+
+Real-browser smoke is manual only and must stay out of routine CI (see `AGENT_PLAYBOOK.md`):
+
+```bash
+uv run --no-sync python -m playwright install chromium
+uv run --no-sync python scripts/browser_gui_smoke.py [--calculate]
+```
+
 #### Writing NiceGUI `User` tests — gotchas (learned the hard way)
 
 These pass locally but fail on CI if you get them wrong; `basedpyright` and the pre-push hook **cannot** catch them (they're runtime/environment behavior, not types), so a GUI test must be validated with an actual `pytest tests/gui/ -n auto` run — and ideally a CI run, since CI runners are slower than local.
@@ -558,7 +573,7 @@ CI should be treated as a blocking quality gate, not only as telemetry:
 | Weekly schedule | 8 cells — Ubuntu × Python 3.11–3.14, plus macOS/Windows × Python 3.11 and 3.14; skipped when `main` has not changed since the prior scheduled or manual compatibility sweep |
 | Manual dispatch | Same 8-cell compatibility sweep, regardless of whether `main` changed; it becomes the baseline for the next weekly run |
 
-Other CI jobs (typecheck, bandit, pip-audit, GUI smoke, package build, doc-freshness) still run on every push/PR. Workflow concurrency cancels superseded runs on the same branch/PR.
+Other CI jobs (`static-analysis`, `owasp-semgrep`, `gui-smoke`, `gui-cross-os`, `build`, `codeql`) still run on every push/PR; `gui-cross-os` adds macOS only on schedule/dispatch. Workflow concurrency cancels superseded runs on the same branch/PR.
 
 **Current CI vs local checks:** `.github/workflows/ci.yml` matches the **Full checks** list above on CI:
 
@@ -575,6 +590,8 @@ Other CI jobs (typecheck, bandit, pip-audit, GUI smoke, package build, doc-fresh
 | phi-scan / Presidio | Scheduled secondary workflows (`phi-scan.yml` Thu; `presidio.yml` Mon) + manual dispatch. Presidio PR path triggers were removed in the Jul 2026 privacy-streamline change — it no longer runs on every PR. Both are value-suppressed with no report upload. phi-scan runs from its hash-locked `tools/phi-scan` environment via `scripts/run_phi_scan.py`. |
 | CodeQL (GitHub code scanning) | `CodeQL analysis (python)` and `CodeQL analysis (actions)` matrix legs in `ci.yml` on PRs, `main` pushes, and scheduled or manual runs (via `schedule-gate`), after `privacy-gates`; the `actions` leg scans the workflow files. GitHub Default Setup is disabled to avoid a parallel ungated run. |
 | GUI smoke tests (`pytest tests/gui/ -n auto`) | Ubuntu `gui-smoke` job after `privacy-gates` (requires `.[gui]`) |
+| GUI cross-OS subset | `gui-cross-os` job after `privacy-gates`: Windows on PR/main/schedule/dispatch; macOS only schedule/dispatch |
+| Built-artifact proof (`verify_distribution.py`) + clean-install smoke (`smoke_dist_cli.py`) | `build` job on Ubuntu/Windows after `uv build`; release `build-verify` job before publish (the separate publish job alone holds OIDC) |
 | `basedpyright` | Ubuntu `static-analysis` job (requires `.[dev,gui]`) |
 | gitleaks secret scan | Pull requests: `gitleaks` job in `ci.yml` after `privacy-gates`; `main` pushes: separate `.github/workflows/gitleaks.yml` workflow |
 | `bandit -c pyproject.toml -r src/guiskindose scripts --severity-level medium` | Ubuntu `static-analysis` job (requires `.[dev]`) |
@@ -588,7 +605,7 @@ Other CI jobs (typecheck, bandit, pip-audit, GUI smoke, package build, doc-fresh
 | CodeRabbit | Auto-review off (`.coderabbit.yaml`); sensitive path filters retained. The obsolete CI bot-comment request job is removed. Maintainers use a supported review action after the exact head passes privacy admission; filters are defense in depth, not an admission boundary. |
 | pre-commit (local) | `.pre-commit-config.yaml` — commit: ruff, gitleaks, shellcheck, bandit, doc/help checks, backup cleanup; pre-push: basedpyright, semgrep, check-changelog |
 
-Release publishing still runs `python -m build` in `.github/workflows/release.yml` on tag creation.
+Release publishing runs in `.github/workflows/release.yml` on release publication: a no-OIDC `build-verify` job runs `uv build`, grype, the installed-distribution proof, and the clean wheel/sdist smoke; a separate `publish-pypi` job with `id-token: write` uploads the verified `dist/` to PyPI.
 
 **Lint policy:** `ruff` is the primary style linter (120-column, matches `pyproject.toml`). CI `flake8` runs only `E9,F63,F7,F82` (syntax errors and undefined names).
 
