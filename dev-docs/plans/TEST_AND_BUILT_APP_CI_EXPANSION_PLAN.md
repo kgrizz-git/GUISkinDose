@@ -186,9 +186,9 @@ commit as workflow edits.
    table rather than a naive positive-PSD assertion. Verified read-only with `settings_example.json`,
    cylinder phantom, default offsets on 2026-12-21: `siemens_axiom_artis.dcm` (known golden),
    `siemens_axiom_example_procedure.dcm` (self-check golden), `philips_allura_clarity_u601.dcm`
-   PSD ≈ 1.09405 with k_tab fallback on all events, `fake_scanner.dcm` PSD ≈ 1.302021 with k_tab
-   fallback on all events, and `philips_allura_clarity_u104.dcm` PSD 0.0 (all events miss the
-   patient). Put the four positive/fallback examples in the normal smoke with finite non-negative
+   PSD ≈ 1.09405 with k_tab clamped on 2 events and exact on the rest, `fake_scanner.dcm`
+   PSD ≈ 1.302021 with k_tab fallback on all events, and `philips_allura_clarity_u104.dcm`
+   PSD 0.0 (all events miss the patient). Put the four positive/fallback examples in the normal smoke with finite non-negative
    PSD + expected statuses/warnings/counts; keep `u104` as a **separate known all-miss case**
    asserting the all-miss warning from `calculate_irradiation_event_result.py:79` and PSD 0.0
    (do not claim it is desired geometry behavior), and record a follow-up in this plan/`TO_DO.md`
@@ -315,3 +315,7 @@ commit as workflow edits.
 - 2026-12-21 (Chunk 1): the optional Ubuntu-only `guiskindose[gui]` clean-venv leg was
   skipped to keep CI time down; the GUI extra is already exercised by `gui-smoke` and the
   planned cross-OS GUI subset.
+- 2026-12-21 (Chunk 3): `philips_allura_clarity_u104.dcm` with `settings_example.json`, the
+  cylinder phantom, and default offsets reports PSD 0.0 because every event misses the
+  patient. The CLI smoke pins that known all-miss behavior and its warning; confirm whether
+  the default offsets are correct or whether the Philips frame needs tuned offsets.
