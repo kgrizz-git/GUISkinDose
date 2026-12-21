@@ -48,16 +48,23 @@ duplicate existing coverage, or conflict with repo policy are explicit non-goals
   forbids inline `${{ }}` in `run:` blocks. `tests/unittests/test_ci_scanner_security_policy.py`
   slices `ci.yml` jobs by adjacent job names. `ci-issue-notify`/`ci-issue-close` maintain explicit
   `needs:` lists and failure summaries.
-- Plot modes: `settings.mode` allows `calculate_dose`, `plot_setup`, `plot_event`,
-  `plot_procedure`; `plot_dosemap` is the boolean `settings.plot.plot_dosemap` under
-  `calculate_dose`. For plot modes `calculate_dose()` returns `(None, None, None)`; `analyze_data`
-  raises for `dict`/`json` output when output is `None`; geometry plots are rendered for side effect
-  and not returned. `plot_dosemap` with `dict` output skips the dose-map plot. These modes have no
-  automated end-to-end coverage.
+- Plot modes: `settings.mode` includes `MODE_PLOT_DOSEMAP = "plot_dosemap"` as a real dose mode
+  handled by `calculate_dose()` (`calculate_dose/calculate_dose.py:202-204`) alongside
+  `calculate_dose`; `settings.plot.plot_dosemap` is a separate boolean consumed by
+  `create_dose_map_plot()` (`plotting/create_dose_map_plot.py:57`). For the geometry modes
+  `plot_setup`, `plot_event`, `plot_procedure`, `calculate_dose()` returns `(None, None, None)`;
+  `analyze_data` raises for `dict`/`json` output when output is `None`; geometry plots are rendered
+  for side effect via `create_plot_and_save_to_file()` (called by name in
+  `create_setup_and_event_plot.py` and `plot_procedure.py`, which builds a `go.Figure` and calls
+  `Figure.show`) and are not returned. `plot_dosemap` with `dict` output skips the dose-map plot.
+  Existing `test_analyze_data.py` covers only the HTML/missing-output slices.
 - NiceGUI server: `run_gui()` always auto-opens the browser in browser mode, generates the launch
   token internally, and blocks in `ui.run`; only `/` is an HTTP page (help markdown is read from
-  disk), and static assets live under the `register_gui_static_files()` route. Every non-root HTTP
-  request needs the token-derived session cookie (`gui/loopback_security.py`).
+  disk), and static assets live under the `register_gui_static_files()` route. Every HTTP request
+  needs the launch token or its session cookie; unauthenticated root is rejected too
+  (`gui/loopback_security.py:265-286`). NiceGUI 4.2 starts and stops cleanly when
+  `run_gui(native=False, port=<free>)` runs in a worker thread and `app.shutdown()` is called
+  (verified read-only on this checkout; record the model in the seam tests).
 - `playwright` / `pytest-playwright` are in `[dev]`; per `dev-docs/AGENT_PLAYBOOK.md` Playwright is
   for explicit visual verification only and must not enter the routine CI loop. `ci.yml` has a
   weekly schedule (no nightly workflow); its `coverage-pr` comment still claims Playwright tests run
@@ -76,10 +83,11 @@ commit as workflow edits.
 1. **Make `scripts/verify_distribution.py` self-contained for CI.**
    - Replace the hard dependency on gitignored `tests/manual_tests/corrections.db` with a
      generated legacy SQLite fixture built under `tmp/dist-proof/` from the packaged correction
-     tables (mirror `_legacy_db` in `tests/unittests/test_correction_data_provider.py`: create
-     `hvl_combined`, `correction_medium_and_backscatter`,
+     tables (mirror `_legacy_db` in `tests/unittests/test_correction_data_provider.py:104-109`:
+     create `hvl_combined`, `correction_medium_and_backscatter`,
      `correction_table_and_pad_attenuation`, and `device_info` from the package's CSV tables).
-     Keep an optional `--legacy-db PATH` override for local real-DB checks; never commit the DB.
+     This proves the adapter against normalized tables, not a historical DB schema; keep an
+     optional `--legacy-db PATH` override for local real-DB checks and never commit the DB.
    - Add pure-helper unit tests (new `tests/unittests/test_verify_distribution.py`, or extend an
      existing script test) for fixture creation, path sanitization/leak detection, and failure
      reporting. Keep output free of absolute paths.
@@ -100,9 +108,16 @@ commit as workflow edits.
      `scripts/smoke_dist_cli.py`) that creates fresh hermetic venvs from `dist/*.whl` and
      `dist/*.tar.gz` (sdist install triggers PEP 517 backend resolution: needs network or uv cache;
      budget ~30–60 s and a bounded timeout), verifies the import resolves inside the venv, runs the
-     installed `guiskindose` console script (`.venv/Scripts/guiskindose.exe` on Windows) and
-     `python -m guiskindose --help`, and one CLI calculation on a bundled example with a temp
-     settings JSON. Assert finite positive PSD and no absolute path leakage.
+     installed `guiskindose` console script (proof venv path:
+     `tmp/dist-proof/venv/bin/guiskindose`, or `tmp/dist-proof/venv/Scripts/guiskindose.exe` on
+     Windows) and `python -m guiskindose --help`, and one CLI calculation on the named example
+     `siemens_axiom_artis.dcm` with a temp settings JSON (from `load_settings_example_json()` with
+     `mode="calculate_dose"`, `phantom.model="cylinder"`, `plot.plot_dosemap=False`, matching
+     `tests/unittests/test_cli_end_to_end.py`), invoked as
+     `guiskindose -f <example> -s <settings.json> --output-format json`; parse the last JSON line
+     and assert the PSD matches the existing positive golden (~1.1773 mGy, abs=1e-3) with no
+     absolute path leakage. `philips_allura_clarity_u104.dcm` is not a positive-PSD fixture (see
+     Chunk 3.2).
    - Optionally install `guiskindose[gui]` in an Ubuntu-only leg and import `guiskindose.gui.app`
      so the common user extra is proven (skip on Windows/macOS if runtime cost is too high).
    - Add the smoke to the `ci.yml` build job (Ubuntu + Windows) and to the release verify job
@@ -124,10 +139,11 @@ commit as workflow edits.
 2. **Reusable GUI launch smoke for release artifacts.**
    - Extract the proven smoke from `portable-spike.yml` into reusable helpers under
      `packaging/portable/` (POSIX shell + Windows PowerShell or a small Python driver):
-     parameterize native-window-child vs browser-mode loopback assertions; use an ephemeral/preferred
-     free port rather than a hardcoded `8765` where feasible; redact `token=` in any captured output
-     (match `redact_launch_token` in `entry.py`) and never upload raw console logs; always terminate
-     child processes on timeout.
+     parameterize native-window-child vs browser-mode loopback assertions; native smoke stays on
+     the default/fallback port `8765` (the frozen entry takes no port argument); ephemeral ports
+     are only for the seam/`--gui-check`; redact `token=` in any captured output (match
+     `redact_launch_token` in `entry.py`) and never upload raw console logs; always terminate child
+     processes on timeout.
    - Run the smoke in `portable-windows-linux-release.yml` on the unzipped final artifact before
      `ci_attach_github_release.sh`: Windows native-window smoke; Linux **browser-mode loopback**
      smoke with `BROWSER` pointed at a no-op (or `--gui-check` below) because Linux has no native
@@ -141,7 +157,9 @@ commit as workflow edits.
      browser auto-open (`open_browser=False`), exposes the bound loopback port and launch token to
      the caller (never logged), and supports explicit shutdown (NiceGUI `app.shutdown()` / server
      stop) without relying on disconnect-idle shutdown (plain HTTP GETs do not hold sockets).
-     `run_gui()` uses the same seam.
+     `run_gui()` uses the same seam. Prefer the verified worker-thread model:
+     `run_gui(native=False, port=<free>)` runs in a worker thread and `app.shutdown()` stops it
+     (NiceGUI 4.2); tests must join/clean up the thread deterministically.
    - Add `packaging/portable/guicheck.py`: starts the GUI headless on an ephemeral port, uses the
      launch token to bootstrap a session cookie, GETs `/` and one static asset from
      `register_gui_static_files()` with the cookie, asserts unauthenticated requests are rejected
@@ -156,18 +174,23 @@ commit as workflow edits.
 ### Chunk 3 — Functional end-to-end test breadth
 
 1. **CLI export format E2E** (`tests/unittests/test_cli_end_to_end.py`): subprocess
-   `--export-format` runs for `pdf`, `docx`, `xlsx`, `html` on a bundled example. Assert the file
-   exists, is non-empty, parses (`zipfile`/readers or magic bytes), and contains no local path
-   strings. Keep existing `xlsx`/`html` helper tests intact.
+   `--export-format` runs for `pdf`, `docx`, `xlsx`, `html` on a bundled example. `run_cli_export()`
+   calls `collect_export_payload()` with images by default (`main.py:705`,
+   `export/payload.py:225,260`), so each export may render two PNGs through Kaleido or record
+   "image unavailable"; do not assert image content, account for browser/runtime variance, and
+   assert the file exists, is non-empty, parses (`zipfile`/readers or magic bytes), and contains no
+   local path strings. Keep existing `xlsx`/`html` helper tests intact.
 2. **All bundled RDSR examples through the CLI** (parameterized smoke): add a per-file expectation
    table rather than a naive positive-PSD assertion. Verified read-only with `settings_example.json`,
    cylinder phantom, default offsets on 2026-12-21: `siemens_axiom_artis.dcm` (known golden),
    `siemens_axiom_example_procedure.dcm` (self-check golden), `philips_allura_clarity_u601.dcm`
    PSD ≈ 1.09405 with k_tab fallback on all events, `fake_scanner.dcm` PSD ≈ 1.302021 with k_tab
-   fallback on all events, `philips_allura_clarity_u104.dcm` PSD 0.0 because all events miss the
-   patient. Assert finite non-negative PSD, per-file expected statuses/warnings/counts (and exact
-   golden where meaningful); document that `u104` zero PSD is expected geometry-miss behavior, not
-   a failure. No new fixtures.
+   fallback on all events, and `philips_allura_clarity_u104.dcm` PSD 0.0 (all events miss the
+   patient). Put the four positive/fallback examples in the normal smoke with finite non-negative
+   PSD + expected statuses/warnings/counts; keep `u104` as a **separate known all-miss case**
+   asserting the all-miss warning from `calculate_irradiation_event_result.py:79` and PSD 0.0
+   (do not claim it is desired geometry behavior), and record a follow-up in this plan/`TO_DO.md`
+   to confirm whether default offsets for `u104` are correct or need tuned offsets. No new fixtures.
 3. **Full NiceGUI `User` flow** (`tests/gui/`): load the bundled example (reuse
    `_load_philips_example` in `test_gui_flows.py` or a Siemens example), run calculation, assert
    Results shows a PSD/result state, then exercise the Export tab with download/save captured by
@@ -178,17 +201,20 @@ commit as workflow edits.
 4. **Human-mesh `calculate_dose` smoke** (non-GUI unittest): `main()` with
    `phantom.model = "human"` for `hudfrid` and one `*_arms_down` mesh, plus directional habitus
    scaling (`scale_lat`/`scale_ap`/`scale_lon`) changing geometry; assert finite PSD, expected mesh
-   resolution, and scaling behavior. Use a fast bundled RDSR/settings; keep under ~15 s; mark `slow`
-   only if it cannot stay fast enough for PR CI (document runtime in the test or plan progress log).
+   resolution, and scaling behavior. Use a fast bundled RDSR/settings and keep under ~15 s (no
+   reliance on the informational `slow` marker; if it cannot stay fast enough for PR CI, split or
+   deselect it explicitly in the job and record runtime in the plan progress log).
 5. **Plot-mode tests with the real contracts**: test `plot_setup`, `plot_event`, and
-   `plot_procedure` through `main()`/`analyze_data()` with the plot/save function monkeypatched to
-   capture the `go.Figure` passed to geometry plotting (since plot figures are side-effect rendered
-   and not returned), asserting figure/trace/slider structure, `output is None` for plot modes,
-   the expected `RuntimeError` for `dict`/`json` output with `None` result, and Plotly config keeps
-   cloud sharing off. For dose-map plotting, test `calculate_dose` with
-   `settings.plot.plot_dosemap = True` (including that `dict` output skips creating a dose-map plot)
-   rather than treating `plot_dosemap` as a mode. Do not assert "calculate_dose was not called"
-   (it is always called by `analyze_data`).
+   `plot_procedure` through `main()`/`analyze_data()` with the capture target `go.Figure.show`
+   patched (or both module-local `create_plot_and_save_to_file` names) so every side-effect render
+   is captured as a `go.Figure`; assert traces and layout (including the procedure slider layout),
+   `output is None` for geometry plot modes, the expected `RuntimeError` for `dict`/`json` output
+   with `None` result, and that Plotly config keeps cloud sharing off. Separately cover the real
+   `MODE_PLOT_DOSEMAP` dose mode (returns dose output in HTML/dict; existing
+   `test_analyze_data.py` has only its missing-output HTML slice) and the
+   `settings.plot.plot_dosemap` boolean where `create_dose_map_plot()` consumes it (including
+   `dict` output skipping dose-map creation). Do not assert "calculate_dose was not called" (it is
+   always called by `analyze_data`).
 
 ### Chunk 4 — Cross-OS GUI and opt-in real-browser smoke
 
