@@ -7,6 +7,7 @@ and artifact selection are pure and tested here.
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -52,6 +53,18 @@ def test_single_artifact_requires_exactly_one(tmp_path: Path, capsys: pytest.Cap
     out = capsys.readouterr().out
     assert "a.whl" in out
     assert "b.whl" in out
+
+
+def test_run_timeout_is_value_free(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def boom(*_args: object, **_kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(cmd=["/secret/absolute/command"], timeout=1)
+
+    monkeypatch.setattr(smoke_dist_cli.subprocess, "run", boom)
+
+    result = smoke_dist_cli._run(["/secret/absolute/command"], cwd=tmp_path, timeout=1)
+
+    assert result.returncode == 124
+    assert "/secret" not in result.stderr
 
 
 def test_clean_env_strips_checkout_and_secret_values(monkeypatch: pytest.MonkeyPatch) -> None:

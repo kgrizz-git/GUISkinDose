@@ -9,6 +9,7 @@ kept path-free in their output.
 from __future__ import annotations
 
 import sqlite3
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -39,6 +40,22 @@ def test_legacy_db_is_not_written_to_a_tracked_path() -> None:
     """The proof fixture lives under the gitignored ``tmp/`` tree, never in tests/."""
     assert verify_distribution.PROOF_DIR.is_relative_to(verify_distribution.REPO / "tmp")
     assert not verify_distribution.PROOF_DIR.is_relative_to(verify_distribution.REPO / "tests")
+
+
+def test_run_timeout_is_value_free(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    def boom(*_args: object, **_kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(cmd=["/secret/absolute/command"], timeout=1)
+
+    monkeypatch.setattr(verify_distribution.subprocess, "run", boom)
+
+    with pytest.raises(SystemExit):
+        verify_distribution._run(tmp_path / "python", tmp_path / "snippet.py", tmp_path, {})
+    captured = capsys.readouterr()
+    assert "timed out" in captured.out
+    assert "/secret" not in captured.out
+    assert "/secret" not in captured.err
 
 
 def test_override_inside_proof_dir_is_rejected(tmp_path: Path) -> None:

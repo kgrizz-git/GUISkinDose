@@ -37,11 +37,10 @@ def test_gui_cross_os_macos_stays_on_schedule_and_dispatch() -> None:
     """Billing policy: macOS is not added to PR/main runs."""
     matrix = _jobs()["gui-cross-os"]["strategy"]["matrix"]["os"]
 
-    assert isinstance(matrix, str)
-    assert "macos-latest" in matrix
-    assert "windows-latest" in matrix
-    assert "github.event_name == 'schedule'" in matrix
-    assert "github.event_name == 'workflow_dispatch'" in matrix
+    assert matrix == (
+        "${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') "
+        "&& fromJSON('[\"windows-latest\", \"macos-latest\"]') || fromJSON('[\"windows-latest\"]') }}"
+    )
 
 
 def test_gui_cross_os_runs_the_documented_subset() -> None:

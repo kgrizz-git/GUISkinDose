@@ -197,15 +197,19 @@ def _legacy_db(path: Path) -> None:
 
 def _run(python: Path, snippet: Path, cwd: Path, extra: dict[str, str]) -> dict[str, Any]:
     """Execute the proof snippet in one interpreter, return its JSON report."""
-    proc = subprocess.run(
-        [str(python), str(snippet)],
-        cwd=cwd,
-        env=_clean_env(extra),
-        capture_output=True,
-        text=True,
-        timeout=600,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            [str(python), str(snippet)],
+            cwd=cwd,
+            env=_clean_env(extra),
+            capture_output=True,
+            text=True,
+            timeout=600,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        print("FAIL: proof run timed out")
+        raise SystemExit(1) from None
     if proc.returncode != 0:
         raise RuntimeError(f"proof run failed in {cwd.name}:\n{_safe(proc.stderr[-2000:])}")
     return json.loads(proc.stdout.strip().splitlines()[-1])
@@ -262,15 +266,19 @@ def _build_and_select_wheel(uv: str, skip_build: bool) -> Path | None:
     dist = REPO / "dist"
     if not skip_build:
         print("--- uv build ---")
-        proc = subprocess.run(
-            [uv, "build", "--clear"],
-            cwd=REPO,
-            env=_clean_env({}),
-            capture_output=True,
-            text=True,
-            timeout=600,
-            check=False,
-        )
+        try:
+            proc = subprocess.run(
+                [uv, "build", "--clear"],
+                cwd=REPO,
+                env=_clean_env({}),
+                capture_output=True,
+                text=True,
+                timeout=600,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            print("FAIL: uv build timed out")
+            return None
         if proc.returncode != 0:
             print(f"FAIL: uv build failed:\n{_safe(proc.stderr[-2000:])}")
             return None
@@ -325,14 +333,69 @@ def _create_proof_venv(uv: str, *, quick: bool) -> Path | None:
     if quick:
         venv_args.append("--system-site-packages")
         print("NOTE: --quick mode (system-site-packages); not canonical §5 evidence")
-    proc = subprocess.run(
-        venv_args, cwd=REPO, env=_clean_env({}), capture_output=True, text=True, timeout=600, check=False
-    )
+    try:
+        proc = subprocess.run(
+            venv_args, cwd=REPO, env=_clean_env({}), capture_output=True, text=True, timeout=600, check=False
+        )
+    except subprocess.TimeoutExpired:
+        print("FAIL: proof venv creation timed out")
+        return None
     if proc.returncode != 0:
         print(f"FAIL: proof venv creation failed:\n{_safe(proc.stderr[-2000:])}")
         return None
     bin_dir = venv_dir / ("Scripts" if os.name == "nt" else "bin")
     return _venv_python(bin_dir)
+
+
+def _install_wheel(uv: str, proof_python: Path, wheel: Path) -> bool:
+    """Install the wheel into the proof venv; True when uv succeeds."""
+    print("--- install wheel into proof venv ---")
+    try:
+        proc = subprocess.run(
+            # argv list (no shell) of validated repo-local paths; values are never user input.
+            # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
+            [uv, "pip", "install", "--python", str(proof_python), str(wheel)],
+            cwd=REPO,
+            env=_clean_env({}),
+            capture_output=True,
+            text=True,
+            timeout=600,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        print("FAIL: wheel install timed out")
+        return False
+    if proc.returncode != 0:
+        print(f"FAIL: wheel install failed:\n{_safe(proc.stderr[-2000:])}")
+        return False
+    return True
+
+
+def _import_guard_ok(proof_python: Path, cwd: Path, venv_dir: Path) -> bool:
+    """True when the installed package imports from inside the proof venv."""
+    # Import-path guard: the installed import must resolve inside the proof
+    # venv (containment is the whole check — no extra path-component rules,
+    # which would false-fail when the checkout itself lives under a "src"
+    # directory). Never print guard_file: on failure it is an absolute
+    # checkout path and raw paths must not be emitted (privacy rule).
+    try:
+        proc = subprocess.run(
+            # argv list (no shell) of a validated proof-venv path and a constant snippet.
+            # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
+            [str(proof_python), "-c", "import guiskindose; print(guiskindose.__file__)"],
+            cwd=cwd,
+            env=_clean_env({}),
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        print("FAIL: import guard timed out")
+        return False
+    if proc.returncode != 0:
+        return False
+    return Path(proc.stdout.strip()).resolve().is_relative_to(venv_dir.resolve())
 
 
 def main() -> int:
@@ -365,43 +428,13 @@ def main() -> int:
     if proof_python is None:
         return 1
     venv_dir = proof_python.parent.parent
-    print("--- install wheel into proof venv ---")
-    proc = subprocess.run(
-        # argv list (no shell) of validated repo-local paths; values are never user input.
-        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
-        [uv, "pip", "install", "--python", str(proof_python), str(wheel)],
-        cwd=REPO,
-        env=_clean_env({}),
-        capture_output=True,
-        text=True,
-        timeout=600,
-        check=False,
-    )
-    if proc.returncode != 0:
-        print(f"FAIL: wheel install failed:\n{_safe(proc.stderr[-2000:])}")
+    if not _install_wheel(uv, proof_python, wheel):
         return 1
 
     snippet = PROOF_DIR / "snippet.py"
     snippet.write_text(SNIPPET, encoding="utf-8")
 
-    # Import-path guard: the installed import must resolve inside the proof
-    # venv (containment is the whole check — no extra path-component rules,
-    # which would false-fail when the checkout itself lives under a "src"
-    # directory). Never print guard_file: on failure it is an absolute
-    # checkout path and raw paths must not be emitted (privacy rule).
-    guard_proc = subprocess.run(
-        # argv list (no shell) of a validated proof-venv path and a constant snippet.
-        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
-        [str(proof_python), "-c", "import guiskindose; print(guiskindose.__file__)"],
-        cwd=PROOF_DIR,
-        env=_clean_env({}),
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
-    guard_file = Path(guard_proc.stdout.strip()).resolve() if guard_proc.returncode == 0 else None
-    guard_ok = guard_file is not None and guard_file.is_relative_to(venv_dir.resolve())
+    guard_ok = _import_guard_ok(proof_python, PROOF_DIR, venv_dir)
     _check(guard_ok, failures, "installed import resolves inside proof venv")
     if failures:
         return 1
