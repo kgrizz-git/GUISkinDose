@@ -36,6 +36,12 @@ That keeps SemVer and contributor history organized.
   use-after-free, and compact-serializer out-of-bounds write), which had no fixed orjson release. The
   `gui` and `gui-native` extras now require `nicegui>=4.2.0,<5`. Dose calculation is unchanged.
 
+### Fixed
+
+- **phi-scan reviewed-baseline expiry** (2026-12-22) — extended the expired 90-day baseline entry
+  for the synthetic `device_info.csv` header so the advisory CSV/TSV scan passes again; no raw
+  values were added and the deterministic privacy gates are unchanged.
+
 ## [1.2.0] - 2026-12-05
 
 Minor release: unsigned **Windows and Linux Light** portable zips attach to draft GitHub Releases before publish, and tabular re-parse correctly keeps per-exam offsets and coordinate flags when collapsing multi-study sheets to a single study.
