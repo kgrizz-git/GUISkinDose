@@ -26,6 +26,8 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
+PYPROJECT_FILENAME = "pyproject.toml"
+LOCK_FILENAME = "uv.lock"
 FIXED_DOCUTILS = (0, 23, 1)
 DOCUTILS_IGNORES = ("GHSA-c3cf-rq9c-2hg9", "GHSA-v94f-35v7-v735")
 _SECRET_ENV_SUFFIXES = ("_TOKEN", "_SECRET", "_PASSWORD", "_KEY", "_CREDENTIALS")
@@ -104,8 +106,8 @@ def probe_docutils_bump(
     try:
         with tempfile.TemporaryDirectory(prefix="docutils-bump-") as temporary:
             workdir = Path(temporary)
-            shutil.copy2(pyproject_path, workdir / "pyproject.toml")
-            shutil.copy2(lock_path, workdir / "uv.lock")
+            shutil.copy2(pyproject_path, workdir / PYPROJECT_FILENAME)
+            shutil.copy2(lock_path, workdir / LOCK_FILENAME)
             proc = runner(
                 [uv, "lock", "--upgrade"],
                 cwd=workdir,
@@ -118,7 +120,7 @@ def probe_docutils_bump(
             if proc.returncode != 0:
                 report["probe_error"] = f"uv_lock_exit_{proc.returncode}"
                 return report
-            upgraded = docutils_versions((workdir / "uv.lock").read_text(encoding="utf-8"))
+            upgraded = docutils_versions((workdir / LOCK_FILENAME).read_text(encoding="utf-8"))
     except subprocess.TimeoutExpired:
         report["probe_error"] = "TimeoutExpired"
         return report
@@ -145,7 +147,7 @@ def _write_outputs(report: dict[str, str]) -> None:
 
 def main() -> int:
     """Run the probe for the checkout and return 0 when the probe completed."""
-    report = probe_docutils_bump(REPO / "pyproject.toml", REPO / "uv.lock")
+    report = probe_docutils_bump(REPO / PYPROJECT_FILENAME, REPO / LOCK_FILENAME)
     _write_outputs(report)
     return 0 if report["probe_ok"] == "true" else 1
 

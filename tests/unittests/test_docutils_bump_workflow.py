@@ -128,7 +128,8 @@ def test_issue_script_opens_bump_issue_when_available() -> None:
     call = result["calls"][0]
     assert call["operation"] == "create"
     assert call["labels"] == ["dependencies"]
-    assert "0.22.4" in call["body"] and "0.23.2" in call["body"]
+    assert "0.22.4" in call["body"]
+    assert "0.23.2" in call["body"]
     assert "GHSA-c3cf-rq9c-2hg9" in call["body"]
 
 
