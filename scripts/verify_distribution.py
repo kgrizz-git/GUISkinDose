@@ -390,6 +390,8 @@ def main() -> int:
     # directory). Never print guard_file: on failure it is an absolute
     # checkout path and raw paths must not be emitted (privacy rule).
     guard_proc = subprocess.run(
+        # argv list (no shell) of a validated proof-venv path and a constant snippet.
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
         [str(proof_python), "-c", "import guiskindose; print(guiskindose.__file__)"],
         cwd=PROOF_DIR,
         env=_clean_env({}),
