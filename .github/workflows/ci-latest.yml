@@ -134,6 +134,116 @@ jobs:
               body, labels: ['dependencies'] });
           }
 
+  docutils-bump-probe:
+    # Advisory expiry monitor for the two temporary docutils ignores in [tool.uv.audit].
+    # Runs only the resolver in a temp copy of pyproject.toml/uv.lock; it has no
+    # issues: write permission, so no repository-executed code can touch the issue API.
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    outputs:
+      probe_ok: ${{ steps.probe.outputs.probe_ok }}
+      bump_available: ${{ steps.probe.outputs.bump_available }}
+      suppression_present: ${{ steps.probe.outputs.suppression_present }}
+      current_versions: ${{ steps.probe.outputs.current_versions }}
+      upgraded_versions: ${{ steps.probe.outputs.upgraded_versions }}
+      probe_error: ${{ steps.probe.outputs.probe_error }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: '3.12'
+    - name: Install uv
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      with:
+        version: ">=0.11.19"
+    - name: Probe whether docutils can be bumped
+      id: probe
+      continue-on-error: true
+      run: python scripts/check_docutils_bump.py
+
+  docutils-bump-issue:
+    # Metadata-only issue step, separate from the probe job that runs uv/resolver code.
+    # No checkout or dependency installation; github.token only reaches github-script.
+    needs: docutils-bump-probe
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+    - name: Track docutils suppression bumpability
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9
+      env:
+        PROBE_OK: ${{ needs.docutils-bump-probe.outputs.probe_ok }}
+        BUMP_AVAILABLE: ${{ needs.docutils-bump-probe.outputs.bump_available }}
+        SUPPRESSION_PRESENT: ${{ needs.docutils-bump-probe.outputs.suppression_present }}
+        CURRENT_VERSIONS: ${{ needs.docutils-bump-probe.outputs.current_versions }}
+        UPGRADED_VERSIONS: ${{ needs.docutils-bump-probe.outputs.upgraded_versions }}
+        PROBE_ERROR: ${{ needs.docutils-bump-probe.outputs.probe_error }}
+      with:
+        script: |
+          const { owner, repo } = context.repo;
+          const bumpMarker = '<!-- docutils-suppression-bump-available -->';
+          const failureMarker = '<!-- docutils-suppression-bump-probe-failure -->';
+          const bot = 'github-actions[bot]';
+          const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+          const issues = await github.paginate(github.rest.issues.listForRepo, {
+            owner, repo, state: 'open', labels: 'dependencies', per_page: 100,
+          });
+          const owned = marker => issues.filter(issue => !issue.pull_request &&
+            issue.user?.login === bot && (issue.body || '').includes(marker));
+          const bumpIssues = owned(bumpMarker);
+          const failureIssues = owned(failureMarker);
+          const close = async issue => github.rest.issues.update({
+            owner, repo, issue_number: issue.number, state: 'closed', state_reason: 'completed',
+          });
+          const upsert = async (existing, title, body) => {
+            if (existing.length) {
+              if (existing[0].body !== body) {
+                await github.rest.issues.update({ owner, repo, issue_number: existing[0].number, body });
+              }
+              for (const duplicate of existing.slice(1)) await close(duplicate);
+              return;
+            }
+            const issue = await github.rest.issues.create({
+              owner, repo, title, body, labels: ['dependencies'], assignees: [owner],
+            });
+            core.info(`Opened docutils monitor issue #${issue.data.number}`);
+          };
+
+          if (process.env.PROBE_OK !== 'true') {
+            const errorLabel = process.env.PROBE_ERROR || 'unknown';
+            const body = [failureMarker, '', 'The weekly docutils bump probe failed; bumpability is unknown.',
+              `Value-free error code: \`${errorLabel}\``, `Run: ${runUrl}`,
+              'No files were changed. A later successful probe closes this issue.'].join('\n');
+            await upsert(failureIssues, 'docutils bump monitor failed', body);
+            return;
+          }
+          for (const issue of failureIssues) await close(issue);
+          const available = process.env.BUMP_AVAILABLE === 'true' &&
+            process.env.SUPPRESSION_PRESENT === 'true';
+          if (!available) {
+            for (const issue of bumpIssues) await close(issue);
+            core.info('Docutils suppression cannot be removed yet.');
+            return;
+          }
+          const current = process.env.CURRENT_VERSIONS || 'none';
+          const upgraded = process.env.UPGRADED_VERSIONS || 'none';
+          const body = [bumpMarker, '', `@${owner} — the weekly docutils bump monitor found that docutils >= 0.23.1 can now resolve.`,
+            '', `Current locked docutils versions: \`${current}\`; upgraded resolution: \`${upgraded}\`.`,
+            '', 'Remove `GHSA-c3cf-rq9c-2hg9` and `GHSA-v94f-35v7-v735` from `[tool.uv.audit] ignore` in `pyproject.toml`, then:',
+            '```', 'uv lock --upgrade-package docutils --upgrade-package sphinx --upgrade-package sphinx-rtd-theme',
+            'uv run --no-sync python scripts/audit_dependencies.py',
+            'python scripts/check_doc_freshness.py', '```',
+            '', 'Update the audit note and removal condition in `dev-docs/TO_DO.md`, and run the normal commit/push gates.',
+            'This monitor never edits files or bypasses hooks.', `Run: ${runUrl}`].join('\n');
+          await upsert(bumpIssues, 'Remove temporary docutils audit suppression', body);
+
   latest-deps:
     runs-on: ubuntu-latest
     steps:

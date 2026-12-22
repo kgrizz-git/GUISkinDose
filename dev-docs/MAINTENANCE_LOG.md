@@ -8,6 +8,12 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **Weekly docutils suppression monitor** (2026-12-22) — `ci-latest.yml` now runs a
+  `docutils-bump-probe` job that copies `pyproject.toml`/`uv.lock` to a temp dir and runs
+  `uv lock --upgrade` through `scripts/check_docutils_bump.py`, plus a metadata-only
+  `docutils-bump-issue` job that opens/updates or auto-closes a `dependencies` issue when the
+  temporary docutils GHSAs can be removed from `[tool.uv.audit] ignore`. The probe has no
+  issue-write permission; the issue job has no checkout.
 - **Expanded functional tests and built-app CI** (2026-12-21) — delivered
   [TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md](plans/archive/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md) in five chunks.
   Chunk 1 generates the explicit-DB fixture from packaged tables (no gitignored local
