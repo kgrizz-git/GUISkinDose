@@ -268,9 +268,27 @@ skips = ["B101"]
 # on the alert where the reasoning stays attached to the advisory. Scanner-only advisories that
 # Semgrep's own pins hold back are listed in tools/semgrep/pyproject.toml's [tool.uv.audit].
 #
-ignore = []
-# No `ignore-until-fixed` entries active. The former nltk GHSA-8mgp-746c-j5xp entry disappeared
-# with the safety dev dependency (nltk was safety-only; see CHANGELOG [1.0.0] `### Removed`).
+# Docutils 0.22.4 (docs extra only): Sphinx 9.0.4 on Python 3.11 and 9.1.1 on Python 3.12 cap
+# `docutils<0.23`; only Sphinx 9.2.0 (Python >=3.13) and sphinx-rtd-theme 3.1.1 allow 0.23.x, so a
+# universal lock cannot resolve the fixed 0.23.1+ for every supported Python. These two advisories
+# are unreachable in this project's use: docs builds process trusted repository content and render
+# HTML with pydata-sphinx-theme (no LaTeX writer); app/runtime code never uses docutils. `uv audit`
+# has no expiry for `ignore`; GitHub Dependabot advisories remain independent and stay visible, and
+# the root monthly uv update group includes Sphinx/rtd/docutils. Remove these IDs once the docs
+# stack resolves docutils>=0.23 on all supported Pythons (tracked in dev-docs/TO_DO.md).
+ignore = [
+    "GHSA-c3cf-rq9c-2hg9",
+    "GHSA-v94f-35v7-v735",
+]
+# `ignore-until-fixed` suppresses only while no patched release exists, so it must clear itself
+# once Pillow publishes the fix. GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940 (published 2026-12-21,
+# Pillow <= 13.0.0, no fixed release as of 2026-12-22) is a hardware divide exception in
+# ImageMath integer divide/modulo with INT32_MIN and -1 on a crafted mode-I TIFF. This project
+# never calls ImageMath/lambda_eval; Pillow is used only through Image.open/show/convert/save on
+# app-generated PNGs (dose maps) and the privacy advisory conversion script. The same suppression
+# is recorded in tools/privacy-scan/pyproject.toml for its isolated lock. Revisit on the next
+# advisory review (dev-docs/TO_DO.md) or when Pillow releases a fix.
+ignore-until-fixed = ["GHSA-rr9w-vmjp-9cg9"]
 # NOTE (Dependabot): GitHub's advisory feed is independent of these ignores, and the uv.lock
 # dep_scope reads as runtime to Dependabot, so its alerts may stay open for suppressed transitive
 # dev-only advisories. CI's `uv audit` is the gate that matters.
