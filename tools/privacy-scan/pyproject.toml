@@ -23,7 +23,7 @@ dependencies = [
     "setuptools>=84.1.0",
     # Non-stdlib imports of run_image_privacy_advisory.py and check_sensitive_content.py.
     "pillow>=13.0.0",
-    "pypdf>=6.21.4",
+    "pypdf>=7.2.0",  # GHSA-vxwm-8m4v-3m2w (excessive memory use via crafted CMap entries)
     "pydicom>=2.3",
     # Transitive (e.g. via tldextract); 4.3.0 closes a batch of GHSA/CVE advisories on 4.2.x.
     "filelock>=4.3.0",
