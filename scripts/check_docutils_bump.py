@@ -31,7 +31,7 @@ LOCK_FILENAME = "uv.lock"
 FIXED_DOCUTILS = (0, 23, 1)
 DOCUTILS_IGNORES = ("GHSA-c3cf-rq9c-2hg9", "GHSA-v94f-35v7-v735")
 _SECRET_ENV_SUFFIXES = ("_TOKEN", "_SECRET", "_PASSWORD", "_KEY", "_CREDENTIALS")
-_VERSION_RE = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?")
+_VERSION_RE = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?$")
 
 
 def _clean_env() -> dict[str, str]:
@@ -56,7 +56,7 @@ def docutils_versions(lock_text: str) -> list[str]:
 
 def is_fixed_version(version: str) -> bool:
     """True when *version* is at least 0.23.1 (the first release fixing both advisories)."""
-    match = _VERSION_RE.match(version)
+    match = _VERSION_RE.fullmatch(version)
     if match is None:
         return False
     parts = tuple(int(part or 0) for part in match.groups())
@@ -130,7 +130,7 @@ def probe_docutils_bump(
     report["probe_ok"] = "true"
     report["upgraded_versions"] = ",".join(upgraded)
     report["bump_available"] = (
-        "true" if all_docutils_fixed(upgraded) and not all_docutils_fixed(current) else "false"
+        "true" if (all_docutils_fixed(upgraded) or all_docutils_fixed(current)) else "false"
     )
     return report
 

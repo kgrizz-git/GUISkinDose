@@ -38,7 +38,16 @@ def test_docutils_versions_reads_all_entries() -> None:
 
 @pytest.mark.parametrize(
     ("version", "fixed"),
-    [("0.22.4", False), ("0.23.0", False), ("0.23.1", True), ("0.23.2", True), ("0.24", True), ("bogus", False)],
+    [
+        ("0.22.4", False),
+        ("0.23.0", False),
+        ("0.23.1", True),
+        ("0.23.2", True),
+        ("0.24", True),
+        ("0.24.0rc1", False),
+        ("0.23.1.post1", False),
+        ("bogus", False),
+    ],
 )
 def test_is_fixed_version(version: str, fixed: bool) -> None:
     assert bump.is_fixed_version(version) is fixed
@@ -91,6 +100,24 @@ def test_probe_detects_full_upgrade(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     assert report["probe_ok"] == "true"
     assert report["bump_available"] == "true"
     assert report["upgraded_versions"] == "0.23.2"
+
+
+def test_probe_stays_available_when_current_lock_is_already_fixed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pyproject, lock = _prepare(tmp_path, current="0.23.2")
+    monkeypatch.setattr(bump.shutil, "which", lambda _name: "/usr/bin/uv")
+
+    def runner(_command: list[str], **kwargs: object) -> SimpleNamespace:
+        workdir = Path(str(kwargs["cwd"]))
+        (workdir / "uv.lock").write_text(_lock("0.23.2"), encoding="utf-8")
+        return SimpleNamespace(returncode=0)
+
+    report = bump.probe_docutils_bump(pyproject, lock, runner=runner)
+
+    assert report["probe_ok"] == "true"
+    assert report["bump_available"] == "true"
+    assert report["suppression_present"] == "true"
 
 
 def test_probe_handles_resolver_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

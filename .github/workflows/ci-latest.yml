@@ -170,7 +170,7 @@ jobs:
     # Metadata-only issue step, separate from the probe job that runs uv/resolver code.
     # No checkout or dependency installation; github.token only reaches github-script.
     needs: docutils-bump-probe
-    if: always() && github.ref == 'refs/heads/main'
+    if: "!cancelled() && github.ref == 'refs/heads/main'"
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -241,7 +241,7 @@ jobs:
             'uv run --no-sync python scripts/audit_dependencies.py',
             'python scripts/check_doc_freshness.py', '```',
             '', 'Update the audit note and removal condition in `dev-docs/TO_DO.md`, and run the normal commit/push gates.',
-            'This monitor never edits files or bypasses hooks.', `Run: ${runUrl}`].join('\n');
+            'This monitor never edits files or bypasses hooks.'].join('\n');
           await upsert(bumpIssues, 'Remove temporary docutils audit suppression', body);
 
   latest-deps:

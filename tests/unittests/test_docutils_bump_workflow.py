@@ -81,7 +81,7 @@ def test_issue_job_is_metadata_only_and_opens_or_closes_issue() -> None:
     issue = _jobs()["docutils-bump-issue"]
 
     assert issue["needs"] == "docutils-bump-probe"
-    assert issue["if"] == "always() && github.ref == 'refs/heads/main'"
+    assert issue["if"] == "!cancelled() && github.ref == 'refs/heads/main'"
     assert issue["permissions"] == {"contents": "read", "issues": "write"}
     assert len(issue["steps"]) == 1
     step = issue["steps"][0]
@@ -146,6 +146,51 @@ def test_issue_script_closes_bump_issue_when_not_available() -> None:
         "owner": "synthetic-owner",
         "repo": "synthetic-repo",
         "issue_number": 12,
+        "state": "closed",
+        "state_reason": "completed",
+    }]
+
+
+def test_issue_script_closes_bump_issue_when_suppression_absent() -> None:
+    issue = {
+        "number": 12,
+        "user": {"login": "github-actions[bot]"},
+        "body": "<!-- docutils-suppression-bump-available --> stale",
+    }
+    result = _run_issue_script(_env(BUMP_AVAILABLE="true", SUPPRESSION_PRESENT="false"), issues=[issue])
+
+    assert len(result["calls"]) == 1
+    assert result["calls"][0]["state"] == "closed"
+
+
+def test_issue_script_updates_first_and_closes_duplicates() -> None:
+    bot = {"login": "github-actions[bot]"}
+    issues = [
+        {"number": 12, "user": bot, "body": "<!-- docutils-suppression-bump-available --> old"},
+        {"number": 13, "user": bot, "body": "<!-- docutils-suppression-bump-available --> duplicate"},
+    ]
+    result = _run_issue_script(_env(BUMP_AVAILABLE="true", UPGRADED_VERSIONS="0.23.2"), issues=issues)
+
+    assert [call["operation"] for call in result["calls"]] == ["update", "update"]
+    assert result["calls"][0]["issue_number"] == 12
+    assert "body" in result["calls"][0]
+    assert result["calls"][1]["issue_number"] == 13
+    assert result["calls"][1]["state"] == "closed"
+
+
+def test_issue_script_closes_failure_issue_after_successful_probe() -> None:
+    issue = {
+        "number": 14,
+        "user": {"login": "github-actions[bot]"},
+        "body": "<!-- docutils-suppression-bump-probe-failure --> old failure",
+    }
+    result = _run_issue_script(_env(), issues=[issue])
+
+    assert result["calls"] == [{
+        "operation": "update",
+        "owner": "synthetic-owner",
+        "repo": "synthetic-repo",
+        "issue_number": 14,
         "state": "closed",
         "state_reason": "completed",
     }]
