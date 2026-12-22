@@ -146,6 +146,39 @@ def _observe(console: IO[bytes], log_path: Path | None, settle_seconds: float) -
     return _log_lines(_read_text(log_path) + _console_text(console))
 
 
+def _log_files(log_path: Path | None) -> list[Path]:
+    """The base native log plus any rotated siblings for this session."""
+    if log_path is None:
+        return []
+    return sorted({log_path, *log_path.parent.glob(log_path.name + "*")})
+
+
+def _snapshot_and_clear_logs(log_path: Path | None) -> dict[Path, bytes]:
+    """Save existing native logs and remove them so only this launch is observed."""
+    saved: dict[Path, bytes] = {}
+    files = _log_files(log_path)
+    for path in files:
+        with contextlib.suppress(OSError):
+            if path.is_file():
+                saved[path] = path.read_bytes()
+    for path in files:
+        with contextlib.suppress(OSError):
+            path.unlink()
+    return saved
+
+
+def _restore_logs(log_path: Path | None, saved: dict[Path, bytes]) -> None:
+    """Put the caller's original native logs back and drop files this launch created."""
+    for path in _log_files(log_path):
+        if path not in saved:
+            with contextlib.suppress(OSError):
+                path.unlink()
+    for path, data in saved.items():
+        with contextlib.suppress(OSError):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Launch the app once and print value-free PASS/FAIL lines."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -158,39 +191,42 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--require-log-lines", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.require_log_lines and args.mode != "native":
+        print("FAIL: --require-log-lines requires --mode native")
+        return 2
     if not args.exe.is_file():
         print("FAIL: app executable missing")
         return 1
 
     log_path = _native_log_path() if args.mode == "native" else None
-    if log_path is not None:
-        for stale in (log_path, *log_path.parent.glob(log_path.name + "*")):
-            with contextlib.suppress(OSError):
-                stale.unlink()
+    saved_logs = _snapshot_and_clear_logs(log_path)
 
     failures: list[str] = []
-    with tempfile.TemporaryFile() as console:
-        started_at = time.monotonic()
-        try:
-            proc = subprocess.Popen(
-                [str(args.exe)],
-                stdout=console,
-                stderr=subprocess.STDOUT,
-                env=_launch_env(args.mode),
-            )
-        except OSError as exc:
-            print(f"FAIL: launch failed ({type(exc).__name__})")
-            return 1
-        try:
-            up = _wait_for_port("127.0.0.1", args.port, args.startup_timeout)
-            startup_s = round(time.monotonic() - started_at, 1)
-            processes = 0
-            started_logged = ready_logged = False
-            if up and args.mode == "native":
-                started_logged, ready_logged = _observe(console, log_path, args.settle_seconds)
-                processes = _process_count(args.exe)
-        finally:
-            survivors = _terminate(proc, args.exe)
+    try:
+        with tempfile.TemporaryFile() as console:
+            started_at = time.monotonic()
+            try:
+                proc = subprocess.Popen(
+                    [str(args.exe)],
+                    stdout=console,
+                    stderr=subprocess.STDOUT,
+                    env=_launch_env(args.mode),
+                )
+            except OSError as exc:
+                print(f"FAIL: launch failed ({type(exc).__name__})")
+                return 1
+            try:
+                up = _wait_for_port("127.0.0.1", args.port, args.startup_timeout)
+                startup_s = round(time.monotonic() - started_at, 1)
+                processes = 0
+                started_logged = ready_logged = False
+                if up and args.mode == "native":
+                    started_logged, ready_logged = _observe(console, log_path, args.settle_seconds)
+                    processes = _process_count(args.exe)
+            finally:
+                survivors = _terminate(proc, args.exe)
+    finally:
+        _restore_logs(log_path, saved_logs)
 
     _check(up, failures, f"loopback server listened (startup_s={startup_s})")
     if args.mode == "native" and args.min_processes:

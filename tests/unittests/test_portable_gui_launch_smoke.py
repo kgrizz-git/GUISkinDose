@@ -77,6 +77,34 @@ def test_console_text_reads_without_printing(smoke: Any) -> None:
         assert smoke._console_text(console) == "hello\n"
 
 
+def test_snapshot_and_restore_logs_preserves_existing_history(smoke: Any, tmp_path: Path) -> None:
+    base = tmp_path / "guiskindose-native.log"
+    rotated = tmp_path / "guiskindose-native.log.1"
+    base.write_bytes(b"old session")
+    rotated.write_bytes(b"older session")
+
+    saved = smoke._snapshot_and_clear_logs(base)
+    assert not base.exists()
+    assert not rotated.exists()
+
+    base.write_bytes(b"this run")
+    created = tmp_path / "guiskindose-native.log.2"
+    created.write_bytes(b"this run rotated")
+    smoke._restore_logs(base, saved)
+
+    assert base.read_bytes() == b"old session"
+    assert rotated.read_bytes() == b"older session"
+    assert not created.exists()
+
+
+def test_browser_mode_rejects_require_log_lines(smoke: Any, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    exe = tmp_path / "GUISkinDose"
+    exe.write_bytes(b"")
+
+    assert smoke.main(["--exe", str(exe), "--mode", "browser", "--require-log-lines"]) == 2
+    assert "requires --mode native" in capsys.readouterr().out
+
+
 def test_launch_env_browser_uses_noop_opener(smoke: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BROWSER", "custom-opener")
     assert smoke._launch_env("browser")["BROWSER"] == "true"

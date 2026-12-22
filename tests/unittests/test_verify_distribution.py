@@ -41,6 +41,30 @@ def test_legacy_db_is_not_written_to_a_tracked_path() -> None:
     assert not verify_distribution.PROOF_DIR.is_relative_to(verify_distribution.REPO / "tests")
 
 
+def test_override_inside_proof_dir_is_rejected(tmp_path: Path) -> None:
+    assert verify_distribution._override_inside_proof_dir(verify_distribution.PROOF_DIR / "custom.db") is True
+    assert verify_distribution._override_inside_proof_dir(tmp_path / "custom.db") is False
+
+
+def test_clean_env_strips_secrets_and_virtualenv(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GITHUB_TOKEN", "secret")
+    monkeypatch.setenv("SONAR_TOKEN", "secret")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
+    monkeypatch.setenv("VIRTUAL_ENV", "/env")
+    monkeypatch.setenv("PYTHONPATH", "/checkout")
+    monkeypatch.setenv("GSD_KEEP", "yes")
+
+    env = verify_distribution._clean_env({"PROOF_MODE": "packaged"})
+
+    assert "GITHUB_TOKEN" not in env
+    assert "SONAR_TOKEN" not in env
+    assert "AWS_SECRET_ACCESS_KEY" not in env
+    assert "VIRTUAL_ENV" not in env
+    assert "PYTHONPATH" not in env
+    assert env["GSD_KEEP"] == "yes"
+    assert env["PROOF_MODE"] == "packaged"
+
+
 def test_venv_python_uses_platform_executable_name(tmp_path: Path) -> None:
     """Windows venvs expose ``python.exe``; POSIX venvs expose ``python``."""
     assert verify_distribution._venv_python(tmp_path, windows=True) == tmp_path / "python.exe"

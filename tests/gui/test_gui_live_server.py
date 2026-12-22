@@ -53,7 +53,8 @@ def live_server(monkeypatch: pytest.MonkeyPatch):
     ``tests/gui/conftest.py`` no-ops ``add_middleware`` for the simulation suite;
     this test re-installs the original. NiceGUI has no public reset for the
     process-global app/server state the seam mutates, so the fixture snapshots
-    the internals a started server changes and restores them afterwards.
+    the internals a started server changes and restores them afterwards. These
+    are pinned NiceGUI 4.x internals; re-check them on a NiceGUI major upgrade.
     """
     saved = {
         "middleware": list(gui_app.app.user_middleware),
@@ -77,24 +78,27 @@ def live_server(monkeypatch: pytest.MonkeyPatch):
         handle = start_gui_server(port=port, open_browser=False, announce_token=False, timeout=30)
         yield handle
     finally:
-        if handle is not None:
-            assert handle.stop(timeout=30), "GUI server thread did not stop"
-        gui_app.app.user_middleware[:] = saved["middleware"]
-        gui_app.app.middleware_stack = saved["stack"]
-        gui_app.app._disconnect_handlers[:] = saved["disconnect"]
-        gui_app.app._shutdown_handlers[:] = saved["shutdown"]
-        gui_app.app._state = saved["state"]
-        core.loop = saved["loop"]
-        core.root = saved["root"]
-        for name, value in saved["config"].items():
-            if value is _MISSING:
-                with contextlib.suppress(AttributeError):
-                    delattr(gui_app.app.config, name)
-            else:
-                setattr(gui_app.app.config, name, value)
-        Client.instances.clear()
-        Client.instances.update(saved["clients"])
-        configure_loopback_security(None)
+        stopped = handle.stop(timeout=30) if handle is not None else True
+        try:
+            gui_app.app.user_middleware[:] = saved["middleware"]
+            gui_app.app.middleware_stack = saved["stack"]
+            gui_app.app._disconnect_handlers[:] = saved["disconnect"]
+            gui_app.app._shutdown_handlers[:] = saved["shutdown"]
+            gui_app.app._state = saved["state"]
+            core.loop = saved["loop"]
+            core.root = saved["root"]
+            for name, value in saved["config"].items():
+                if value is _MISSING:
+                    with contextlib.suppress(AttributeError):
+                        delattr(gui_app.app.config, name)
+                else:
+                    setattr(gui_app.app.config, name, value)
+            Client.instances.clear()
+            Client.instances.update(saved["clients"])
+            configure_loopback_security(None)
+        finally:
+            if handle is not None:
+                assert stopped, "GUI server thread did not stop"
 
 
 def test_live_server_serves_token_gated_assets(live_server: GuiServerHandle) -> None:

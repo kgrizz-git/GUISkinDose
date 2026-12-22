@@ -140,13 +140,30 @@ print(json.dumps(report))
 """
 
 
+_SECRET_ENV_SUFFIXES = ("_TOKEN", "_SECRET", "_PASSWORD", "_KEY", "_CREDENTIALS")
+
+
+def _is_secret_env(key: str) -> bool:
+    """True for environment variables that could carry CI or cloud credentials."""
+    return key.upper().endswith(_SECRET_ENV_SUFFIXES)
+
+
 def _clean_env(extra: dict[str, str]) -> dict[str, str]:
-    """Subprocess env without checkout leakage plus proof variables."""
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    """Subprocess env without checkout leakage, secrets, or inherited virtualenvs."""
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key != "PYTHONPATH" and not _is_secret_env(key)
+    }
     env.pop("VIRTUAL_ENV", None)
     env.pop("VIRTUAL_ENV_PROMPT", None)
     env.update(extra)
     return env
+
+
+def _override_inside_proof_dir(path: Path) -> bool:
+    """True when a caller-supplied fixture is inside the scratch dir the proof clears."""
+    return path.resolve().is_relative_to(PROOF_DIR.resolve())
 
 
 def _safe(text: str) -> str:
@@ -246,7 +263,13 @@ def _build_and_select_wheel(uv: str, skip_build: bool) -> Path | None:
     if not skip_build:
         print("--- uv build ---")
         proc = subprocess.run(
-            [uv, "build", "--clear"], cwd=REPO, capture_output=True, text=True, timeout=600, check=False
+            [uv, "build", "--clear"],
+            cwd=REPO,
+            env=_clean_env({}),
+            capture_output=True,
+            text=True,
+            timeout=600,
+            check=False,
         )
         if proc.returncode != 0:
             print(f"FAIL: uv build failed:\n{_safe(proc.stderr[-2000:])}")
@@ -284,6 +307,34 @@ def _prepare_legacy_db(override: Path | None) -> Path | None:
     return legacy_db
 
 
+def _prepare_proof_scratch(override: Path | None) -> Path | None:
+    """Clear the proof scratch tree and return the legacy DB fixture for this run."""
+    if override is not None and _override_inside_proof_dir(override):
+        print("FAIL: --legacy-db path must be outside the proof scratch directory")
+        return None
+    if PROOF_DIR.exists():
+        shutil.rmtree(PROOF_DIR)
+    PROOF_DIR.mkdir(parents=True, exist_ok=True)
+    return _prepare_legacy_db(override)
+
+
+def _create_proof_venv(uv: str, *, quick: bool) -> Path | None:
+    """Create the hermetic proof venv and return its interpreter path."""
+    venv_dir = PROOF_DIR / "venv"
+    venv_args = [uv, "venv", str(venv_dir)]
+    if quick:
+        venv_args.append("--system-site-packages")
+        print("NOTE: --quick mode (system-site-packages); not canonical §5 evidence")
+    proc = subprocess.run(
+        venv_args, cwd=REPO, env=_clean_env({}), capture_output=True, text=True, timeout=600, check=False
+    )
+    if proc.returncode != 0:
+        print(f"FAIL: proof venv creation failed:\n{_safe(proc.stderr[-2000:])}")
+        return None
+    bin_dir = venv_dir / ("Scripts" if os.name == "nt" else "bin")
+    return _venv_python(bin_dir)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-build", action="store_true", help="reuse the dist/* wheel (fails unless exactly one)")
@@ -303,32 +354,24 @@ def main() -> int:
     if uv is None:
         print("FAIL: `uv` not found on PATH (precondition for build + venv)")
         return 1
-
     wheel = _build_and_select_wheel(uv, args.skip_build)
     if wheel is None:
         return 1
 
-    if PROOF_DIR.exists():
-        shutil.rmtree(PROOF_DIR)
-    PROOF_DIR.mkdir(parents=True, exist_ok=True)
-    legacy_db = _prepare_legacy_db(args.legacy_db)
+    legacy_db = _prepare_proof_scratch(args.legacy_db)
     if legacy_db is None:
         return 1
-
-    venv_dir = PROOF_DIR / "venv"
-    venv_args = [uv, "venv", str(venv_dir)]
-    if args.quick:
-        venv_args.append("--system-site-packages")
-        print("NOTE: --quick mode (system-site-packages); not canonical §5 evidence")
-    subprocess.run(venv_args, cwd=REPO, check=True, capture_output=True)
-    bin_dir = venv_dir / ("Scripts" if os.name == "nt" else "bin")
-    proof_python = _venv_python(bin_dir)
+    proof_python = _create_proof_venv(uv, quick=args.quick)
+    if proof_python is None:
+        return 1
+    venv_dir = proof_python.parent.parent
     print("--- install wheel into proof venv ---")
     proc = subprocess.run(
         # argv list (no shell) of validated repo-local paths; values are never user input.
         # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
         [uv, "pip", "install", "--python", str(proof_python), str(wheel)],
         cwd=REPO,
+        env=_clean_env({}),
         capture_output=True,
         text=True,
         timeout=600,

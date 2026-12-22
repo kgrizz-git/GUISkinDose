@@ -32,7 +32,7 @@
     {
       "path": "scripts/verify_distribution.py",
       "function": "main",
-      "cap": 14
+      "cap": 13
     },
     {
       "path": "src/guiskindose/calculate_dose/rotational_event.py",

@@ -66,9 +66,17 @@ def _safe(text: str) -> str:
     return redacted
 
 
+_SECRET_ENV_SUFFIXES = ("_TOKEN", "_SECRET", "_PASSWORD", "_KEY", "_CREDENTIALS")
+
+
 def _clean_env() -> dict[str, str]:
-    """Environment for the smoke venv: no checkout leakage."""
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT")}
+    """Environment for the smoke venv: no checkout leakage and no CI/cloud secrets."""
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in ("PYTHONPATH", "VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT")
+        and not key.upper().endswith(_SECRET_ENV_SUFFIXES)
+    }
     return env
 
 
@@ -146,13 +154,14 @@ def _leak_labels(combined: str, markers: dict[str, str]) -> list[str]:
 
 def _install(uv: str, artifact: Path, venv: Path) -> subprocess.CompletedProcess[str]:
     """Create ``venv`` and install ``artifact`` into it."""
-    created = _run([uv, "venv", str(venv)], cwd=REPO, timeout=INSTALL_TIMEOUT_S)
+    created = _run([uv, "venv", str(venv)], cwd=REPO, timeout=INSTALL_TIMEOUT_S, env=_clean_env())
     if created.returncode != 0:
         return created
     return _run(
         [uv, "pip", "install", "--python", str(_venv_python(venv)), str(artifact)],
         cwd=REPO,
         timeout=INSTALL_TIMEOUT_S,
+        env=_clean_env(),
     )
 
 
@@ -170,9 +179,10 @@ def _import_guard(python: Path, venv: Path, cwd: Path) -> bool:
 
 
 def _help_ok(command: list[str], cwd: Path) -> bool:
-    """True when ``command --help`` exits 0 with a usage line."""
+    """True when ``command --help`` exits 0 with a usage line and a known option."""
     proc = _run([*command, "--help"], cwd=cwd, timeout=CLI_TIMEOUT_S, env=_clean_env())
-    return proc.returncode == 0 and "usage" in proc.stdout.lower()
+    lowered = proc.stdout.lower()
+    return proc.returncode == 0 and "usage" in lowered and "--output-format" in proc.stdout
 
 
 def _example_rdsr(python: Path, cwd: Path) -> Path | None:

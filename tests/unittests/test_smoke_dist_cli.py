@@ -54,6 +54,20 @@ def test_single_artifact_requires_exactly_one(tmp_path: Path, capsys: pytest.Cap
     assert "b.whl" in out
 
 
+def test_clean_env_strips_checkout_and_secret_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GITHUB_TOKEN", "secret")
+    monkeypatch.setenv("PYTHONPATH", "/checkout")
+    monkeypatch.setenv("VIRTUAL_ENV", "/env")
+    monkeypatch.setenv("GSD_KEEP", "yes")
+
+    env = smoke_dist_cli._clean_env()
+
+    assert "GITHUB_TOKEN" not in env
+    assert "PYTHONPATH" not in env
+    assert "VIRTUAL_ENV" not in env
+    assert env["GSD_KEEP"] == "yes"
+
+
 def test_safe_redacts_repo_and_home_paths() -> None:
     text = f"failed at {smoke_dist_cli.REPO}/tmp/x and {Path.home()}/notes.txt"
     redacted = smoke_dist_cli._safe(text)
