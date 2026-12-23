@@ -40,8 +40,8 @@ Run a headless Chromium session against the actual frozen app server and verify:
 7. No page errors, console errors, or non-loopback requests occur.
 
 The check must run for both Light and Full editions, report only value-free booleans/counts/
-durations (no PSD value, paths, URLs, tokens, or response bodies), and fail nonzero when any
-step fails.
+durations plus non-sensitive metadata (edition, platform, error class/location; no PSD value,
+paths, URLs, tokens, or response bodies), and fail nonzero when any step fails.
 
 ## Scope
 
@@ -93,6 +93,9 @@ GUISkinDose --gui-e2e-server <port>
 - Set `GUISKINDOSE_NO_FILE_LOG=1` in the child env for E2E mode so the frozen entry does not
   persist a native log file; the driver keeps child stdout/stderr in a private temporary
   sink/file and never prints or uploads raw output.
+- Give the child an isolated temporary home tree (`HOME`, and where applicable
+  `USERPROFILE`/`LOCALAPPDATA`/`APPDATA`) so first-run/preferences are deterministic and the
+  developer's real `~/.guiskindose/` is never touched; remove the tree in the driver cleanup.
 - The explicit-token seam belongs in `src/guiskindose/gui/app.py` and
   `src/guiskindose/gui/loopback_security.py`, threaded from
   `src/guiskindose/gui/server.py`:
@@ -125,8 +128,9 @@ common selectors/waits out of `scripts/browser_gui_smoke.py`:
 - Resolve the direct-script vs pytest import context explicitly (for example the repo-root
   `sys.path` bootstrap pattern used by `scripts/check_complexity.py`, or a top-level/package
   import fallback), and update `tests/unittests/test_browser_gui_smoke.py` to import the
-  shared helpers directly. Keep lazy Playwright imports so pytest collection never requires a
-  browser.
+  shared helpers directly. Apply the same import-path handling if reusing helpers from
+  `packaging/portable/gui_launch_smoke.py` (a different directory). Keep lazy Playwright
+  imports so pytest collection never requires a browser.
 
 Create `scripts/portable_gui_e2e.py`:
 
@@ -154,11 +158,12 @@ uv run --no-sync python scripts/portable_gui_e2e.py \
   3. Open Calculate and run the calculation; wait for a positive numeric PSD (`PSD: \d`).
      With default settings the chosen example is expected to show **zero** pre-calculation
      prompts (verified in the current data). The driver watches for the known dialog set
-     (`below_floor_prompt`, `rotational_prompt`, `explicit_label_collapse_confirm`,
-     `prompt_at_calculate` / kerma-meter dialog) with bounded waits and fails with a
-     prompt-specific label if any appears; it never blindly auto-accepts or ignores an
-     unexpected dialog. If a future prompt becomes intended behavior, update this plan and
-     add its exact heading/scoped button path here.
+     using visible headings and scoped buttons with bounded waits and fails with a
+     prompt-specific label if any appears: `Events below the 25 kV HVL floor` (Run/Cancel),
+     `Rotational or moving acquisitions detected` (Run/Cancel), `Collapse multiple equipment
+     keys?` (Apply label/Cancel), and `Kerma-meter correction factors` (Confirm/Cancel); it
+     never blindly auto-accepts or ignores an unexpected dialog. If a future prompt becomes
+     intended behavior, update this plan and add its exact heading/scoped button path here.
   4. Open Results explicitly and assert a Results-specific element (for example the Results
      heading and/or `Peak Skin Dose` caption, not just the persistent sidebar PSD readout),
      plus the calculated PSD display.
@@ -195,8 +200,8 @@ E2E in two places that already own the frozen artifact lifecycle:
 - Change concurrency so schedule runs cannot cancel normal main push runs (and vice versa):
   use an event-aware group such as `portable-spike-${{ github.event_name }}-${{ github.ref }}`
   with cancellation disabled for schedule runs.
-- Add a `gui_e2e` boolean `workflow_dispatch` input (default `true`) alongside existing
-  `macos_intel`.
+- Add a `gui_e2e` boolean `workflow_dispatch` input (default `false`; dispatch with
+  `gui_e2e=true` to opt in) alongside existing `macos_intel`.
 - Keep the existing build/self-check/gui-check/png-check jobs as they are.
 - Add conditional E2E jobs (Linux x64, Windows x64, macOS arm64; Light and Full) that:
   - run only for `schedule`, release-tag pushes (`github.event_name == 'push'` and tag
@@ -206,13 +211,15 @@ E2E in two places that already own the frozen artifact lifecycle:
   - depend on their platform/edition build job, download that job's uploaded zip artifact,
     unzip into a fresh directory, and run `scripts/portable_gui_e2e.py` against the unzipped
     executable (macOS executable path inside the bundle);
-  - work in a **separate tool environment**: run `uv sync --locked --extra dev` (the spike
-    build step uses `--extra gui-native --group portable`, which lacks `dev`/Playwright); on
-    Ubuntu run `uv run --no-sync python -m playwright install --with-deps chromium`, on
-    Windows/macOS run `uv run --no-sync python -m playwright install chromium`;
+  - work in a **separate tool environment**: set `UV_PROJECT_ENVIRONMENT` to a runner-temp
+    venv (keeping release build/attach toolchains intact) and run `uv sync --locked --extra
+    dev` (the spike build step uses `--extra gui-native --group portable`, which lacks
+    `dev`/Playwright); on Ubuntu run `uv run --no-sync python -m playwright install
+    --with-deps chromium`, on Windows/macOS run `uv run --no-sync python -m playwright
+    install chromium`;
   - cache the Playwright browser directory with `actions/cache` keyed by OS + Playwright
     version/lock hash: `~/.cache/ms-playwright` (Linux), `~/Library/Caches/ms-playwright`
-    (macOS), `%USERPROFILE%\AppData\Local\ms-playwright` (Windows);
+    (macOS), `${{ env.LOCALAPPDATA }}\ms-playwright` (Windows);
   - upload only the value-free E2E report artifact with `if: always()` (short retention) so
     failed runs keep evidence; never upload child logs, downloaded JSON, or tokens;
   - use minimal `contents: read` permissions and no secrets; SHA-pin any new
@@ -233,13 +240,17 @@ E2E in two places that already own the frozen artifact lifecycle:
   Windows/Linux Light app **before** attaching assets. On `release: published`, add OS-native
   verification jobs (Windows and Linux runners) that download the published Light zip, unzip
   it, and run the E2E; preserve the existing sidecar verification.
-- `portable-macos-release.yml`: **do not install Playwright/download a browser inside the
-  `macos-release` secrets-bearing signing/notarization job.** Split the final attach into a
-  dependent non-secret macOS job that downloads the signed/stapled zip artifact, expands it,
-  runs the E2E against `GUISkinDose.app/Contents/MacOS/GUISkinDose`, and attaches only on
-  success. Apply the same step to the optional Intel Full job when dispatched. Add a
-  published-release macOS job that downloads the already-published zip, expands, and runs E2E
-  (a failure is post-publish red verification; it cannot block an already-published asset).
+- `portable-macos-release.yml`: **do not install Playwright/download a browser inside either
+  `macos-release` secrets-bearing signing/notarization job** (`sign-macos` and optional
+  `macos-intel-full`). Split final attach into dependent non-secret macOS jobs (arm64 and,
+  when dispatched, Intel Full) that download the signed/stapled zip artifact, expand it with
+  `ditto -x -k`, run E2E against `GUISkinDose.app/Contents/MacOS/GUISkinDose`, and attach only
+  on success. The existing signing job re-signs and re-attaches with `--clobber` on
+  `release: published`; make published verification a downstream job that `needs` the final
+  attach job(s) (handling the optional Intel job) so it cannot race a replacement. Specify
+  and verify published Light and Full arm64 zips, plus optional Intel Full when attached,
+  expanding with `ditto -x -k`; a failure there is post-publish red verification and cannot
+  block an already-published asset.
 - In attach flows, an E2E failure blocks attach/upload; do not add `continue-on-error` or
   hide failures behind a success-only summary. On `release: published`, assets are already
   published: E2E there is verification/reporting, not a rollback gate. Preserve release
@@ -347,9 +358,9 @@ previous step's checks red.
 3. No token, launch URL, absolute path, PSD value, or downloaded clinical/result payload
    appears in stdout/stderr, reports, or uploaded CI artifacts. Normal GUI auth remains
    unchanged.
-4. Weekly schedule, `v*` tag pushes, release attach jobs, published release verification, and
-   manual dispatch all run the intended matrix; ordinary PR/main/spike/portable branch pushes
-   do not execute browser-driven Playwright E2E.
+4. Weekly schedule, `v[0-9]*` tag pushes, release attach jobs, published release verification,
+   and manual dispatch (`gui_e2e=true`) all run the intended matrix; ordinary PR/main/spike/
+   portable branch pushes do not execute browser-driven Playwright E2E.
 5. Existing self-check, gui-check, png-check, launch smokes, packaging tests, and privacy
    gates remain green; docs and workflow guard tests pass.
 
