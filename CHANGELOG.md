@@ -29,6 +29,12 @@ That keeps SemVer and contributor history organized.
   it to fetch `/` and a bundled static asset with the token-bootstrapped session cookie and to
   reject unauthenticated requests; it is a verification mode, not a new user command.
 
+- **Frozen portable GUI E2E verification** (2026-12-23) — the portable app gains a hidden
+  `--gui-e2e-server <port>` mode with per-child token handoff, and `scripts/portable_gui_e2e.py`
+  drives the frozen Light/Full browser UI through example load, calculation, Results, and JSON
+  export on a weekly schedule, `v[0-9]*` tags, and release checks (never PR routine CI). It is
+  a verification mode, not a new user command; normal GUI authentication is unchanged.
+
 ### Security
 
 - **pypdf 7.2.0 and wcmatch 13.0.0** (2026-12-22) — raises the pypdf floor to 7.2.0 in the root

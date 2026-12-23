@@ -138,7 +138,13 @@ already-uploaded Light zip and `.sha256` sidecar from the **draft** release, the
 needs WebView2 121+ already installed; Linux opens in the system browser.
 Release artifacts are verified before attach: macOS runs Full `--self-check`, `--gui-check`, and the
 native launch smoke; Windows/Linux run `--gui-check` plus the Windows native-window and Linux
-browser-mode loopback smokes (`packaging/portable/guicheck.py`, `gui_launch_smoke.py`).
+browser-mode loopback smokes (`packaging/portable/guicheck.py`, `gui_launch_smoke.py`). The signed
+macOS zips and Light Windows/Linux zips also run the frozen Playwright GUI E2E (`scripts/portable_gui_e2e.py`)
+before attach, after moving macOS attach out of the secrets-bearing signing job into a non-secret job;
+published-release verification re-downloads and runs it on the public assets. `portable-spike.yml` runs the
+weekly (Wed 07:23 UTC), `v[0-9]*` tag, and explicit dispatch matrix; none of this runs on PRs or ordinary main
+pushes. A green release attach depends on the E2E report; a missing macOS pageerror allowance/failure is
+tracked in `TO_DO.md`.
 Public Full Windows waits for Phase 5 signing in [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md).
 
 ## Related docs

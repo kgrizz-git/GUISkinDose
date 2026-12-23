@@ -173,11 +173,13 @@ def test_terminate_kills_surviving_processes(smoke: Any, monkeypatch: pytest.Mon
         def wait(self, timeout: float | None = None) -> int:
             return 0
 
-    monkeypatch.setattr(smoke, "_process_count", lambda _exe, _exclude=None: remaining["count"])
+    monkeypatch.setattr(smoke._process, "process_count", lambda _exe, _exclude=None: remaining["count"])
     monkeypatch.setattr(
-        smoke, "_kill_matching", lambda path, _exclude=None: (killed.append(path), remaining.update(count=0))
+        smoke._process,
+        "kill_matching",
+        lambda path, _exclude=None: (killed.append(path), remaining.update(count=0)),
     )
-    monkeypatch.setattr(smoke.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(smoke._process.time, "sleep", lambda _seconds: None)
 
     assert smoke._terminate(_FakeProcess(), exe, timeout=1.0) == 0
     assert killed == [exe]
@@ -202,8 +204,8 @@ def test_terminate_kills_process_that_ignores_terminate(
         def kill(self) -> None:
             self.killed = True
 
-    monkeypatch.setattr(smoke, "_process_count", lambda _exe, _exclude=None: 0)
-    monkeypatch.setattr(smoke, "_kill_matching", lambda _path, _exclude=None: None)
+    monkeypatch.setattr(smoke._process, "process_count", lambda _exe, _exclude=None: 0)
+    monkeypatch.setattr(smoke._process, "kill_matching", lambda _path, _exclude=None: None)
 
     proc = _HangingProcess()
     assert smoke._terminate(proc, exe, timeout=0.01) == 0

@@ -229,6 +229,29 @@ jobs:
           $uv = (Get-Command uv).Source
           $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';'
           & $uv run --no-sync python packaging/portable/gui_launch_smoke.py --exe $exe --mode native --min-processes 2 --require-log-lines
+      - name: Cache Playwright Chromium
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
+      - name: Frozen GUI E2E before attach
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        run: |
+          uv sync --locked --extra dev
+          uv run --no-sync python -m playwright install chromium
+          $exe = Join-Path $env:RUNNER_TEMP "unzipped/GUISkinDose/GUISkinDose.exe"
+          if (-not (Test-Path $exe)) { throw "unzipped exe missing" }
+          uv run --no-sync python scripts/portable_gui_e2e.py --exe $exe --edition light --out gui-e2e-report
+      - name: Upload value-free E2E report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: guiskindose-gui-e2e-release-windows-x64-light
+          path: gui-e2e-report/
+          retention-days: 7
+          if-no-files-found: warn
       - name: Write sha256 sidecar
         run: |
           $hash = (Get-FileHash "out/$env:ZIP_NAME" -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -341,6 +364,30 @@ jobs:
           exe="${RUNNER_TEMP}/unzipped/GUISkinDose/GUISkinDose"
           test -x "$exe"
           uv run --no-sync python packaging/portable/gui_launch_smoke.py --exe "$exe" --mode browser
+      - name: Cache Playwright Chromium
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
+      - name: Frozen GUI E2E before attach
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        run: |
+          set -euo pipefail
+          uv sync --locked --extra dev
+          uv run --no-sync python -m playwright install --with-deps chromium
+          exe="${RUNNER_TEMP}/unzipped/GUISkinDose/GUISkinDose"
+          test -x "$exe"
+          uv run --no-sync python scripts/portable_gui_e2e.py --exe "$exe" --edition light --out gui-e2e-report
+      - name: Upload value-free E2E report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: guiskindose-gui-e2e-release-linux-x64-light
+          path: gui-e2e-report/
+          retention-days: 7
+          if-no-files-found: warn
       - name: Write sha256 sidecar
         run: |
           set -euo pipefail
@@ -376,3 +423,124 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.release-draft-metadata.outputs.release_tag }}
         run: bash packaging/portable/ci_verify_release_assets.sh "$RELEASE_TAG"
+
+  verify-windows-gui-e2e:
+    name: verify-windows-gui-e2e
+    needs: [release-preflight, release-draft-metadata]
+    if: >-
+      needs.release-draft-metadata.outputs.workflow_mode == 'verify' &&
+      github.event_name == 'release'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    env:
+      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+      RELEASE_TAG: ${{ needs.release-draft-metadata.outputs.release_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ format('refs/tags/{0}', github.event.release.tag_name) }}
+      - name: Setup python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          version: "0.11.25"
+      - name: Install E2E tool environment
+        run: uv sync --locked --extra dev
+      - name: Cache Playwright Chromium
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
+          key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
+      - name: Install Playwright Chromium
+        run: uv run --no-sync python -m playwright install chromium
+      - name: Download and extract published Light zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path published, published-app | Out-Null
+          gh release download "$env:RELEASE_TAG" --pattern "GUISkinDose-light-windows-x64.zip" --dir published --repo "$env:GITHUB_REPOSITORY"
+          Expand-Archive -Path "published/GUISkinDose-light-windows-x64.zip" -DestinationPath published-app -Force
+          $exe = Join-Path $PWD "published-app/GUISkinDose/GUISkinDose.exe"
+          if (-not (Test-Path $exe)) { throw "published exe missing" }
+          "E2E_EXE=$exe" >> $env:GITHUB_ENV
+      - name: Run frozen GUI E2E on published asset
+        shell: pwsh
+        run: uv run --no-sync python scripts/portable_gui_e2e.py --exe $env:E2E_EXE --edition light --out gui-e2e-report
+      - name: Upload value-free E2E report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: guiskindose-gui-e2e-published-windows-x64-light
+          path: gui-e2e-report/
+          retention-days: 7
+          if-no-files-found: warn
+
+  verify-linux-gui-e2e:
+    name: verify-linux-gui-e2e
+    needs: [release-preflight, release-draft-metadata]
+    if: >-
+      needs.release-draft-metadata.outputs.workflow_mode == 'verify' &&
+      github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    env:
+      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+      RELEASE_TAG: ${{ needs.release-draft-metadata.outputs.release_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ format('refs/tags/{0}', github.event.release.tag_name) }}
+      - name: Setup python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          version: "0.11.25"
+      - name: Install E2E tool environment
+        run: uv sync --locked --extra dev
+      - name: Cache Playwright Chromium
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
+          key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
+      - name: Install Playwright Chromium
+        run: uv run --no-sync python -m playwright install --with-deps chromium
+      - name: Download and extract published Light zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p published published-app
+          gh release download "$RELEASE_TAG" --pattern "GUISkinDose-light-linux-x64.zip" --dir published --repo "$GITHUB_REPOSITORY"
+          unzip -q "published/GUISkinDose-light-linux-x64.zip" -d published-app
+          exe="$PWD/published-app/GUISkinDose/GUISkinDose"
+          test -x "$exe"
+          echo "E2E_EXE=${exe}" >> "$GITHUB_ENV"
+      - name: Run frozen GUI E2E on published asset
+        run: uv run --no-sync python scripts/portable_gui_e2e.py --exe "$E2E_EXE" --edition light --out gui-e2e-report
+      - name: Upload value-free E2E report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: guiskindose-gui-e2e-published-linux-x64-light
+          path: gui-e2e-report/
+          retention-days: 7
+          if-no-files-found: warn

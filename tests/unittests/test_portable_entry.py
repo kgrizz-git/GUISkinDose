@@ -292,6 +292,80 @@ def test_gui_check_flag_dispatches(entry_module, fake_dispatch, monkeypatch, tmp
     assert fake_dispatch == [("log",), ("gui_check", str(tmp_path))]
 
 
+def _capture_portable_messages(entry_module):
+    portable = logging.getLogger("guiskindose.portable")
+    records: list[str] = []
+
+    class _Collect(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(record.getMessage())
+
+    handler = _Collect(logging.ERROR)
+    portable.addHandler(handler)
+    return portable, handler, records
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        (["--gui-e2e-server"], "--gui-e2e-server requires a port"),
+        (["--gui-e2e-server", ""], "--gui-e2e-server requires a port"),
+        (["--gui-e2e-server", "0"], "--gui-e2e-server requires a valid port"),
+        (["--gui-e2e-server", "70000"], "--gui-e2e-server requires a valid port"),
+        (["--gui-e2e-server", "abc"], "--gui-e2e-server requires a valid port"),
+    ],
+)
+def test_gui_e2e_server_rejects_missing_or_bad_port(
+    entry_module, fake_dispatch, monkeypatch, argv: list[str], expected: str
+) -> None:
+    monkeypatch.setenv(entry_module.E2E_TOKEN_ENV, "a" * 43)
+    portable, handler, records = _capture_portable_messages(entry_module)
+    try:
+        code = entry_module.main(argv)
+    finally:
+        portable.removeHandler(handler)
+    assert code == 2
+    assert records == [expected]
+    assert fake_dispatch == [("log",)]
+
+
+def test_gui_e2e_server_requires_token(entry_module, fake_dispatch, monkeypatch) -> None:
+    monkeypatch.delenv(entry_module.E2E_TOKEN_ENV, raising=False)
+    portable, handler, records = _capture_portable_messages(entry_module)
+    try:
+        code = entry_module.main(["--gui-e2e-server", "4321"])
+    finally:
+        portable.removeHandler(handler)
+    assert code == 2
+    assert records == ["--gui-e2e-server requires a valid E2E token"]
+    assert entry_module.E2E_TOKEN_ENV not in os.environ
+
+
+def test_gui_e2e_server_dispatches_and_consumes_token(entry_module, fake_dispatch, monkeypatch) -> None:
+    token = "a" * 43
+    monkeypatch.setenv(entry_module.E2E_TOKEN_ENV, token)
+    calls: list[tuple] = []
+    monkeypatch.setattr(
+        entry_module,
+        "_serve_gui_e2e",
+        lambda port, received: calls.append(("serve", port, received)) or 0,
+    )
+
+    assert entry_module.main(["--gui-e2e-server", "4321"]) == 0
+    assert calls == [("serve", 4321, token)]
+    assert entry_module.E2E_TOKEN_ENV not in os.environ
+
+
+def test_gui_e2e_server_rejects_bad_token_shape(entry_module, monkeypatch) -> None:
+    portable, handler, records = _capture_portable_messages(entry_module)
+    try:
+        code = entry_module._serve_gui_e2e(4321, "short")
+    finally:
+        portable.removeHandler(handler)
+    assert code == 2
+    assert records == ["--gui-e2e-server requires a valid E2E token"]
+
+
 def test_no_arguments_start_the_gui(entry_module, fake_dispatch):
     code = entry_module.main([])
     assert code == 0

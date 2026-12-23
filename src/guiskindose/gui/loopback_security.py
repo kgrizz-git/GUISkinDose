@@ -33,6 +33,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
+import string
 from dataclasses import dataclass, field, replace
 from http import client as http_client
 from http.cookies import SimpleCookie
@@ -44,6 +45,9 @@ from itsdangerous import BadSignature, URLSafeSerializer
 SESSION_COOKIE_NAME = "guiskindose_session"
 TOKEN_QUERY_PARAM = "token"
 DEFAULT_GUI_PORT = 8765
+_LAUNCH_TOKEN_MIN_LENGTH = 43
+_LAUNCH_TOKEN_MAX_LENGTH = 128
+_LAUNCH_TOKEN_ALPHABET = frozenset(string.ascii_letters + string.digits + "-_")
 
 _BAD_HOST_BODY = b"unexpected host"
 # Challenge-response for probe_own_server(): the probe sends a fresh nonce and
@@ -96,6 +100,23 @@ def get_loopback_security_config() -> LoopbackSecurityConfig | None:
     return _CONFIG
 
 
+def is_valid_launch_token(token: object) -> bool:
+    """True for a URL-safe ASCII launch token with at least 256 bits of entropy."""
+    if not isinstance(token, str):
+        return False
+    if not _LAUNCH_TOKEN_MIN_LENGTH <= len(token) <= _LAUNCH_TOKEN_MAX_LENGTH:
+        return False
+    return token.isascii() and all(character in _LAUNCH_TOKEN_ALPHABET for character in token)
+
+
+def launch_config_for_token(port: int, token: str) -> LoopbackSecurityConfig:
+    """Build a port-scoped config for a caller-supplied launch token."""
+    if not is_valid_launch_token(token):
+        raise ValueError("invalid_launch_token")
+    digest = hashlib.sha256(token.encode("ascii")).digest()
+    return replace(LoopbackSecurityConfig.for_port(port), launch_token_hash=digest)
+
+
 def generate_launch_token(port: int = DEFAULT_GUI_PORT) -> tuple[str, LoopbackSecurityConfig]:
     """Create a fresh per-launch token and its matching port-scoped config.
 
@@ -105,8 +126,7 @@ def generate_launch_token(port: int = DEFAULT_GUI_PORT) -> tuple[str, LoopbackSe
     sessions.
     """
     token = secrets.token_urlsafe(32)
-    digest = hashlib.sha256(token.encode("ascii")).digest()
-    return token, replace(LoopbackSecurityConfig.for_port(port), launch_token_hash=digest)
+    return token, launch_config_for_token(port, token)
 
 
 def _headers(scope: dict) -> dict[str, str]:

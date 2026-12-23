@@ -17,101 +17,30 @@ from __future__ import annotations
 import argparse
 import contextlib
 import os
-import socket
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import IO, Any
+from typing import IO
 
-import psutil
+_ROOT = Path(__file__).resolve().parents[2]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
+from scripts import gui_process_helpers as _process  # noqa: E402
+
+psutil = _process.psutil
 STARTUP_LINE = "Portable GUI starting"
 READY_LINE = "NiceGUI ready"
-_POLL_SECONDS = 0.5
-
-
-def _port_open(host: str, port: int) -> bool:
-    """True when a TCP connection to host:port succeeds."""
-    try:
-        with socket.create_connection((host, port), timeout=0.5):
-            return True
-    except OSError:
-        return False
-
-
-def _wait_for_port(host: str, port: int, timeout: float) -> bool:
-    """Poll host:port until it accepts a connection or the timeout expires."""
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if _port_open(host, port):
-            return True
-        time.sleep(_POLL_SECONDS)
-    return False
-
-
-def _matching_processes(exe: Path, exclude_pids: set[int] | None = None) -> list[Any]:
-    """Live processes whose executable resolves to *exe* (window children included)."""
-    target = exe.resolve()
-    excluded = exclude_pids or set()
-    found: list[Any] = []
-    for process in psutil.process_iter(["exe"]):
-        try:
-            if getattr(process, "pid", None) in excluded:
-                continue
-            candidate = process.info.get("exe")
-            if candidate and Path(candidate).resolve() == target:
-                found.append(process)
-        except (psutil.Error, OSError):
-            continue
-    return found
-
-
-def _process_count(exe: Path, exclude_pids: set[int] | None = None) -> int:
-    """Number of live processes for *exe* not in *exclude_pids*."""
-    return len(_matching_processes(exe, exclude_pids))
-
-
-def _kill_matching(exe: Path, exclude_pids: set[int] | None = None) -> None:
-    """Kill processes running *exe* except *exclude_pids*; window children included."""
-    for process in _matching_processes(exe, exclude_pids):
-        with contextlib.suppress(psutil.Error, OSError):
-            process.kill()
-
-
-def _terminate(
-    proc: subprocess.Popen[bytes],
-    exe: Path,
-    timeout: float = 10.0,
-    exclude_pids: set[int] | None = None,
-) -> int:
-    """Terminate the app and same-exe survivors owned by this launch; return remaining count."""
-    with contextlib.suppress(OSError):
-        proc.terminate()
-    try:
-        proc.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        with contextlib.suppress(OSError):
-            proc.kill()
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            proc.wait(timeout=timeout)
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline and _process_count(exe, exclude_pids):
-        _kill_matching(exe, exclude_pids)
-        time.sleep(0.2)
-    return _process_count(exe, exclude_pids)
-
-
-def _wait_for_owned_listener(proc: subprocess.Popen[bytes], port: int, timeout: float) -> bool:
-    """True when the launched process is alive and the loopback port accepts connections."""
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            return False
-        if _port_open("127.0.0.1", port):
-            return proc.poll() is None
-        time.sleep(_POLL_SECONDS)
-    return False
+_POLL_SECONDS = _process._POLL_SECONDS
+_port_open = _process.port_open
+_wait_for_port = _process.wait_for_port
+_matching_processes = _process.matching_processes
+_process_count = _process.process_count
+_kill_matching = _process.kill_matching
+_terminate = _process.terminate
+_wait_for_owned_listener = _process.wait_for_owned_listener
 
 
 def _read_text(path: Path | None) -> str:
