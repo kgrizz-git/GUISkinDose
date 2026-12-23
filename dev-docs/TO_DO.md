@@ -35,6 +35,8 @@ be archived.
 
 ## Active Work
 
+- [ ] **Frozen portable GUI E2E (planned)** — interactive Playwright flow against built Light/Full apps, weekly and on release/tag validation:
+  [PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md).
 - [ ] **Correction-data modernization roadmap** — umbrella and current-state reference:
   [CORRECTION_DATA_AND_SUPPORT_TRANSMISSION_PLAN.md](plans/CORRECTION_DATA_AND_SUPPORT_TRANSMISSION_PLAN.md).
   Plan 1 (correction safety and tube identity) is archived; the packaging/runtime
