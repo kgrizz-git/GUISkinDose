@@ -254,17 +254,22 @@ E2E in two places that already own the frozen artifact lifecycle:
   `macos-intel-full`). Give the non-secret dependent arm64 job a single attach owner: move
   the `Attach to GitHub Release` step out of the signing job entirely; the dependent job
   downloads the signed/stapled zip artifact, expands it with `ditto -x -k`, runs E2E against
-  `GUISkinDose.app/Contents/MacOS/GUISkinDose`, and attaches on success for both dispatch and
-  published flows (update existing workflow guard tests accordingly; the signing job uploads
-  zip/checksum artifacts). The optional Intel Full signing job keeps its current
+  `GUISkinDose.app/Contents/MacOS/GUISkinDose`, and attaches on success for both dispatch
+  (preserving the existing `attach_to_tag != ''` condition) and published flows (update
+  existing workflow guard tests accordingly; the signing job uploads zip/checksum artifacts).
+  Job permissions stay explicit and minimal without `macos-release` secrets: arm64 attach
+  gets `contents: write` + `actions: read`; Intel E2E and published verify get
+  `contents: read` + `actions: read`. The optional Intel Full signing job keeps its current
   artifact-only behavior: add a separate dependent non-secret macOS Intel job that downloads
   its uploaded artifact, expands, and runs E2E only — it does **not** attach (preserve the
   existing guard test asserting no Intel attach). Make published verification a downstream
-  non-secret job that `needs` the arm64 attach job, downloads the published Light and Full
-  arm64 zips, expands with `ditto -x -k`, and runs E2E; a failure there is post-publish red
-  verification and cannot block an already-published asset. If an edition asset is absent
-  from a release (for example a manual release without portable assets), report that clearly
-  as skipped/missing rather than substituting a different artifact.
+  non-secret job that `needs` the arm64 attach job (use an `if: always()`-style guard that
+  still runs for non-cancelled attach outcomes where practical so failed attach still yields
+  evidence), downloads the published Light and Full arm64 zips, expands with `ditto -x -k`,
+  and runs E2E; a failure there is post-publish red verification and cannot block an
+  already-published asset. If an edition asset is absent from a release (for example a manual
+  release without portable assets), report that clearly as skipped/missing rather than
+  substituting a different artifact.
 - In attach flows, an E2E failure blocks attach/upload; do not add `continue-on-error` or
   hide failures behind a success-only summary. On `release: published`, assets are already
   published: E2E there is verification/reporting, not a rollback gate. Preserve release
@@ -331,6 +336,12 @@ previous step's checks red.
 
 ### Step 2 — Shared GUI steps and driver
 
+- [ ] Extract shared owned-process/listener helpers from `packaging/portable/gui_launch_smoke.py`
+  into `scripts/gui_process_helpers.py` with repo-root/package import handling; have
+  `gui_launch_smoke.py` import them, and update or split
+  `tests/unittests/test_portable_gui_launch_smoke.py` (for example a new
+  `test_gui_process_helpers.py`) while preserving its `smoke.psutil` monkeypatch/import
+  contract.
 - [ ] Extract shared Playwright step helpers to `scripts/browser_gui_steps.py` with explicit
   direct-script/pytest import handling; keep `scripts/browser_gui_smoke.py` working and update
   its unit tests.
