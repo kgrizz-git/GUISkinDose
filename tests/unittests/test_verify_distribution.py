@@ -58,6 +58,16 @@ def test_run_timeout_is_value_free(
     assert "/secret" not in captured.err
 
 
+def test_existing_file_resolves_relative_to_caller_cwd(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    database = tmp_path / "local.db"
+    database.write_text("fixture", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert verify_distribution._existing_file("local.db") == database.resolve()
+
+
 def test_override_inside_proof_dir_is_rejected(tmp_path: Path) -> None:
     assert verify_distribution._override_inside_proof_dir(verify_distribution.PROOF_DIR / "custom.db") is True
     assert verify_distribution._override_inside_proof_dir(tmp_path / "custom.db") is False

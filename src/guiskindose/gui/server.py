@@ -16,7 +16,7 @@ import time
 
 from nicegui import app
 
-from .app import _prepare_gui, _serve_gui, _wait_for_port
+from .app import _loopback_port_is_free, _prepare_gui, _serve_gui, _wait_for_port
 
 
 class GuiServerHandle:
@@ -68,13 +68,18 @@ def start_gui_server(
     ``announce_token`` is false. Raises TimeoutError after stopping a server
     that never listened.
     """
+    if timeout <= 0:
+        raise ValueError("timeout must be positive")
     launch = _prepare_gui(False, host, port, open_browser=open_browser, announce_token=announce_token)
     if launch is None or launch.token is None:  # pragma: no cover - browser mode always prepares
         raise RuntimeError("browser-mode GUI did not produce a launch token")
+    if not _loopback_port_is_free(launch.port):
+        raise RuntimeError("GUI port is already in use")
     thread = threading.Thread(target=_serve_gui, args=(launch,), name="guiskindose-gui-server", daemon=True)
     thread.start()
     handle = GuiServerHandle(port=launch.port, token=launch.token, thread=thread)
-    if not handle.wait_until_listening(timeout=timeout):
-        handle.stop(timeout=timeout)
+    if not handle.wait_until_listening(timeout=timeout) or not thread.is_alive():
+        if not handle.stop(timeout=timeout):
+            raise TimeoutError("GUI server did not start listening and did not stop")
         raise TimeoutError("GUI server did not start listening")
     return handle

@@ -252,7 +252,8 @@ def _assert_no_local_paths(path: Path, *roots: Path) -> None:
     """No root path may appear in the export; never print the marker itself."""
     markers = [(root, str(root).encode()) for root in roots if str(root)]
     found: set[Path] = set()
-    if path.suffix.lower() in {".docx", ".xlsx"}:
+    suffix = path.suffix.lower()
+    if suffix in {".docx", ".xlsx"}:
         with zipfile.ZipFile(path) as archive:
             for member in archive.namelist():
                 payload = member.encode() + archive.read(member)
@@ -260,7 +261,30 @@ def _assert_no_local_paths(path: Path, *roots: Path) -> None:
     else:
         raw = path.read_bytes()
         found.update(root for root, marker in markers if marker in raw)
+        if suffix == ".pdf":
+            import pypdf
+
+            reader = pypdf.PdfReader(path)
+            decoded_parts = [page.extract_text() or "" for page in reader.pages]
+            decoded_parts.append(str(reader.metadata or {}))
+            decoded = "\n".join(decoded_parts).encode("utf-8")
+            found.update(root for root, marker in markers if marker in decoded)
     assert not found, f"export contains {len(found)} local path marker(s)"
+
+
+def test_pdf_local_path_check_reads_compressed_text(tmp_path: Path) -> None:
+    from reportlab.pdfgen import canvas
+
+    root = tmp_path / "review-root"
+    root.mkdir()
+    report = tmp_path / "compressed.pdf"
+    pdf = canvas.Canvas(str(report), pageCompression=1)
+    pdf.drawString(72, 720, f"source: {root}")
+    pdf.save()
+
+    assert str(root).encode() not in report.read_bytes()
+    with pytest.raises(AssertionError, match="local path marker"):
+        _assert_no_local_paths(report, root)
 
 
 @pytest.mark.parametrize("export_format", sorted(_EXPORT_SUFFIXES))

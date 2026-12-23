@@ -59,9 +59,10 @@ def test_all_docutils_fixed_requires_every_entry() -> None:
     assert bump.all_docutils_fixed([]) is False
 
 
-def test_suppression_present_requires_both_ids() -> None:
+def test_suppression_present_tracks_any_remaining_id() -> None:
     assert bump.suppression_present(_BOTH_IGNORES) is True
-    assert bump.suppression_present('[tool.uv.audit]\nignore = ["GHSA-c3cf-rq9c-2hg9"]\n') is False
+    assert bump.suppression_present('[tool.uv.audit]\nignore = ["GHSA-c3cf-rq9c-2hg9"]\n') is True
+    assert bump.suppression_present('[tool.uv.audit]\nignore = ["GHSA-v94f-35v7-v735"]\n') is True
     assert bump.suppression_present("[tool.uv.audit]\nignore = []\n") is False
 
 

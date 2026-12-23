@@ -105,7 +105,8 @@ def _load_example(page: Any) -> bool:
         # Quasar's menu transition makes the option visible before it is stable.
         page.wait_for_timeout(_MENU_SETTLE_MS)
         page.get_by_text(_SIEMENS_EXAMPLE, exact=True).click()
-        page.get_by_text("EVENTS").first.wait_for(timeout=_TIMEOUT_MS)
+        page.get_by_text(re.compile(r"^OK:")).first.wait_for(timeout=_TIMEOUT_MS)
+        page.get_by_text(re.compile(r"^[1-9]\d* EVENTS$")).first.wait_for(timeout=_TIMEOUT_MS)
     except Error:
         return False
     return True

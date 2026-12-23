@@ -236,7 +236,7 @@ jobs:
           const upgraded = process.env.UPGRADED_VERSIONS || 'none';
           const body = [bumpMarker, '', `@${owner} — the weekly docutils bump monitor found that docutils >= 0.23.1 can now resolve.`,
             '', `Current locked docutils versions: \`${current}\`; upgraded resolution: \`${upgraded}\`.`,
-            '', 'Remove `GHSA-c3cf-rq9c-2hg9` and `GHSA-v94f-35v7-v735` from `[tool.uv.audit] ignore` in `pyproject.toml`, then:',
+            '', 'Remove any remaining tracked docutils IDs (`GHSA-c3cf-rq9c-2hg9`, `GHSA-v94f-35v7-v735`) from `[tool.uv.audit] ignore` in `pyproject.toml`, then:',
             '```', 'uv lock --upgrade-package docutils --upgrade-package sphinx --upgrade-package sphinx-rtd-theme',
             'uv run --no-sync python scripts/audit_dependencies.py',
             'python scripts/check_doc_freshness.py', '```',

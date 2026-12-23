@@ -248,11 +248,11 @@ def _report_result(failures: list[str]) -> int:
 
 
 def _existing_file(value: str) -> Path:
-    """argparse type: an existing file path, reported without echoing the value."""
+    """argparse type: an existing file path, resolved and reported without echoing the value."""
     path = Path(value)
     if not path.is_file():
         raise argparse.ArgumentTypeError("must be an existing file")
-    return path
+    return path.resolve()
 
 
 def _venv_python(bin_dir: Path, *, windows: bool | None = None) -> Path:

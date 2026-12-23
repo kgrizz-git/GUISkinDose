@@ -69,10 +69,10 @@ def all_docutils_fixed(versions: list[str]) -> bool:
 
 
 def suppression_present(pyproject_text: str) -> bool:
-    """True when both temporary docutils GHSA IDs are still in [tool.uv.audit].ignore."""
+    """True when any temporary docutils GHSA ID remains in [tool.uv.audit].ignore."""
     data = tomllib.loads(pyproject_text)
     ignore = set(data.get("tool", {}).get("uv", {}).get("audit", {}).get("ignore", []))
-    return all(advisory in ignore for advisory in DOCUTILS_IGNORES)
+    return any(advisory in ignore for advisory in DOCUTILS_IGNORES)
 
 
 def probe_docutils_bump(

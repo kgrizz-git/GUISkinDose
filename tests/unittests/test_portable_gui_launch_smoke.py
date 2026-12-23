@@ -30,8 +30,9 @@ def smoke() -> Any:
 
 
 class _FakeProcess:
-    def __init__(self, exe: str) -> None:
+    def __init__(self, exe: str, pid: int) -> None:
         self.info = {"exe": exe}
+        self.pid = pid
 
 
 def test_matching_processes_filters_by_executable(
@@ -44,10 +45,11 @@ def test_matching_processes_filters_by_executable(
     monkeypatch.setattr(
         smoke.psutil,
         "process_iter",
-        lambda _fields: [_FakeProcess(str(exe)), _FakeProcess(str(other)), _FakeProcess(str(exe))],
+        lambda _fields: [_FakeProcess(str(exe), 1), _FakeProcess(str(other), 2), _FakeProcess(str(exe), 3)],
     )
 
     assert smoke._process_count(exe) == 2
+    assert smoke._process_count(exe, {1}) == 1
 
 
 def test_wait_for_port_detects_a_listener(smoke: Any) -> None:
@@ -58,6 +60,18 @@ def test_wait_for_port_detects_a_listener(smoke: Any) -> None:
         assert smoke._wait_for_port("127.0.0.1", port, timeout=2.0) is True
 
     assert smoke._wait_for_port("127.0.0.1", port, timeout=0.2) is False
+
+
+def test_wait_for_owned_listener_rejects_exited_process(smoke: Any) -> None:
+    class _Exited:
+        def poll(self) -> int:
+            return 1
+
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        port = server.getsockname()[1]
+        assert smoke._wait_for_owned_listener(_Exited(), port, timeout=1.0) is False
 
 
 def test_log_lines_reports_each_marker(smoke: Any) -> None:
@@ -97,12 +111,48 @@ def test_snapshot_and_restore_logs_preserves_existing_history(smoke: Any, tmp_pa
     assert not created.exists()
 
 
+def test_snapshot_failure_leaves_logs_untouched(
+    smoke: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    base = tmp_path / "guiskindose-native.log"
+    rotated = tmp_path / "guiskindose-native.log.1"
+    base.write_bytes(b"old session")
+    rotated.write_bytes(b"older session")
+    original_read_bytes = Path.read_bytes
+
+    def fail_base(path: Path) -> bytes:
+        if path == base:
+            raise PermissionError("denied")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", fail_base)
+
+    with pytest.raises(PermissionError):
+        smoke._snapshot_and_clear_logs(base)
+    assert base.exists()
+    assert rotated.exists()
+
+
 def test_browser_mode_rejects_require_log_lines(smoke: Any, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     exe = tmp_path / "GUISkinDose"
     exe.write_bytes(b"")
 
     assert smoke.main(["--exe", str(exe), "--mode", "browser", "--require-log-lines"]) == 2
     assert "requires --mode native" in capsys.readouterr().out
+
+
+def test_occupied_port_fails_before_launch(
+    smoke: Any, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exe = tmp_path / "GUISkinDose"
+    exe.write_bytes(b"")
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        port = server.getsockname()[1]
+        assert smoke.main(["--exe", str(exe), "--mode", "browser", "--port", str(port)]) == 1
+
+    assert "already in use" in capsys.readouterr().out
 
 
 def test_launch_env_browser_uses_noop_opener(smoke: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -123,8 +173,10 @@ def test_terminate_kills_surviving_processes(smoke: Any, monkeypatch: pytest.Mon
         def wait(self, timeout: float | None = None) -> int:
             return 0
 
-    monkeypatch.setattr(smoke, "_process_count", lambda _exe: remaining["count"])
-    monkeypatch.setattr(smoke, "_kill_matching", lambda path: (killed.append(path), remaining.update(count=0)))
+    monkeypatch.setattr(smoke, "_process_count", lambda _exe, _exclude=None: remaining["count"])
+    monkeypatch.setattr(
+        smoke, "_kill_matching", lambda path, _exclude=None: (killed.append(path), remaining.update(count=0))
+    )
     monkeypatch.setattr(smoke.time, "sleep", lambda _seconds: None)
 
     assert smoke._terminate(_FakeProcess(), exe, timeout=1.0) == 0
@@ -150,8 +202,8 @@ def test_terminate_kills_process_that_ignores_terminate(
         def kill(self) -> None:
             self.killed = True
 
-    monkeypatch.setattr(smoke, "_process_count", lambda _exe: 0)
-    monkeypatch.setattr(smoke, "_kill_matching", lambda _path: None)
+    monkeypatch.setattr(smoke, "_process_count", lambda _exe, _exclude=None: 0)
+    monkeypatch.setattr(smoke, "_kill_matching", lambda _path, _exclude=None: None)
 
     proc = _HangingProcess()
     assert smoke._terminate(proc, exe, timeout=0.01) == 0

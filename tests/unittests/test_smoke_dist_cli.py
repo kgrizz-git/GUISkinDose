@@ -55,6 +55,37 @@ def test_single_artifact_requires_exactly_one(tmp_path: Path, capsys: pytest.Cap
     assert "b.whl" in out
 
 
+def test_validated_dist_dir_resolves_caller_cwd_and_rejects_scratch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    scratch = tmp_path / "scratch"
+    inside = scratch / "input"
+    inside.mkdir(parents=True)
+    outside = tmp_path / "dist"
+    outside.mkdir()
+    monkeypatch.setattr(smoke_dist_cli, "SMOKE_DIR", scratch)
+
+    assert smoke_dist_cli._validated_dist_dir(inside) is None
+    assert "outside the smoke scratch" in capsys.readouterr().out
+    monkeypatch.chdir(tmp_path)
+    assert smoke_dist_cli._validated_dist_dir(Path("dist")) == outside.resolve()
+
+
+def test_main_rejects_scratch_dist_without_deleting_input(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    scratch = tmp_path / "scratch"
+    inside = scratch / "input"
+    inside.mkdir(parents=True)
+    kept = inside / "kept.txt"
+    kept.write_text("keep", encoding="utf-8")
+    monkeypatch.setattr(smoke_dist_cli, "SMOKE_DIR", scratch)
+
+    assert smoke_dist_cli.main(["--dist", str(inside)]) == 1
+    assert kept.read_text(encoding="utf-8") == "keep"
+    assert "outside the smoke scratch" in capsys.readouterr().out
+
+
 def test_run_timeout_is_value_free(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     def boom(*_args: object, **_kwargs: object) -> None:
         raise subprocess.TimeoutExpired(cmd=["/secret/absolute/command"], timeout=1)

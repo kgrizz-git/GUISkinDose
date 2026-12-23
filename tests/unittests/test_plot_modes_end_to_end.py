@@ -100,14 +100,17 @@ def test_plot_dosemap_mode_returns_dose_output_in_dict(
     assert captured[0] == []
 
 
-def test_plot_dosemap_mode_renders_dose_map_in_html(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[dict[str, Any]] = []
-    monkeypatch.setattr(analyze_module, "create_dose_map_plot", lambda **kwargs: calls.append(kwargs))
+def test_plot_dosemap_mode_renders_dose_map_in_html(
+    captured: tuple[list[go.Figure], list[dict[str, Any]]],
+) -> None:
+    figures, configs = captured
 
-    assert main(file_path=str(_RDSR), settings=_settings(c.MODE_PLOT_DOSEMAP, "html")) is None
+    assert main(file_path=str(_RDSR), settings=_settings(c.MODE_PLOT_DOSEMAP, "html", plot_dosemap=True)) is None
 
-    assert len(calls) == 1
-    assert calls[0]["dose_map"] is not None
+    assert len(figures) == 1
+    assert figures[0].data
+    assert len(configs) == 1
+    assert configs[0].get("showSendToCloud") is False
 
 
 def test_plot_dosemap_boolean_controls_html_dose_map(

@@ -285,6 +285,18 @@ def _smoke_artifact(label: str, artifact: Path, uv: str, failures: list[str]) ->
     _check(reason is None, failures, f"{label}: example CLI calculation{suffix}")
 
 
+def _validated_dist_dir(value: Path) -> Path | None:
+    """Resolve --dist in the caller's cwd and refuse paths inside the smoke scratch tree."""
+    dist = value.expanduser().resolve()
+    if dist.is_relative_to(SMOKE_DIR.resolve()):
+        print("FAIL: --dist must be outside the smoke scratch directory")
+        return None
+    if not dist.is_dir():
+        print("FAIL: dist directory not found (run `uv build` first)")
+        return None
+    return dist
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the wheel and sdist smokes; return the process exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -294,8 +306,8 @@ def main(argv: list[str] | None = None) -> int:
     if uv is None:
         print("FAIL: `uv` not found on PATH (precondition for venv + install)")
         return 1
-    if not args.dist.is_dir():
-        print("FAIL: dist directory not found (run `uv build` first)")
+    dist = _validated_dist_dir(args.dist)
+    if dist is None:
         return 1
     if SMOKE_DIR.exists():
         shutil.rmtree(SMOKE_DIR)
@@ -303,7 +315,7 @@ def main(argv: list[str] | None = None) -> int:
 
     failures: list[str] = []
     for label, pattern in _ARTIFACTS:
-        artifact = _single_artifact(args.dist, pattern, label)
+        artifact = _single_artifact(dist, pattern, label)
         if artifact is None:
             failures.append(f"{label}: artifact present")
             continue
