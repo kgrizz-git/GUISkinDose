@@ -62,6 +62,7 @@ def _host_platform() -> str:
 # Opt-out for shared machines: no diagnostic file is written when this is set.
 NO_FILE_LOG_ENV = "GUISKINDOSE_NO_FILE_LOG"
 E2E_TOKEN_ENV = "GUISKINDOSE_E2E_TOKEN"
+_E2E_TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{43,128}")
 
 # Browser mode (Linux) prints its launch URL with the per-launch token
 # (``loopback_security.TOKEN_QUERY_PARAM``). That URL is a credential, so it must
@@ -352,9 +353,7 @@ def _parse_e2e_port(value: str) -> int | None:
 def _serve_gui_e2e(port: int, token: str) -> int:
     """Start the browser-mode GUI with the supplied token until signalled."""
     logger = logging.getLogger("guiskindose.portable")
-    from guiskindose.gui.loopback_security import is_valid_launch_token
-
-    if not is_valid_launch_token(token):
+    if not isinstance(token, str) or _E2E_TOKEN_RE.fullmatch(token) is None:
         logger.error("--gui-e2e-server requires a valid E2E token")
         return 2
     from guiskindose.gui.server import start_gui_server
