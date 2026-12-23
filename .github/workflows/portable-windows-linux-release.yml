@@ -230,6 +230,8 @@ jobs:
           $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';'
           & $uv run --no-sync python packaging/portable/gui_launch_smoke.py --exe $exe --mode native --min-processes 2 --require-log-lines
       - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ runner.temp }}/ms-playwright
@@ -365,6 +367,8 @@ jobs:
           test -x "$exe"
           uv run --no-sync python packaging/portable/gui_launch_smoke.py --exe "$exe" --mode browser
       - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ runner.temp }}/ms-playwright
@@ -436,8 +440,6 @@ jobs:
       contents: read
       actions: read
     env:
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
       RELEASE_TAG: ${{ needs.release-draft-metadata.outputs.release_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -454,13 +456,20 @@ jobs:
         with:
           version: "0.11.25"
       - name: Install E2E tool environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
         run: uv sync --locked --extra dev
       - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
           key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Install Playwright Chromium
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: uv run --no-sync python -m playwright install chromium
       - name: Download and extract published Light zip
         env:
@@ -475,6 +484,9 @@ jobs:
           if (-not (Test-Path $exe)) { throw "published exe missing" }
           "E2E_EXE=$exe" >> $env:GITHUB_ENV
       - name: Run frozen GUI E2E on published asset
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         shell: pwsh
         run: uv run --no-sync python scripts/portable_gui_e2e.py --exe $env:E2E_EXE --edition light --out gui-e2e-report
       - name: Upload value-free E2E report
@@ -498,8 +510,6 @@ jobs:
       contents: read
       actions: read
     env:
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
       RELEASE_TAG: ${{ needs.release-draft-metadata.outputs.release_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -516,13 +526,20 @@ jobs:
         with:
           version: "0.11.25"
       - name: Install E2E tool environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
         run: uv sync --locked --extra dev
       - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
           key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Install Playwright Chromium
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: uv run --no-sync python -m playwright install --with-deps chromium
       - name: Download and extract published Light zip
         env:
@@ -536,6 +553,9 @@ jobs:
           test -x "$exe"
           echo "E2E_EXE=${exe}" >> "$GITHUB_ENV"
       - name: Run frozen GUI E2E on published asset
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: uv run --no-sync python scripts/portable_gui_e2e.py --exe "$E2E_EXE" --edition light --out gui-e2e-report
       - name: Upload value-free E2E report
         if: always()

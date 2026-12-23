@@ -571,8 +571,6 @@ jobs:
       matrix:
         edition: [ light, full ]
     env:
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
       EDITION: ${{ matrix.edition }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -592,15 +590,25 @@ jobs:
         with:
           version: "0.11.25"
       - name: Install E2E tool environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
         run: uv sync --locked --extra dev
       - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
           key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Install Playwright Chromium
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: uv run --no-sync python -m playwright install chromium
       - name: Expand signed app and run frozen GUI E2E
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: |
           set -euo pipefail
           zip="$(find release-artifact -name 'GUISkinDose-*.zip' -print -quit)"
@@ -654,9 +662,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-    env:
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -675,15 +680,25 @@ jobs:
         with:
           version: "0.11.25"
       - name: Install E2E tool environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
         run: uv sync --locked --extra dev
       - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
           key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Install Playwright Chromium
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: uv run --no-sync python -m playwright install chromium
       - name: Expand Intel app and run frozen GUI E2E
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: |
           set -euo pipefail
           zip="$(find release-artifact -name 'GUISkinDose-*.zip' -print -quit)"
@@ -721,8 +736,6 @@ jobs:
       matrix:
         edition: [ light, full ]
     env:
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
       ZIP_NAME: GUISkinDose-${{ matrix.edition }}-macos-arm64.zip
       EDITION: ${{ matrix.edition }}
     steps:
@@ -740,13 +753,20 @@ jobs:
         with:
           version: "0.11.25"
       - name: Install E2E tool environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
         run: uv sync --locked --extra dev
       - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
           key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Install Playwright Chromium
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: uv run --no-sync python -m playwright install chromium
       - name: Download and expand published zip when present
         id: download
@@ -771,6 +791,9 @@ jobs:
           echo "E2E_EXE=$exe" >> "$GITHUB_ENV"
           echo "found=true" >> "$GITHUB_OUTPUT"
       - name: Run frozen GUI E2E on published asset
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         if: steps.download.outputs.found == 'true'
         run: uv run --no-sync python scripts/portable_gui_e2e.py --exe "$E2E_EXE" --edition "$EDITION" --out gui-e2e-report
       - name: Upload value-free E2E report

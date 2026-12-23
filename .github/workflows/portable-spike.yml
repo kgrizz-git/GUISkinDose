@@ -907,8 +907,6 @@ jobs:
       matrix:
         edition: [ light, full ]
     env:
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
       EDITION: ${{ matrix.edition }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -928,13 +926,20 @@ jobs:
         with:
           version: "0.11.25"
       - name: Install E2E tool environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
         run: uv sync --locked --extra dev
       - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
           key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Install Playwright Chromium
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: uv run --no-sync python -m playwright install chromium
       - name: Extract frozen app
         shell: pwsh
@@ -950,6 +955,9 @@ jobs:
           if (-not (Test-Path $exe)) { throw "frozen exe missing after extraction" }
           "E2E_EXE=$exe" >> $env:GITHUB_ENV
       - name: Run frozen GUI E2E
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         shell: pwsh
         run: uv run --no-sync python scripts/portable_gui_e2e.py --exe $env:E2E_EXE --edition $env:EDITION --out gui-e2e-report
       - name: Upload value-free E2E report
@@ -978,8 +986,6 @@ jobs:
       matrix:
         edition: [ light, full ]
     env:
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
       ARTIFACT_NAME: guiskindose-${{ matrix.edition }}-macos-arm64
       EDITION: ${{ matrix.edition }}
     steps:
@@ -1000,13 +1006,20 @@ jobs:
         with:
           version: "0.11.25"
       - name: Install E2E tool environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
         run: uv sync --locked --extra dev
       - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
           key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Install Playwright Chromium
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: uv run --no-sync python -m playwright install chromium
       - name: Extract frozen app
         run: |
@@ -1021,6 +1034,9 @@ jobs:
           test -x "$exe"
           echo "E2E_EXE=${exe}" >> "$GITHUB_ENV"
       - name: Run frozen GUI E2E
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: uv run --no-sync python scripts/portable_gui_e2e.py --exe "$E2E_EXE" --edition "$EDITION" --out gui-e2e-report
       - name: Upload value-free E2E report
         if: always()
@@ -1048,8 +1064,6 @@ jobs:
       matrix:
         edition: [ light, full ]
     env:
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
       ARTIFACT_NAME: guiskindose-${{ matrix.edition }}-linux-x64
       EDITION: ${{ matrix.edition }}
     steps:
@@ -1070,13 +1084,20 @@ jobs:
         with:
           version: "0.11.25"
       - name: Install E2E tool environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
         run: uv sync --locked --extra dev
       - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
           key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Install Playwright Chromium
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: uv run --no-sync python -m playwright install --with-deps chromium
       - name: Extract frozen app
         run: |
@@ -1091,6 +1112,9 @@ jobs:
           test -x "$exe"
           echo "E2E_EXE=${exe}" >> "$GITHUB_ENV"
       - name: Run frozen GUI E2E
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
         run: uv run --no-sync python scripts/portable_gui_e2e.py --exe "$E2E_EXE" --edition "$EDITION" --out gui-e2e-report
       - name: Upload value-free E2E report
         if: always()
