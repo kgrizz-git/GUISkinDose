@@ -80,7 +80,10 @@ GUISkinDose --gui-e2e-server <port>
 - `<port>` must be an explicit TCP port in `1..65535`. A missing, blank, or malformed value
   exits `2` with its own fixed port-specific value-free message (`--gui-e2e-server requires
   a port`) and never falls through to the GUI. Do not reuse the `_HEADLESS_FLAGS`
-  output-directory message. Add this flag to the module docstring's flag list.
+  output-directory message. Add this flag to the module docstring's flag list. This mode is
+  implemented only in the portable entry (not the wheel CLI); allow it in an unfrozen
+  `python packaging/portable/entry.py --gui-e2e-server <port>` invocation for local tests
+  without requiring a `sys.frozen` bypass.
 - The driver chooses a free loopback port and generates a random URL-safe token with at least
   256 bits of entropy (`secrets.token_urlsafe(32)`, matching `generate_launch_token`). It
   passes the token only through a per-child environment dict, for example
@@ -128,9 +131,13 @@ common selectors/waits out of `scripts/browser_gui_smoke.py`:
 - Resolve the direct-script vs pytest import context explicitly (for example the repo-root
   `sys.path` bootstrap pattern used by `scripts/check_complexity.py`, or a top-level/package
   import fallback), and update `tests/unittests/test_browser_gui_smoke.py` to import the
-  shared helpers directly. Apply the same import-path handling if reusing helpers from
-  `packaging/portable/gui_launch_smoke.py` (a different directory). Keep lazy Playwright
-  imports so pytest collection never requires a browser.
+  shared helpers directly.
+- Put shared owned-process/listener helpers in a normal package module under `scripts/`
+  (for example `scripts/gui_process_helpers.py`) so both `scripts/portable_gui_e2e.py` and
+  `packaging/portable/gui_launch_smoke.py` import it via repo-root `sys.path` bootstrap. Do
+  not rely on importing `packaging.portable...` as a namespace package: the installed
+  `packaging` distribution shadows it. Keep lazy Playwright imports so pytest collection
+  never requires a browser.
 
 Create `scripts/portable_gui_e2e.py`:
 
@@ -217,9 +224,10 @@ E2E in two places that already own the frozen artifact lifecycle:
     `dev`/Playwright); on Ubuntu run `uv run --no-sync python -m playwright install
     --with-deps chromium`, on Windows/macOS run `uv run --no-sync python -m playwright
     install chromium`;
-  - cache the Playwright browser directory with `actions/cache` keyed by OS + Playwright
-    version/lock hash: `~/.cache/ms-playwright` (Linux), `~/Library/Caches/ms-playwright`
-    (macOS), `${{ env.LOCALAPPDATA }}\ms-playwright` (Windows);
+  - set `PLAYWRIGHT_BROWSERS_PATH` explicitly (for example under `${{ runner.temp }}`) on
+    every E2E/install job so install and driver use the same path on all OSes, and cache
+    that exact path with `actions/cache` keyed by OS + Playwright version/lock hash;
+    do not rely on the runner's ambient browser cache directory env vars;
   - upload only the value-free E2E report artifact with `if: always()` (short retention) so
     failed runs keep evidence; never upload child logs, downloaded JSON, or tokens;
   - use minimal `contents: read` permissions and no secrets; SHA-pin any new
@@ -239,18 +247,24 @@ E2E in two places that already own the frozen artifact lifecycle:
   self-check/gui checks pass, run the same Playwright driver against the unpacked
   Windows/Linux Light app **before** attaching assets. On `release: published`, add OS-native
   verification jobs (Windows and Linux runners) that download the published Light zip, unzip
-  it, and run the E2E; preserve the existing sidecar verification.
+  it, and run the E2E; preserve the existing sidecar verification. Attach remains the sole
+  owner of release upload in these workflows.
 - `portable-macos-release.yml`: **do not install Playwright/download a browser inside either
   `macos-release` secrets-bearing signing/notarization job** (`sign-macos` and optional
-  `macos-intel-full`). Split final attach into dependent non-secret macOS jobs (arm64 and,
-  when dispatched, Intel Full) that download the signed/stapled zip artifact, expand it with
-  `ditto -x -k`, run E2E against `GUISkinDose.app/Contents/MacOS/GUISkinDose`, and attach only
-  on success. The existing signing job re-signs and re-attaches with `--clobber` on
-  `release: published`; make published verification a downstream job that `needs` the final
-  attach job(s) (handling the optional Intel job) so it cannot race a replacement. Specify
-  and verify published Light and Full arm64 zips, plus optional Intel Full when attached,
-  expanding with `ditto -x -k`; a failure there is post-publish red verification and cannot
-  block an already-published asset.
+  `macos-intel-full`). Give the non-secret dependent arm64 job a single attach owner: move
+  the `Attach to GitHub Release` step out of the signing job entirely; the dependent job
+  downloads the signed/stapled zip artifact, expands it with `ditto -x -k`, runs E2E against
+  `GUISkinDose.app/Contents/MacOS/GUISkinDose`, and attaches on success for both dispatch and
+  published flows (update existing workflow guard tests accordingly; the signing job uploads
+  zip/checksum artifacts). The optional Intel Full signing job keeps its current
+  artifact-only behavior: add a separate dependent non-secret macOS Intel job that downloads
+  its uploaded artifact, expands, and runs E2E only — it does **not** attach (preserve the
+  existing guard test asserting no Intel attach). Make published verification a downstream
+  non-secret job that `needs` the arm64 attach job, downloads the published Light and Full
+  arm64 zips, expands with `ditto -x -k`, and runs E2E; a failure there is post-publish red
+  verification and cannot block an already-published asset. If an edition asset is absent
+  from a release (for example a manual release without portable assets), report that clearly
+  as skipped/missing rather than substituting a different artifact.
 - In attach flows, an E2E failure blocks attach/upload; do not add `continue-on-error` or
   hide failures behind a success-only summary. On `release: published`, assets are already
   published: E2E there is verification/reporting, not a rollback gate. Preserve release
@@ -333,8 +347,8 @@ previous step's checks red.
   E2E jobs to `portable-spike.yml` (Light + Full on Linux x64, Windows x64, macOS arm64) with
   Playwright cache/install and `if: always()` report upload.
 - [ ] Add E2E before attach and published-asset verification to the portable Windows/Linux
-  and macOS release workflows, splitting macOS attach/verify out of the secrets-bearing
-  signing job.
+  and macOS release workflows, moving macOS attach out of the secrets-bearing signing job to
+  a single non-secret attach owner and keeping optional Intel E2E-only with no attach.
 - [ ] Add workflow guard tests; verify no E2E runs on ordinary PR/main push events and no
   token/path/URL/PSD value reaches logs or uploaded artifacts.
 - [ ] Document the policy exception and local usage in `AGENT_PLAYBOOK.md` and
