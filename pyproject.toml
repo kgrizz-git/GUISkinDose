@@ -150,9 +150,16 @@ markers = [
 [tool.coverage.run]
 # Runbook scripts verified by execution (PASS report), not import coverage:
 # verify_distribution.py and smoke_dist_cli.py orchestrate uv build + venvs +
-# subprocess runs that cannot execute under pytest-xdist; browser_gui_smoke.py
-# needs a real Chromium. Their pure helpers stay lint/type-gated and are unit-tested.
-omit = ["scripts/verify_distribution.py", "scripts/smoke_dist_cli.py", "scripts/browser_gui_smoke.py"]
+# subprocess runs that cannot execute under pytest-xdist; browser_gui_smoke.py,
+# browser_gui_steps.py, and portable_gui_e2e.py need a real Chromium against a
+# source or frozen app. Their pure helpers stay lint/type-gated and unit-tested.
+omit = [
+    "scripts/verify_distribution.py",
+    "scripts/smoke_dist_cli.py",
+    "scripts/browser_gui_smoke.py",
+    "scripts/browser_gui_steps.py",
+    "scripts/portable_gui_e2e.py",
+]
 
 [tool.ruff]
 line-length = 120
