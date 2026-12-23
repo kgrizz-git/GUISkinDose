@@ -275,8 +275,7 @@ def _assert_no_local_paths(path: Path, *roots: Path) -> None:
 def test_pdf_local_path_check_reads_compressed_text(tmp_path: Path) -> None:
     from reportlab.pdfgen import canvas
 
-    root = tmp_path / "review-root"
-    root.mkdir()
+    root = Path("/synthetic/review-root")
     report = tmp_path / "compressed.pdf"
     pdf = canvas.Canvas(str(report), pageCompression=1)
     pdf.drawString(72, 720, f"source: {root}")
