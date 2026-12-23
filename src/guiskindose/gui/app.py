@@ -18,6 +18,7 @@ import threading
 import time
 import webbrowser
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from textwrap import dedent
 from typing import Any, cast
@@ -637,17 +638,33 @@ def _resolve_port(port: int | None) -> int:
     return port
 
 
-def run_gui(native: bool = False, host: str | None = None, port: int | None = None) -> None:
-    """Launch the GUISkinDose NiceGUI app.
+@dataclass
+class _GuiLaunch:
+    """GUI state prepared before ``ui.run`` blocks."""
 
-    Always binds to 127.0.0.1 (localhost only): the GUI has no authentication
-    and loads PHI-derived RDSR data into a single process-global, shared state,
-    so it refuses to serve off-host. Loopback-only is still not an
-    authentication boundary, so browser mode additionally requires a
-    per-launch token (printed once to the console; bootstraps a session
-    cookie) and enforces strict Host/Origin checks — see
-    ``gui/loopback_security.py``. Native mode keeps Host/Origin enforcement
-    without the token (the embedded window is the trusted client).
+    native: bool
+    host: str
+    port: int
+    token: str | None = field(repr=False)
+    window_size: tuple[int, int] | None
+    # Held for the server lifetime so disconnect-scheduled tasks are not GC'd (python:S7502).
+    browser_shutdown_tasks: list[asyncio.Task[None]] = field(default_factory=list)
+
+
+def _prepare_gui(
+    native: bool,
+    host: str | None,
+    port: int | None,
+    *,
+    open_browser: bool,
+    announce_token: bool,
+) -> _GuiLaunch | None:
+    """Resolve the port and token, register middleware, and return launch state.
+
+    Returns None when a native window cannot start (WebView2 unusable).
+    ``announce_token`` prints the launch URL; headless checks pass False so the
+    credential never reaches CI output. ``open_browser`` only schedules the
+    best-effort auto-open.
     """
     configure_logging()
     dprint("GUI", f"Starting run_gui, native={native}")
@@ -658,12 +675,11 @@ def run_gui(native: bool = False, host: str | None = None, port: int | None = No
         from .webview2 import native_window_runtime_ready
 
         if not native_window_runtime_ready():
-            return
+            return None
         _register_native_focus_handler()
 
     logging.getLogger("nicegui").setLevel(logging.ERROR)
 
-    # Keep strong refs so disconnect-scheduled shutdown tasks are not GC'd (python:S7502).
     browser_shutdown_tasks: list[asyncio.Task[None]] = []
     if not native:
         _register_browser_shutdown_handler(browser_shutdown_tasks)
@@ -687,33 +703,73 @@ def run_gui(native: bool = False, host: str | None = None, port: int | None = No
     app.add_middleware(UploadBodyLimitMiddleware)
     app.add_middleware(LoopbackSecurityMiddleware)
 
-    show_browser = native
-    bootstrap_url = ""
     if launch_token is not None:
         # The auto-opened browser must carry the launch token; ui.run's
         # show=True would open the bare URL (403), so open it ourselves.
         bootstrap_url = f"http://127.0.0.1:{bind_port}/?{TOKEN_QUERY_PARAM}={launch_token}"
-        print(f"GUISkinDose GUI: open {bootstrap_url}")
-        print(
-            "This launch URL is the only key: anyone on this machine with it "
-            "gains full access. It stays valid until the server restarts."
-        )
-        _open_browser_when_ready(bootstrap_url, port=bind_port)
+        if announce_token:
+            print(f"GUISkinDose GUI: open {bootstrap_url}")
+            print(
+                "This launch URL is the only key: anyone on this machine with it "
+                "gains full access. It stays valid until the server restarts."
+            )
+        if open_browser:
+            _open_browser_when_ready(bootstrap_url, port=bind_port)
 
+    return _GuiLaunch(
+        native=native,
+        host=bind_host,
+        port=bind_port,
+        token=launch_token,
+        window_size=window_size,
+        browser_shutdown_tasks=browser_shutdown_tasks,
+    )
+
+
+def _serve_gui(launch: _GuiLaunch) -> None:
+    """Run the NiceGUI server for one prepared launch (blocks)."""
     try:
         ui.run(
             title="GUISkinDose",
-            native=native,
-            host=bind_host,
-            window_size=window_size,
+            native=launch.native,
+            host=launch.host,
+            window_size=launch.window_size,
             reload=False,
-            port=bind_port,
-            show=show_browser,
-            favicon=app_icon_path(native),
+            port=launch.port,
+            show=launch.native,
+            favicon=app_icon_path(launch.native),
             reconnect_timeout=30.0,
         )
     except KeyboardInterrupt:
         dprint("GUI", "Interrupted (Ctrl+C); shutting down.")
+
+
+def run_gui(
+    native: bool = False,
+    host: str | None = None,
+    port: int | None = None,
+    *,
+    open_browser: bool = True,
+) -> None:
+    """Launch the GUISkinDose NiceGUI app.
+
+    Always binds to 127.0.0.1 (localhost only): the GUI has no authentication
+    and loads PHI-derived RDSR data into a single process-global, shared state,
+    so it refuses to serve off-host. Loopback-only is still not an
+    authentication boundary, so browser mode additionally requires a
+    per-launch token (printed once to the console; bootstraps a session
+    cookie) and enforces strict Host/Origin checks — see
+    ``gui/loopback_security.py``. Native mode keeps Host/Origin enforcement
+    without the token (the embedded window is the trusted client).
+
+    ``open_browser=False`` keeps the launch URL printed but skips the
+    best-effort browser auto-open. Headless callers that must not print the
+    token use ``gui.server.start_gui_server`` instead.
+    """
+    launch = _prepare_gui(native, host, port, open_browser=open_browser, announce_token=True)
+    if launch is None:
+        return
+    _serve_gui(launch)
 
 
 if __name__ == "__main__":

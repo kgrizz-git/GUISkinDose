@@ -30,7 +30,7 @@ dependencies = [
     "choreographer >= 1.3.0",  # Chromium.find_browser, used by the PNG missing-browser probe
     "rich >= 13.0",
     "openpyxl >= 3.1",
-    "pypdf>=6.21.4",  # GHSA-x3rh-gjgm-fmqc, GHSA-cggf-277g-3q54, GHSA-mfr5-77xh-9j7h and four other parser advisories
+    "pypdf>=7.2.0",  # GHSA-vxwm-8m4v-3m2w, GHSA-x3rh-gjgm-fmqc, GHSA-cggf-277g-3q54, GHSA-mfr5-77xh-9j7h and other parser advisories
     "reportlab>=4.0.4",
     "python-docx>=1.1",
     # certifi is a core dependency because the phantom-pack download runs in the
@@ -149,9 +149,10 @@ markers = [
 
 [tool.coverage.run]
 # Runbook scripts verified by execution (PASS report), not import coverage:
-# verify_distribution.py orchestrates uv build + venv + subprocess runs that
-# cannot execute under pytest-xdist. Its pure helpers stay lint/type-gated.
-omit = ["scripts/verify_distribution.py"]
+# verify_distribution.py and smoke_dist_cli.py orchestrate uv build + venvs +
+# subprocess runs that cannot execute under pytest-xdist; browser_gui_smoke.py
+# needs a real Chromium. Their pure helpers stay lint/type-gated and are unit-tested.
+omit = ["scripts/verify_distribution.py", "scripts/smoke_dist_cli.py", "scripts/browser_gui_smoke.py"]
 
 [tool.ruff]
 line-length = 120
@@ -240,8 +241,8 @@ skips = ["B101"]
 # (see the "Re-check ignored dependency advisories" item in dev-docs/TO_DO.md).
 #
 # `ignore-until-fixed` suppresses a finding ONLY while no patched release exists, so the
-# audit automatically fails again once an upstream fix is published.
-# Currently EMPTY. Read the next paragraph before concluding anything from that.
+# audit automatically fails again once an upstream fix is published. Entries below are
+# individual, documented exceptions; read their reasons before adding more.
 #
 # All five entries this project carried (click PYSEC-2026-2132; mcp GHSA-jpw9-pfvf-9f58 /
 # GHSA-hvrp-rf83-w775 / GHSA-vj7q-gjh5-988w; pyjwt GHSA-w6j9-cwv2-h6wq) existed because
@@ -267,9 +268,32 @@ skips = ["B101"]
 # on the alert where the reasoning stays attached to the advisory. Scanner-only advisories that
 # Semgrep's own pins hold back are listed in tools/semgrep/pyproject.toml's [tool.uv.audit].
 #
-ignore = []
-# No `ignore-until-fixed` entries active. The former nltk GHSA-8mgp-746c-j5xp entry disappeared
-# with the safety dev dependency (nltk was safety-only; see CHANGELOG [1.0.0] `### Removed`).
+# Docutils 0.22.4 (docs extra only): Sphinx 9.0.4 on Python 3.11 and 9.1.x on Python 3.12 cap
+# `docutils<0.23`; only Sphinx 9.2.0 (Python >=3.13) and sphinx-rtd-theme 3.1.1 allow 0.23.x, so a
+# universal lock cannot resolve the fixed 0.23.1+ for every supported Python. Mitigation rests
+# on trusted inputs, not on both advisories being unreachable:
+# - GHSA-c3cf-rq9c-2hg9 (LaTeX writer TeX injection via image URIs): this project builds HTML
+#   only and configures no LaTeX writer.
+# - GHSA-v94f-35v7-v735 (HTML writer XSS via unescaped image alt text): docs builds process only
+#   trusted repository content rendered as static HTML; no untrusted docutils source is accepted.
+# App/runtime code never uses docutils. `uv audit` has no expiry for `ignore`; GitHub Dependabot
+# advisories remain independent and stay visible, and the root monthly uv update group includes
+# Sphinx/rtd/docutils. Remove these IDs once the docs stack resolves docutils>=0.23 on all
+# supported Pythons (tracked in dev-docs/TO_DO.md).
+ignore = [
+    "GHSA-c3cf-rq9c-2hg9",
+    "GHSA-v94f-35v7-v735",
+]
+# `ignore-until-fixed` suppresses only while no patched release exists, so it must clear itself
+# once Pillow publishes the fix. GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940 (published 2026-12-21,
+# Pillow <= 13.0.0, no fixed release as of 2026-12-22) is a hardware divide exception in
+# ImageMath integer divide/modulo with INT32_MIN and -1 on a crafted mode-I TIFF. This project
+# never calls ImageMath/lambda_eval; Pillow is used only through Image.open/show/convert/save on
+# app-generated PNGs (dose maps) and the privacy advisory conversion script. The same suppression
+# is recorded in tools/privacy-scan/pyproject.toml and tools/phi-scan/pyproject.toml for their
+# isolated locks. Revisit on the next advisory review (dev-docs/TO_DO.md) or when Pillow releases
+# a fix.
+ignore-until-fixed = ["GHSA-rr9w-vmjp-9cg9"]
 # NOTE (Dependabot): GitHub's advisory feed is independent of these ignores, and the uv.lock
 # dep_scope reads as runtime to Dependabot, so its alerts may stay open for suppressed transitive
 # dev-only advisories. CI's `uv audit` is the gate that matters.

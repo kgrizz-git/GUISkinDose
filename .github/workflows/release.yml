@@ -1,3 +1,6 @@
+# Build, verify, scan, and publish the Python distributions.
+# build-verify carries no OIDC token: it installs and runs the built wheel/sdist.
+# publish-pypi alone holds id-token: write and only uploads the verified dist/.
 # grype scan threshold: --fail-on high --only-fixed (blocks release on actionable high/critical CVEs).
 # Thresholds and false-positive exclusions are configured in .grype.yaml at repository root.
 name: Publish Python distributions to PyPI
@@ -11,13 +14,13 @@ permissions:
   actions: read
 
 jobs:
-  build-n-publish:
-    name: Build and publish Python distributions to PyPI
+  build-verify:
+    name: Build and verify Python distributions
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
       actions: read
-      id-token: write  # PyPI Trusted Publishing (OIDC), scoped to this publish job only
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -75,12 +78,44 @@ jobs:
         name: grype-release-scan
         path: grype-scan.json
         retention-days: 30
+    - name: Distribution proof (installed wheel parity)
+      # Hermetic venv install of the built wheel: packaged data, parity, CWD
+      # isolation, and path-leak checks. The explicit-DB fixture is generated
+      # from the packaged tables inside the script.
+      run: uv run --no-sync python scripts/verify_distribution.py --skip-build
+    - name: Clean-install wheel + sdist CLI smoke
+      # Installs each artifact into a fresh venv, then proves the console
+      # script and a positive-PSD CLI run. The sdist leg also proves it builds.
+      run: uv run --no-sync python scripts/smoke_dist_cli.py
+    - name: Upload distributions for publish
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      with:
+        name: python-distributions
+        path: dist/
+        retention-days: 7
+        if-no-files-found: error
+
+  publish-pypi:
+    name: Publish Python distributions to PyPI
+    needs: build-verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      id-token: write  # PyPI Trusted Publishing (OIDC), scoped to this publish job only
+
+    steps:
+    - name: Download verified distributions
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      with:
+        name: python-distributions
+        path: dist/
     - name: Publish distribution to PyPI (Trusted Publishing / OIDC)
       # No password/secret: authenticates via a short-lived OIDC token (needs the
-      # job-level `id-token: write` permission above). PyPI trusts this repo through a
-      # "trusted publisher" registered for owner/repo + workflow filename `release.yml`
+      # job-level `id-token: write` permission above). PyPI trusts this repo through
+      # a "trusted publisher" registered for owner/repo + workflow filename `release.yml`
       # (see PUBLISHING.md). This step only runs when a release is published; without that
       # registration it FAILS rather than publishing silently. Releases are
-      # maintainer-triggered only.
+      # maintainer-triggered only. This job never installs or builds the artifacts.
       if: startsWith(github.ref, 'refs/tags')
       uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3

@@ -29,8 +29,13 @@ dependencies = ["phi-scan==0.7.0"]
 [tool.uv]
 package = false
 
-# No [tool.uv.audit] suppressions as of 2026-11-27: `uv audit` on this lock reports no
-# known vulnerabilities and no adverse project statuses. Any new advisory therefore
-# fails the blocking scanner-lock audit in ci.yml and dependency-audit.yml. If a future
-# phi-scan pin holds a scanner-only dependency below its fix, list that advisory ID here
-# individually, with the reason, rather than suppressing a severity band.
+# Audit suppressions are individual advisory IDs with a documented reason, never a severity band.
+# Any new advisory fails the blocking scanner-lock audit in ci.yml and dependency-audit.yml unless
+# listed below with its reason. Current suppressions (2026-12-22): the no-fix Pillow advisory in
+# the next section.
+[tool.uv.audit]
+# Pillow GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940 (<=13.0.0, no fixed release as of 2026-12-22):
+# ImageMath integer divide/modulo crash on a crafted mode-I TIFF. phi-scan's Pillow use is
+# not in our code path, and our own code never calls ImageMath. `ignore-until-fixed`
+# clears automatically when Pillow ships a patched release.
+ignore-until-fixed = ["GHSA-rr9w-vmjp-9cg9"]

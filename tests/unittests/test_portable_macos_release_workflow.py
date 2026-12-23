@@ -229,6 +229,19 @@ def test_sign_macos_step_order_and_conditions() -> None:
     assert arm64.get("run") == 'test "$(uname -m)" = arm64'
 
 
+def test_full_self_check_and_gui_checks_present() -> None:
+    """Both macOS release jobs run the Full self-check and the GUI checks."""
+    wf = _load(RELEASE_WF)
+    arm_names = _named_steps(wf["jobs"]["sign-macos"])
+    intel_names = _named_steps(wf["jobs"]["macos-intel-full"])
+    for names in (arm_names, intel_names):
+        assert "Full self-check on expanded app" in names
+        assert "Headless GUI check on expanded app" in names
+        assert "Native GUI launch smoke" in names
+    full = next(s for s in wf["jobs"]["sign-macos"]["steps"] if s.get("name") == "Full self-check on expanded app")
+    assert full["if"] == "matrix.edition == 'full'"
+
+
 def test_intel_job_has_no_release_attach() -> None:
     wf = _load(RELEASE_WF)
     names = _named_steps(wf["jobs"]["macos-intel-full"])

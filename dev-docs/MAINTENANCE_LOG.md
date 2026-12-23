@@ -8,6 +8,25 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **Weekly docutils suppression monitor** (2026-12-22) — `ci-latest.yml` now runs a
+  `docutils-bump-probe` job that copies `pyproject.toml`/`uv.lock` to a temp dir and runs
+  `uv lock --upgrade` through `scripts/check_docutils_bump.py`, plus a metadata-only
+  `docutils-bump-issue` job that opens/updates or auto-closes a `dependencies` issue when the
+  temporary docutils GHSAs can be removed from `[tool.uv.audit] ignore`. The probe has no
+  issue-write permission; the issue job has no checkout.
+- **Expanded functional tests and built-app CI** (2026-12-21) — delivered
+  [TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md](plans/archive/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md) in five chunks.
+  Chunk 1 generates the explicit-DB fixture from packaged tables (no gitignored local
+  manual-test database fixture), wires `verify_distribution.py` into the `build` matrix and release,
+  adds `scripts/smoke_dist_cli.py` (clean wheel/sdist install, console script, positive-PSD CLI run), and
+  splits `release.yml` into a no-OIDC verify job and an OIDC-only publish job. Chunk 2 adds Full
+  `--self-check` on macOS release artifacts, extracts the launch smoke
+  (`packaging/portable/gui_launch_smoke.py`), and adds the shared server seam plus frozen `--gui-check`
+  (`gui/server.py`, `packaging/portable/guicheck.py`). Chunk 3 covers CLI exports and every bundled RDSR,
+  the full NiceGUI flow, human-mesh dose, and real plot-mode contracts. Chunk 4 adds
+  `tests/gui/test_gui_live_server.py`, the `gui-cross-os` job (Windows every event; macOS
+  schedule/dispatch), and the manual-only `scripts/browser_gui_smoke.py`. Guard tests and docs were
+  updated with each chunk.
 - **NiceGUI 4.2.0 for three orjson advisories** (2026-12-15) — the scheduled `static-analysis` audit
   failed on orjson 3.11.9 (PYSEC-2026-4403 / PYSEC-2026-4405 / PYSEC-2026-4406), pulled only through
   `nicegui 4.0.0` in the `gui`/`gui-native` extras. All three advisories affect orjson through 3.13.0

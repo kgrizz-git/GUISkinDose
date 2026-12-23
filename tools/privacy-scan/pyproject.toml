@@ -23,7 +23,7 @@ dependencies = [
     "setuptools>=84.1.0",
     # Non-stdlib imports of run_image_privacy_advisory.py and check_sensitive_content.py.
     "pillow>=13.0.0",
-    "pypdf>=6.21.4",
+    "pypdf>=7.2.0",  # GHSA-vxwm-8m4v-3m2w (excessive memory use via crafted CMap entries)
     "pydicom>=2.3",
     # Transitive (e.g. via tldextract); 4.3.0 closes a batch of GHSA/CVE advisories on 4.2.x.
     "filelock>=4.3.0",
@@ -32,3 +32,10 @@ dependencies = [
 # Nothing here is built or installed as a package; this project only carries the lock.
 [tool.uv]
 package = false
+
+[tool.uv.audit]
+# Pillow GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940 (<=13.0.0, no fixed release as of 2026-12-22):
+# ImageMath integer divide/modulo crash on a crafted mode-I TIFF. The scanner only uses
+# Image.open/convert/save in scripts/run_image_privacy_advisory.py; it never calls ImageMath.
+# `ignore-until-fixed` clears automatically when Pillow ships a patched release.
+ignore-until-fixed = ["GHSA-rr9w-vmjp-9cg9"]

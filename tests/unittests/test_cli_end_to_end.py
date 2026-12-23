@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -38,8 +40,19 @@ def _write_settings(path: Path, **top: Any) -> Path:
     return path
 
 
-def _run(*args: str) -> tuple[dict[str, Any], str]:
-    proc = subprocess.run([sys.executable, "-m", "guiskindose", *args], capture_output=True, text=True, check=False)
+def _run_cli(*args: str, cwd: Path | None = None, timeout: int = 300) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "guiskindose", *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=cwd,
+        timeout=timeout,
+    )
+
+
+def _run(*args: str, cwd: Path | None = None) -> tuple[dict[str, Any], str]:
+    proc = _run_cli(*args, cwd=cwd)
     assert proc.returncode == 0, proc.stderr[-300:]
     return json.loads(proc.stdout.strip().splitlines()[-1]), proc.stderr
 
@@ -215,3 +228,144 @@ def test_dosetrack_plane_code_map_gives_tubes_in_a_full_run(tmp_path: Path) -> N
         "--plane-code-map", "1:Plane A,2:Plane B", "--output-format", "json",
     )  # fmt: skip
     assert {row["tube"]: row["events"] for row in result["tube_summary"]} == {"A": 3, "B": 2}
+
+
+# ── export formats and every bundled RDSR through the CLI ────────────────
+
+_REPO = Path(__file__).resolve().parents[2]
+_EXPORT_SUFFIXES = {"pdf": ".pdf", "docx": ".docx", "xlsx": ".xlsx", "html": ".html"}
+
+
+def _export_parses(path: Path, export_format: str) -> bool:
+    """Structural magic/reader check; image content is deliberately not asserted."""
+    if export_format == "pdf":
+        return path.read_bytes().startswith(b"%PDF-")
+    if export_format in {"docx", "xlsx"}:
+        with zipfile.ZipFile(path) as archive:
+            names = set(archive.namelist())
+        return "word/document.xml" in names if export_format == "docx" else "xl/workbook.xml" in names
+    head = path.read_bytes()[:1000].lower()
+    return b"<!doctype html" in head or b"<html" in head
+
+
+def _assert_no_local_paths(path: Path, *roots: Path) -> None:
+    """No root path may appear in the export; never print the marker itself."""
+    markers = [(root, str(root).encode()) for root in roots if str(root)]
+    found: set[Path] = set()
+    suffix = path.suffix.lower()
+    if suffix in {".docx", ".xlsx"}:
+        with zipfile.ZipFile(path) as archive:
+            for member in archive.namelist():
+                payload = member.encode() + archive.read(member)
+                found.update(root for root, marker in markers if marker in payload)
+    else:
+        raw = path.read_bytes()
+        found.update(root for root, marker in markers if marker in raw)
+        if suffix == ".pdf":
+            import pypdf
+
+            reader = pypdf.PdfReader(path)
+            decoded_parts = [page.extract_text() or "" for page in reader.pages]
+            decoded_parts.append(str(reader.metadata or {}))
+            decoded = "\n".join(decoded_parts).encode("utf-8")
+            found.update(root for root, marker in markers if marker in decoded)
+    assert not found, f"export contains {len(found)} local path marker(s)"
+
+
+def test_pdf_local_path_check_reads_compressed_text(tmp_path: Path) -> None:
+    from reportlab.pdfgen import canvas
+
+    root = Path("/synthetic/review-root")
+    report = tmp_path / "compressed.pdf"
+    pdf = canvas.Canvas(str(report), pageCompression=1)
+    pdf.drawString(72, 720, f"source: {root}")
+    pdf.save()
+
+    assert str(root).encode() not in report.read_bytes()
+    with pytest.raises(AssertionError, match="local path marker"):
+        _assert_no_local_paths(report, root)
+
+
+@pytest.mark.parametrize("export_format", sorted(_EXPORT_SUFFIXES))
+def test_export_formats_through_the_cli(tmp_path: Path, export_format: str) -> None:
+    """Each rich-report format is written, parses, and carries no local path.
+
+    Kaleido may render two PNGs or record "image unavailable" depending on the
+    runner's browser; neither the images nor their absence are asserted.
+    """
+    settings = _write_settings(tmp_path / "export.json")
+    destination = tmp_path / f"report{_EXPORT_SUFFIXES[export_format]}"
+
+    proc = _run_cli(
+        "-f",
+        str(_RDSR),
+        "-s",
+        str(settings),
+        "--export-format",
+        export_format,
+        "--export-path",
+        str(destination),
+        cwd=tmp_path,
+    )
+
+    assert proc.returncode == 0, proc.stderr[-500:]
+    assert destination.is_file()
+    assert destination.stat().st_size > 0
+    assert _export_parses(destination, export_format), export_format
+    _assert_no_local_paths(destination, tmp_path, _REPO)
+
+
+# Measured 2026-12-21 with settings_example.json, cylinder phantom, default offsets.
+_RDSR_EXPECTATIONS: dict[str, dict[str, Any]] = {
+    "siemens_axiom_artis.dcm": {"psd": 1.1773171411019483, "events": 21, "k_tab": {"exact"}},
+    "siemens_axiom_example_procedure.dcm": {"psd": 12.721090618623858, "events": 24, "k_tab": {"exact"}},
+    "philips_allura_clarity_u601.dcm": {"psd": 1.094050089457444, "events": 29, "k_tab": {"clamped", "exact"}},
+    "fake_scanner.dcm": {"psd": 1.3020214659058027, "events": 21, "k_tab": {"fallback"}},
+}
+
+
+@pytest.mark.parametrize("name", sorted(_RDSR_EXPECTATIONS))
+def test_bundled_rdsr_examples_run_through_the_cli(tmp_path: Path, name: str) -> None:
+    expected = _RDSR_EXPECTATIONS[name]
+    settings = _write_settings(tmp_path / "rdsr.json")
+    result, stderr = _run(
+        "-f",
+        str(get_path_to_example_rdsr_files() / name),
+        "-s",
+        str(settings),
+        "--output-format",
+        "json",
+        cwd=tmp_path,
+    )
+
+    assert result["events"]["number_of_events"] == expected["events"]
+    assert set(result["events"]["k_tab_statuses"]) == expected["k_tab"]
+    assert math.isfinite(result["psd"])
+    assert result["psd"] >= 0
+    assert result["psd"] == pytest.approx(expected["psd"], abs=1e-6)
+    if name == "fake_scanner.dcm":
+        assert "fallback k_tab_val" in stderr
+    if name == "philips_allura_clarity_u601.dcm":
+        assert "clamped to the nearest edge" in stderr
+
+
+def test_philips_u104_is_a_known_all_miss_case(tmp_path: Path) -> None:
+    """Default offsets make every u104 event miss; recorded, not claimed as desired.
+
+    Follow-up in the plan: confirm whether the default offsets are correct or
+    whether the Philips frame needs tuned offsets.
+    """
+    settings = _write_settings(tmp_path / "u104.json")
+    result, stderr = _run(
+        "-f",
+        str(get_path_to_example_rdsr_files() / "philips_allura_clarity_u104.dcm"),
+        "-s",
+        str(settings),
+        "--output-format",
+        "json",
+        cwd=tmp_path,
+    )
+
+    assert result["events"]["number_of_events"] == 25
+    assert result["psd"] == 0.0
+    assert "All 25 events missed the patient phantom" in stderr

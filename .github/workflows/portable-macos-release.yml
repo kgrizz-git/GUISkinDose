@@ -237,9 +237,67 @@ jobs:
             export APP_EXE="${EXPANDED}/Contents/MacOS/GUISkinDose"
             out="${RUNNER_TEMP}/light-selfcheck"
             "$APP_EXE" --self-check "$out"
-            python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["passed"] and r["frozen"]' \
-              "${out}/${SC_SUB}/selfcheck_report.json"
+            python3 - "${out}/${SC_SUB}/selfcheck_report.json" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["passed"] and report["frozen"]
+          assert report["package_data"]["certifi_ca_bundle"] is True
+          ed = report["edition"]
+          assert ed["edition"] == "light"
+          assert ed["png_export_available"] is False
+          assert ed["bundled_browser_present"] is False
+          PY
           fi
+
+      - name: Full self-check on expanded app
+        if: matrix.edition == 'full'
+        env:
+          GUISKINDOSE_EXPANDED_APP: ${{ runner.temp }}/expand/GUISkinDose.app
+        run: |
+          set -euo pipefail
+          # shellcheck source=packaging/portable/strip_git_from_path.sh
+          source packaging/portable/strip_git_from_path.sh
+          strip_git_from_path
+          out="${RUNNER_TEMP}/full-selfcheck"
+          "${GUISKINDOSE_EXPANDED_APP}/Contents/MacOS/GUISkinDose" --self-check "$out"
+          python3 - "${out}/${SC_SUB}/selfcheck_report.json" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["passed"] and report["frozen"]
+          assert report["package_data"]["certifi_ca_bundle"] is True
+          ed = report["edition"]
+          assert ed["edition"] == "full"
+          assert ed["png_export_available"] is True
+          assert ed["bundled_browser_present"] is True
+          assert ed["non_starter_mesh"] == "loads"
+          PY
+
+      - name: Headless GUI check on expanded app
+        env:
+          GUISKINDOSE_EXPANDED_APP: ${{ runner.temp }}/expand/GUISkinDose.app
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/guicheck"
+          "${GUISKINDOSE_EXPANDED_APP}/Contents/MacOS/GUISkinDose" --gui-check "$out"
+          python3 - "${out}/guiskindose-guicheck/guicheck_report.json" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["passed"] and report["frozen"]
+          assert all(report["checks"].values())
+          PY
+
+      - name: Native GUI launch smoke
+        env:
+          GUISKINDOSE_EXPANDED_APP: ${{ runner.temp }}/expand/GUISkinDose.app
+        run: |
+          set -euo pipefail
+          uv_bin="$(command -v uv)"
+          # shellcheck source=packaging/portable/strip_git_from_path.sh
+          source packaging/portable/strip_git_from_path.sh
+          strip_git_from_path
+          "$uv_bin" run --no-sync python packaging/portable/gui_launch_smoke.py \
+            --exe "${GUISKINDOSE_EXPANDED_APP}/Contents/MacOS/GUISkinDose" \
+            --mode native --require-log-lines --settle-seconds 15
 
       - name: Write sha256 sidecar
         run: |
@@ -446,6 +504,55 @@ jobs:
           export PNG_CHECK_LABEL=from_stapled_zip
           export BROWSER_REL=Helpers/Chromium.app/Contents/MacOS/Chromium
           packaging/portable/macos_frozen_png_check.sh
+
+      - name: Full self-check on expanded app
+        env:
+          GUISKINDOSE_EXPANDED_APP: ${{ runner.temp }}/intel-expand/GUISkinDose.app
+        run: |
+          set -euo pipefail
+          # shellcheck source=packaging/portable/strip_git_from_path.sh
+          source packaging/portable/strip_git_from_path.sh
+          strip_git_from_path
+          out="${RUNNER_TEMP}/full-selfcheck"
+          "${GUISKINDOSE_EXPANDED_APP}/Contents/MacOS/GUISkinDose" --self-check "$out"
+          python3 - "${out}/${SC_SUB}/selfcheck_report.json" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["passed"] and report["frozen"]
+          assert report["package_data"]["certifi_ca_bundle"] is True
+          ed = report["edition"]
+          assert ed["edition"] == "full"
+          assert ed["png_export_available"] is True
+          assert ed["bundled_browser_present"] is True
+          assert ed["non_starter_mesh"] == "loads"
+          PY
+
+      - name: Headless GUI check on expanded app
+        env:
+          GUISKINDOSE_EXPANDED_APP: ${{ runner.temp }}/intel-expand/GUISkinDose.app
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP}/guicheck"
+          "${GUISKINDOSE_EXPANDED_APP}/Contents/MacOS/GUISkinDose" --gui-check "$out"
+          python3 - "${out}/guiskindose-guicheck/guicheck_report.json" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          assert report["passed"] and report["frozen"]
+          assert all(report["checks"].values())
+          PY
+
+      - name: Native GUI launch smoke
+        env:
+          GUISKINDOSE_EXPANDED_APP: ${{ runner.temp }}/intel-expand/GUISkinDose.app
+        run: |
+          set -euo pipefail
+          uv_bin="$(command -v uv)"
+          # shellcheck source=packaging/portable/strip_git_from_path.sh
+          source packaging/portable/strip_git_from_path.sh
+          strip_git_from_path
+          "$uv_bin" run --no-sync python packaging/portable/gui_launch_smoke.py \
+            --exe "${GUISKINDOSE_EXPANDED_APP}/Contents/MacOS/GUISkinDose" \
+            --mode native --require-log-lines --settle-seconds 15
 
       - name: Write sha256 sidecar
         run: |

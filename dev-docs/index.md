@@ -26,6 +26,9 @@ Catalog of every file under `dev-docs/`. Start from [AGENTS.md](../AGENTS.md) fo
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | **Canonical location** — generated license inventory (not repo root). |
 | [../scripts/check_licenses.py](../scripts/check_licenses.py) | CI/local license audit: forbidden copyleft gate and notices inventory generator. |
 | [../scripts/check_doc_freshness.py](../scripts/check_doc_freshness.py) | CI/local doc-freshness checker: broken links, stale path references, inventory contradictions (AGENTS + CHANGELOG), advisory stale-pattern scan. |
+| [../scripts/verify_distribution.py](../scripts/verify_distribution.py) | Installed-wheel distribution proof: hermetic venv, checkout parity, packaged-table hashes, CWD DB isolation, and path-leak checks; CI `build` matrix and release verify job. |
+| [../scripts/smoke_dist_cli.py](../scripts/smoke_dist_cli.py) | Clean-venv wheel/sdist install smoke: in-venv import, console script, `python -m guiskindose --help`, and a positive-PSD CLI calculation. |
+| [../scripts/browser_gui_smoke.py](../scripts/browser_gui_smoke.py) | Opt-in manual Playwright GUI smoke (headless Chromium; never routine CI per `AGENT_PLAYBOOK.md`). |
 | [../scripts/check_complexity.py](../scripts/check_complexity.py) | Ruff C901 complexity gate with qualified function keys and grandfathered caps; wired as pre-push hook and CI static-analysis step. |
 | [../scripts/complexity_caps_helpers.py](../scripts/complexity_caps_helpers.py) | Qualified-key synthesis, cap schema, Git-history comparison, and cap update/migration helpers for the complexity checker. |
 | [complexity_caps.json](complexity_caps.json) | Machine-readable initial per-function complexity caps for the ratcheting gate. |
@@ -64,7 +67,7 @@ Catalog of every file under `dev-docs/`. Start from [AGENTS.md](../AGENTS.md) fo
 | [ui_copy.json](ui_copy.json) | Catalog of high-risk GUI tooltip/help/warning strings used through `copy_text()`. |
 | [glossary.json](glossary.json) | Canonical glossary terms and aliases used by UI copy and help terminology checks. |
 | [feature_doc_matrix.json](feature_doc_matrix.json) | Feature-to-code/test/doc/help traceability matrix for doc-impact review. |
-| GUI smoke tests | `tests/gui/` (requires `pip install -e '.[gui]'`); see `tests/scripts/launch_gui_headless.py` |
+| GUI smoke tests | `tests/gui/` (requires `pip install -e '.[gui]'`); see `tests/scripts/launch_gui_headless.py`; live-server smoke in `tests/gui/test_gui_live_server.py` |
 | [references/](references/README.md) | Links to pydicom, NiceGUI, Plotly, and other dependency docs. |
 
 ---
@@ -200,6 +203,7 @@ Phased detail derived from diagnostics or master plans.
 
 | File | Purpose |
 |---|---|
+| [plans/archive/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md](plans/archive/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md) | **Complete** (2026-12-21) — broader functional tests (CLI exports, all bundled RDSRs, full GUI flow, human mesh, plot modes, cross-OS GUI, manual browser smoke) and built-artifact verification (distribution proof, clean wheel/sdist CLI smoke, portable release self-check/GUI launch checks). |
 | [plans/archive/EXPORT_FAILURE_MESSAGING_PLAN.md](plans/archive/EXPORT_FAILURE_MESSAGING_PLAN.md) | **Complete** (2026-11-26) — export failures are classified into missing package, missing browser, incomplete install, and portable repair; the GUI shows actionable catalog-backed guidance (PNG offers `plotly_get_chrome -y`, portable builds never see pip), event-table XLSX failures are handled, and CLI exports print the code-owned install hint. |
 | [plans/archive/NATIVE_FILE_DIALOG_ERRORS_PLAN.md](plans/archive/NATIVE_FILE_DIALOG_ERRORS_PLAN.md) | **Complete** (2026-11-23) — a failed native phantom-pack file dialog now shows the install-failure message instead of doing nothing: dialog errors propagate to `native_install` (one log event, one notification) while a falsy result stays a silent cancel. `_get_save_path` follow-up completed in [plans/archive/NATIVE_SAVE_DIALOG_ERRORS_PLAN.md](plans/archive/NATIVE_SAVE_DIALOG_ERRORS_PLAN.md) (2026-11-24); `--native` manual smoke pending. |
 | [plans/archive/NATIVE_SAVE_DIALOG_ERRORS_PLAN.md](plans/archive/NATIVE_SAVE_DIALOG_ERRORS_PLAN.md) | **Complete** (2026-11-24) — a failed native save dialog now notifies instead of looking like a cancel: `_request_native_save_path` propagates failures, `_get_save_path` logs one ERROR event and shows one notification, falsy results stay silent cancels. `--native` manual smoke pending. |

@@ -19,12 +19,33 @@ That keeps SemVer and contributor history organized.
 
 ## [Unreleased]
 
+### Added
+
+- **Headless GUI server seam** (2026-12-21) — `guiskindose.gui.app.run_gui()` accepts
+  `open_browser=False` (the launch URL is still printed, but no browser is opened), and the new
+  `guiskindose.gui.server.start_gui_server()` starts browser-mode NiceGUI in a worker thread and
+  returns a handle with the bound loopback port, the launch token, and an explicit `stop()`.
+  `run_gui()` uses the same launch preparation. The portable app's hidden `--gui-check` mode uses
+  it to fetch `/` and a bundled static asset with the token-bootstrapped session cookie and to
+  reject unauthenticated requests; it is a verification mode, not a new user command.
+
 ### Security
+
+- **pypdf 7.2.0 and wcmatch 13.0.0** (2026-12-22) — raises the pypdf floor to 7.2.0 in the root
+  and privacy-scan locks (clears GHSA-vxwm-8m4v-3m2w, excessive memory use via crafted CMap
+  entries) and refreshes the isolated Semgrep lock to wcmatch 13.0.0 (clears
+  GHSA-5fhc-4v76-7q52, polynomial-time ReDoS). Dose calculation is unchanged.
 
 - **NiceGUI 4.2.0** (2026-12-15) — replaces `orjson 3.11.9` with `meteorjson 3.13.0` and clears
   PYSEC-2026-4403, PYSEC-2026-4405, and PYSEC-2026-4406 (orjson hash collisions, released-memoryview
   use-after-free, and compact-serializer out-of-bounds write), which had no fixed orjson release. The
   `gui` and `gui-native` extras now require `nicegui>=4.2.0,<5`. Dose calculation is unchanged.
+
+### Fixed
+
+- **phi-scan reviewed-baseline expiry** (2026-12-22) — extended the expired 90-day baseline entry
+  for the synthetic `device_info.csv` header so the advisory CSV/TSV scan passes again; no raw
+  values were added and the deterministic privacy gates are unchanged.
 
 ## [1.2.0] - 2026-12-05
 

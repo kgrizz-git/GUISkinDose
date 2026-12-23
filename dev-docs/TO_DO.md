@@ -163,9 +163,9 @@ be archived.
   [RELEASES_AND_DISTRIBUTION.md](RELEASES_AND_DISTRIBUTION.md) if pursued). Original brainstorm:
   [DOCUMENTATION_AND_HELP_INFRASTRUCTURE_BRAINSTORM.md](plans/archive/DOCUMENTATION_AND_HELP_INFRASTRUCTURE_BRAINSTORM.md).
 - [ ] **Re-check ignored dependency advisories** — quarterly or pre-release (see [RELEASES_AND_DISTRIBUTION.md](RELEASES_AND_DISTRIBUTION.md)): run
-  `python scripts/audit_dependencies.py` (and `--tool-project tools/semgrep` / `--tool-project tools/phi-scan`), review `[tool.uv.audit]` in
-  `pyproject.toml`, `tools/semgrep/pyproject.toml`, and `tools/phi-scan/pyproject.toml`. **Current state: the root ignore list is empty; the Semgrep
-  tool list holds 7 scanner-only IDs (2026-11-25); the phi-scan tool list is empty (2026-11-27).** All five entries it ever held (click, mcp x3, pyjwt) existed because semgrep pinned those
+  `python scripts/audit_dependencies.py` (and `--tool-project tools/semgrep` / `--tool-project tools/phi-scan` / `--tool-project tools/privacy-scan`), review `[tool.uv.audit]` in
+  `pyproject.toml`, `tools/semgrep/pyproject.toml`, `tools/phi-scan/pyproject.toml`, and `tools/privacy-scan/pyproject.toml`. **Current state (2026-12-22): the root `ignore` list holds `GHSA-c3cf-rq9c-2hg9` and `GHSA-v94f-35v7-v735` (docutils 0.22.4, blocked by Sphinx 9.0.4/9.1.x `docutils<0.23` on Python 3.11/3.12; docs-only trusted-content usage — remove when the docs stack supports docutils>=0.23 on all supported Pythons); root `ignore-until-fixed` holds `GHSA-rr9w-vmjp-9cg9` (pillow 13.0.0, no fix; ImageMath unreachable in our usage, clears itself when Pillow ships a fix); `tools/privacy-scan` and `tools/phi-scan` `ignore-until-fixed` hold the same pillow ID; the Semgrep
+  tool list holds 7 scanner-only IDs (2026-11-25); the phi-scan tool list otherwise has only the pillow ignore-until-fixed entry (2026-12-22).** GitHub Dependabot advisories remain independent of these lists and stay visible. The weekly `ci-latest` `docutils-bump-probe` runs `scripts/check_docutils_bump.py` in a temp copy and its metadata-only `docutils-bump-issue` job opens/updates or auto-closes a `dependencies` issue when docutils >= 0.23.1 becomes resolvable. All five entries the root list ever held (click, mcp x3, pyjwt) existed because semgrep pinned those
   transitive deps below their fixes; isolating semgrep as a standalone tool project resolved every one, and the semgrep 1.179.0
   bump moved the tool lock to patched pyjwt 2.15.1. `nltk` resolved when `safety` was removed (2026-09-03). Before adding a new
   suppression, check whether a CLI-only dependency is the actual cause. CI's `uv audit` is the gate that matters.
@@ -195,7 +195,8 @@ be archived.
 - [ ] **Confirm docs-build notebook** — plot/HTML raise is fixed
   ([archived plan](plans/archive/NOTEBOOK_PLOT_HTML_FIX_PLAN.md)); tqdm fallback shipped. Remaining:
   confirm Sphinx/RTD is green, then remove this item.
-- [ ] **GUI test depth** — add per-tab smoke coverage. Playwright is already in `[dev]` for remaining browser-specific gaps.
+- [ ] **Philips u104 default-offset check** — confirm whether `philips_allura_clarity_u104.dcm` default offsets are correct or need tuned offsets; the CLI smoke pins the current known all-miss behavior (PSD 0.0, all 25 events miss the patient). Acceptance: documented decision or fixed offsets/test update.
+- [ ] **Optional clean-install `[gui]` smoke** — Chunk 1 skipped the Ubuntu-only clean-venv `guiskindose[gui]` install/import smoke to keep CI time down; add it if build runtime allows. Acceptance: Ubuntu leg installs the wheel with `[gui]` and imports the GUI app.
 - [ ] **Coordinate diagrams** — expand and validate `VENDOR_COORDINATE_SYSTEMS.md` diagrams against vendor data.
 - [ ] **Plan template** — add shared headers for objective, acceptance criteria, progress log, and decision log.
 - [ ] **Expand `dev-docs/references/` stubs** before the next major dependency review.
