@@ -1,6 +1,6 @@
 # Frozen portable GUI E2E plan
 
-_Status: Planned — not implemented._
+_Status: Not started._
 _Created: 2026-12-23._
 _Follows: [TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md](archive/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md) (complete) and [PORTABLE_APP_PLAN.md](PORTABLE_APP_PLAN.md)._
 
@@ -34,13 +34,14 @@ Run a headless Chromium session against the actual frozen app server and verify:
 2. The real UI renders and the first-run/onboarding path can be dismissed.
 3. The bundled Siemens example loads successfully with a positive event count.
 4. A dose calculation completes and produces a positive numeric PSD.
-5. The Results view displays the calculated result.
+5. The Results view explicitly displays the calculated result (Results heading plus PSD).
 6. The Export tab downloads JSON that contains the displayed PSD, a non-empty dose map, and
    the intended-use notice.
 7. No page errors, console errors, or non-loopback requests occur.
 
 The check must run for both Light and Full editions, report only value-free booleans/counts/
-durations, and fail nonzero when any step fails.
+durations (no PSD value, paths, URLs, tokens, or response bodies), and fail nonzero when any
+step fails.
 
 ## Scope
 
@@ -52,15 +53,17 @@ durations, and fail nonzero when any step fails.
   reused by the existing manual browser smoke.
 - Weekly scheduled runs, release/tag runs, manual dispatch, and release-artifact validation.
 - Unit tests, workflow guard tests, documentation, and maintenance-log updates.
-- A small policy clarification: Playwright stays out of PR/routine CI, but this
-  scheduled/release-only built-app E2E is explicitly allowed.
+- A small policy clarification: Playwright stays out of PR/routine E2E execution, but this
+  scheduled/release-only built-app E2E is explicitly allowed. (`playwright` remains a locked
+  `[dev]` dependency installed in PR CI for existing unit/import coverage; the policy covers
+  browser-driven test runs, not package installation.)
 
 **Out of scope**
 
 - Bundling Playwright or a second browser driver inside the portable app.
 - Automating native pywebview window controls or OS file dialogs; those remain manual smokes.
 - Replacing `--self-check`, `--gui-check`, `--png-check`, or `gui_launch_smoke.py`.
-- Running Playwright on `pull_request`, default branch pushes, or every local test run.
+- Running browser-driven E2E on `pull_request`, default branch pushes, or every local test run.
 - Visual/layout regression screenshots, pixel comparisons, or clinical validation beyond the
   existing golden PSD checks.
 
@@ -74,34 +77,44 @@ Add a frozen-entry-only mode in `packaging/portable/entry.py`:
 GUISkinDose --gui-e2e-server <port>
 ```
 
-- `<port>` must be an explicit TCP port in `1..65535`; a missing, blank, or malformed value
-  exits `2` with a fixed value-free message and never falls through to the GUI.
+- `<port>` must be an explicit TCP port in `1..65535`. A missing, blank, or malformed value
+  exits `2` with its own fixed port-specific value-free message (`--gui-e2e-server requires
+  a port`) and never falls through to the GUI. Do not reuse the `_HEADLESS_FLAGS`
+  output-directory message. Add this flag to the module docstring's flag list.
 - The driver chooses a free loopback port and generates a random URL-safe token with at least
-  256 bits of entropy. It passes the token only through a child-process environment variable,
-  for example `GUISKINDOSE_E2E_TOKEN`.
+  256 bits of entropy (`secrets.token_urlsafe(32)`, matching `generate_launch_token`). It
+  passes the token only through a per-child environment dict, for example
+  `GUISKINDOSE_E2E_TOKEN`; it must **not** mutate the driver's own `os.environ`, so the
+  Playwright Chromium subprocess never inherits it.
 - The frozen entry consumes and deletes `GUISKINDOSE_E2E_TOKEN` from `os.environ` before
   importing the GUI server. Missing, empty, or malformed tokens exit `2` without echoing the
   value. The normal `run_gui`, `--self-check`, `--gui-check`, and release behavior must never
   read this variable.
-- Add a narrow internal launch option to `src/guiskindose/gui/server.py` so the E2E mode can
-  start browser mode (`native=False`, `open_browser=False`, `announce_token=False`) with the
-  supplied token. Normal callers keep server-generated tokens and the existing defaults.
-  Validate the token shape inside the server seam as well; keep the token off repr/logs and
-  never return it in any report.
-- Serve on `127.0.0.1` only, block until stopped, and on `SIGTERM`/`SIGINT` stop the worker
-  gracefully where the platform supports signal handling. The driver owns termination in a
-  `finally` block and kills only the launched process tree (same pre-existing-process
-  protection idea as `gui_launch_smoke.py`).
-- The driver redirects child stdout/stderr to a private temporary file or discards it; it
-  never prints or uploads raw child output. Any failure record uses error type/location only.
+- Set `GUISKINDOSE_NO_FILE_LOG=1` in the child env for E2E mode so the frozen entry does not
+  persist a native log file; the driver keeps child stdout/stderr in a private temporary
+  sink/file and never prints or uploads raw output.
+- The explicit-token seam belongs in `src/guiskindose/gui/app.py` and
+  `src/guiskindose/gui/loopback_security.py`, threaded from
+  `src/guiskindose/gui/server.py`:
+  - add a helper in `loopback_security.py` that builds a `LoopbackSecurityConfig.for_port`
+    with `launch_token_hash` derived from a supplied valid token (never storing the raw token
+    in the config);
+  - add an optional keyword-only launch-token parameter through `_prepare_gui` /
+    `start_gui_server`, used only by the frozen E2E mode, while normal callers keep
+    server-generated tokens and existing defaults. Validate token shape/length at both the
+    entry and server seams. Keep the token off repr/logs/reports.
+- Serve on `127.0.0.1` only, block until stopped, and install `SIGTERM`/`SIGINT` handlers
+  calling `handle.stop()` where supported. The driver owns termination in a `finally` block
+  and kills only the launched process tree (same pre-existing-process protection idea as
+  `gui_launch_smoke.py`; reuse/share its owned-listener/terminate helpers where practical).
 
 The frozen app remains fully token-protected in this mode. No endpoint is added to weaken or
 bypass `LoopbackSecurityMiddleware`.
 
 ### 2. Shared browser steps and Playwright driver
 
-Create `scripts/gui_browser_steps.py` (or similarly named small module) for value-free
-Playwright step helpers and move the common selectors/waits out of `scripts/browser_gui_smoke.py`:
+Create `scripts/browser_gui_steps.py` for value-free Playwright step helpers and move the
+common selectors/waits out of `scripts/browser_gui_smoke.py`:
 
 - Initial UI visible, onboarding dismissal, bundled-example load with `OK:` and positive
   event-count waits, calculation click and `PSD: <number>` wait, Results/Export navigation,
@@ -109,6 +122,11 @@ Playwright step helpers and move the common selectors/waits out of `scripts/brow
 - Keep `scripts/browser_gui_smoke.py` behavior and CLI unchanged for source checkouts, but
   have it call the shared helpers so the two paths cannot drift.
 - Keep helper modules split if needed to stay under the 800-line limit and C901 ≤ 10.
+- Resolve the direct-script vs pytest import context explicitly (for example the repo-root
+  `sys.path` bootstrap pattern used by `scripts/check_complexity.py`, or a top-level/package
+  import fallback), and update `tests/unittests/test_browser_gui_smoke.py` to import the
+  shared helpers directly. Keep lazy Playwright imports so pytest collection never requires a
+  browser.
 
 Create `scripts/portable_gui_e2e.py`:
 
@@ -118,71 +136,116 @@ uv run --no-sync python scripts/portable_gui_e2e.py \
 ```
 
 - Require Playwright (dev extra) and a real executable path; print a value-free missing-
-  Playwright hint if unavailable.
-- Launch the frozen app with `--gui-e2e-server <port>` and the generated token env var, wait
-  for the owned process to listen on loopback, and fail if the child exits early.
+  Playwright hint if unavailable. Accept the macOS executable path
+  `GUISkinDose.app/Contents/MacOS/GUISkinDose` (the bundle root is not an executable).
+- Launch the frozen app with `--gui-e2e-server <port>` and the generated per-child env, wait
+  for the owned process to listen on loopback (120 s cold-start default), and fail if the
+  child exits early or a port squatter answers instead of the owned process.
 - Open `http://127.0.0.1:<port>/?token=...` in headless Playwright Chromium with a fresh
-  browser context. Never print the URL or token; redact any `token=` value before any error
-  classification.
+  browser context (`accept_downloads=True`) and `viewport` set explicitly. Never print the URL
+  or token; never classify failures from Playwright exception text (it embeds the token URL).
+  Use only exception class plus `innermost_location()` / value-free error labels.
+- Use bounded waits: server startup 120 s, initial UI/load/step transitions 30 s, calculation
+  180 s (covers the frozen cold-start calculation), browser download 30 s, and shutdown 15 s.
 - Reuse the shared steps:
-  1. Render the initial header/upload tab; dismiss onboarding when present.
+  1. Render the initial header/upload tab; dismiss onboarding when present (`Got it`).
   2. Select the bundled Siemens AXIOM-Artis example and wait for `OK:` plus a positive event
      count.
-  3. Open Calculate and run the calculation; wait for a positive numeric PSD. Handle only
-     explicit, known informational prompts through their visible buttons; do not inject
-     private Python state or monkeypatch the frozen process.
-  4. Open Results and verify the calculated PSD is visible.
-  5. Open Export, download JSON through Playwright's download event, parse it in a temp file,
-     and assert its `psd` matches the displayed value within a small rounding tolerance, its
-     `dose_map` is non-empty, and `intended_use` is present. Delete the temporary download
-     after checking it; never upload it.
+  3. Open Calculate and run the calculation; wait for a positive numeric PSD (`PSD: \d`).
+     With default settings the chosen example is expected to show **zero** pre-calculation
+     prompts (verified in the current data). The driver watches for the known dialog set
+     (`below_floor_prompt`, `rotational_prompt`, `explicit_label_collapse_confirm`,
+     `prompt_at_calculate` / kerma-meter dialog) with bounded waits and fails with a
+     prompt-specific label if any appears; it never blindly auto-accepts or ignores an
+     unexpected dialog. If a future prompt becomes intended behavior, update this plan and
+     add its exact heading/scoped button path here.
+  4. Open Results explicitly and assert a Results-specific element (for example the Results
+     heading and/or `Peak Skin Dose` caption, not just the persistent sidebar PSD readout),
+     plus the calculated PSD display.
+  5. Open Export, download JSON through Playwright's download event into a temporary directory,
+     parse it, and assert its `psd` matches the displayed value within a small rounding
+     tolerance, its `dose_map` is non-empty, and `intended_use` is present. Confirm the actual
+     payload key names during implementation. Delete the temporary download after checking it
+     (after browser context close on Windows); never upload it.
   6. Record page errors and browser console errors with value-free labels only. Route/record
      non-loopback requests as failures to prove the flow stays local.
 - Stop the browser and frozen process in `finally`; assert clean shutdown and no leftover
   owned child processes.
-- Write `portable_gui_e2e_report.json` under `--out`: booleans per check, edition, platform,
-  event count, PSD rounded/counts only if useful (never raw paths, URLs, tokens, downloaded
-  report contents, or response bodies), error type/location on failure, and timings. Exit 0
-  only when every check passes.
+- Write `portable_gui_e2e_report.json` atomically under an owned subdirectory
+  `<out>/guiskindose-guie2e/` (same `OWNED_SUBDIR` pattern as selfcheck/guicheck; refuse or
+  atomically replace only the file it owns). Report contains a `schema_version`, booleans per
+  check, edition, platform, event count, error type/location on failure, `passed`, exit code,
+  and timings — never raw paths, URLs, tokens, PSD values, downloaded report contents, or
+  response bodies. Exit 0 only when every check passes.
 
 ### 3. Workflow triggers and placement
 
-Keep Playwright out of PR CI and normal main push runs. Add the built-app E2E in two places
-that already own the frozen artifact lifecycle:
+Keep browser-driven Playwright E2E out of PR CI and ordinary main push runs. Add the built-app
+E2E in two places that already own the frozen artifact lifecycle:
 
 **Fresh builds — `portable-spike.yml`**
 
-- Add a weekly `schedule` trigger (for example Wednesday 07:23 UTC; choose a slot clear of
-  the existing Monday/Wednesday/Thursday jobs) and `push.tags: ['v*']` to `portable-spike.yml`.
+- Add a weekly `schedule` trigger (Wednesday 07:23 UTC; clear of the existing Sun/Mon/Wed/
+  Thu jobs including the Wednesday 04:41 dependency audit) and release-tag filter
+  `push.tags: ['v[0-9]*']` to `portable-spike.yml`.
+- Note deliberately: GitHub Actions does not evaluate `paths:` filters for tag pushes, so
+  every `v[0-9]*` tag runs the full spike matrix, not just E2E. That is desired for release
+  tags. `needs:` on a matrix job waits for all edition legs, so per-edition E2E jobs wait for
+  the sibling edition too; accept and document that.
+- Change concurrency so schedule runs cannot cancel normal main push runs (and vice versa):
+  use an event-aware group such as `portable-spike-${{ github.event_name }}-${{ github.ref }}`
+  with cancellation disabled for schedule runs.
+- Add a `gui_e2e` boolean `workflow_dispatch` input (default `true`) alongside existing
+  `macos_intel`.
 - Keep the existing build/self-check/gui-check/png-check jobs as they are.
 - Add conditional E2E jobs (Linux x64, Windows x64, macOS arm64; Light and Full) that:
-  - run only for `schedule`, `push` of a `v*` tag, or an explicit `workflow_dispatch` input
-    (never for ordinary main branch pushes or pull requests);
+  - run only for `schedule`, release-tag pushes (`github.event_name == 'push'` and tag
+    ref `refs/tags/v[0-9]*`), or explicit `workflow_dispatch` input (`gui_e2e == true`);
+    explicitly never for `pull_request`, ordinary main branch pushes, `spike/portable-*`, or
+    `portable/**` branch pushes;
   - depend on their platform/edition build job, download that job's uploaded zip artifact,
     unzip into a fresh directory, and run `scripts/portable_gui_e2e.py` against the unzipped
-    executable;
-  - install Playwright's own Chromium in the runner's tool environment (not in the frozen
-    app); use the locked dev extra and cache the Playwright browser directory where practical;
-  - upload only the value-free E2E report artifact (short retention); never upload child
-    logs, downloaded JSON, or tokens;
-  - use minimal `contents: read` permissions and no secrets.
+    executable (macOS executable path inside the bundle);
+  - work in a **separate tool environment**: run `uv sync --locked --extra dev` (the spike
+    build step uses `--extra gui-native --group portable`, which lacks `dev`/Playwright); on
+    Ubuntu run `uv run --no-sync python -m playwright install --with-deps chromium`, on
+    Windows/macOS run `uv run --no-sync python -m playwright install chromium`;
+  - cache the Playwright browser directory with `actions/cache` keyed by OS + Playwright
+    version/lock hash: `~/.cache/ms-playwright` (Linux), `~/Library/Caches/ms-playwright`
+    (macOS), `%USERPROFILE%\AppData\Local\ms-playwright` (Windows);
+  - upload only the value-free E2E report artifact with `if: always()` (short retention) so
+    failed runs keep evidence; never upload child logs, downloaded JSON, or tokens;
+  - use minimal `contents: read` permissions and no secrets; SHA-pin any new
+    `actions/download-artifact` / `actions/cache` uses per `check_action_pins.py`;
+  - set `timeout-minutes` on every E2E job (45 min; browser/calculation waits stay bounded).
 - Keep `fail-fast: false` so one OS/edition failure does not hide other results. A macOS
   runner-capacity cancellation is reported as infrastructure, not silently skipped; retry via
   manual dispatch/re-run when capacity recovers.
+- The build jobs already unzip and check the exe; the separate E2E jobs are deliberate so they
+  test the uploaded zip artifact users receive and keep build/verification responsibility
+  isolated. Accept the extra runner allocations for weekly/tag runs only.
 
 **Release artifacts — existing release workflows**
 
-- `portable-windows-linux-release.yml`: after the frozen app is unpacked from the zip and
-  existing self-check/gui checks pass, run the same Playwright driver against the unpacked
-  Windows/Linux app in the attach jobs, **before** attaching assets. On `release: published`,
-  add OS-native verification jobs (Windows/Linux) that download the published Light zip,
-  unzip it, and run the E2E; preserve the existing sidecar verification.
-- `portable-macos-release.yml`: run the driver against the expanded/stapled macOS app after
-  notarization verification and before attaching to the release; apply the same step to the
-  optional Intel Full job when dispatched.
-- Ensure an E2E failure blocks attach/upload; do not add `continue-on-error` or hide failures
-  behind a success-only summary. Preserve release workflow preflights, secret isolation, and
-  no-inline-expressions-in-`run` rules.
+- `portable-windows-linux-release.yml` (attach jobs have no signing secrets; only release
+  upload permission): after the frozen app is unpacked from the zip and existing
+  self-check/gui checks pass, run the same Playwright driver against the unpacked
+  Windows/Linux Light app **before** attaching assets. On `release: published`, add OS-native
+  verification jobs (Windows and Linux runners) that download the published Light zip, unzip
+  it, and run the E2E; preserve the existing sidecar verification.
+- `portable-macos-release.yml`: **do not install Playwright/download a browser inside the
+  `macos-release` secrets-bearing signing/notarization job.** Split the final attach into a
+  dependent non-secret macOS job that downloads the signed/stapled zip artifact, expands it,
+  runs the E2E against `GUISkinDose.app/Contents/MacOS/GUISkinDose`, and attaches only on
+  success. Apply the same step to the optional Intel Full job when dispatched. Add a
+  published-release macOS job that downloads the already-published zip, expands, and runs E2E
+  (a failure is post-publish red verification; it cannot block an already-published asset).
+- In attach flows, an E2E failure blocks attach/upload; do not add `continue-on-error` or
+  hide failures behind a success-only summary. On `release: published`, assets are already
+  published: E2E there is verification/reporting, not a rollback gate. Preserve release
+  workflow preflights, secret isolation, and no-inline-expressions-in-`run` rules.
+- Download-Artifact/cache actions used in release workflows must also be SHA-pinned and use
+  the same bounded timeouts and value-free report upload.
 
 **Why not trigger on raw `push.tags` alone?** A tag can exist before draft assets are built or
 attached. Tag pushes exercise fresh builds from the tag commit; the attach workflow exercises
@@ -195,23 +258,28 @@ what users actually download.
   generation/validation, URL value redaction, report schema/value-free guarantees, download
   payload predicates, and failure classification. Do not require a browser in pytest.
 - Update `tests/unittests/test_portable_entry.py` for `--gui-e2e-server` parsing, missing/
-  invalid token/port refusals, env cleanup, no fall-through to GUI, and normal mode ignoring
-  the E2E env var.
-- Update `tests/gui/test_gui_server.py` for the explicit-token server seam and rejection of
-  invalid tokens; keep the normal token path green.
+  invalid token/port refusals (including the port-specific message), env cleanup, no
+  fall-through to GUI, and normal mode ignoring the E2E env var/`GUISKINDOSE_NO_FILE_LOG`.
+- Update `tests/gui/test_gui_server.py` and add unit tests around `_prepare_gui` /
+  `loopback_security` for the explicit-token launch helper, rejection of invalid tokens, env
+  never being read by normal launch, and no token in repr/logs/reports.
 - Update/add workflow guard tests (for example
   `tests/unittests/test_portable_gui_e2e_workflow.py` and existing portable workflow tests):
-  triggers include schedule/tag/release/manual, no `pull_request` trigger, restricted
-  permissions, E2E jobs depend on build/attach plans, reports are value-free, and token env
-  vars are not referenced in logs or uploaded artifacts.
-- Update `dev-docs/AGENT_PLAYBOOK.md` (Playwright policy exception for scheduled/release
-  frozen GUI E2E only) and `dev-docs/HARNESS_ENGINEERING.md` (commands/triggers/local run).
-- Update `dev-docs/PLANS` parent links and `dev-docs/TO_DO.md`/`dev-docs/index.md` when
-  implementation lands; record in `dev-docs/MAINTENANCE_LOG.md` (test/harness work, not a
-  user-facing feature unless the frozen UI behavior changes). Note the new verification in
-  `dev-docs/RELEASES_AND_DISTRIBUTION.md` release checklist.
+  triggers include schedule/tag/release/manual, no `pull_request` trigger, no E2E jobs on
+  ordinary main/spike/portable branch pushes, concurrency group/cancel behavior, restricted
+  permissions, E2E jobs depend on build/attach plans, `if: always()` report upload, pinned
+  actions, bounded timeouts/waits, reports are value-free, and token env vars are not
+  referenced in logs or uploaded artifacts.
+- Update `dev-docs/AGENT_PLAYBOOK.md` (browser-driven Playwright policy exception for
+  scheduled/release frozen GUI E2E only) and `dev-docs/HARNESS_ENGINEERING.md`
+  (commands/triggers/local run and frozen flag inventory).
+- Update `dev-docs/plans/PORTABLE_APP_PLAN.md` links, `dev-docs/TO_DO.md`, and
+  `dev-docs/index.md` when implementation lands; record in `dev-docs/MAINTENANCE_LOG.md`
+  (test/harness work, not a user-facing feature unless the frozen UI behavior changes). Note
+  the new verification in `dev-docs/RELEASES_AND_DISTRIBUTION.md` release checklist.
 - Run `python scripts/check_doc_freshness.py`, `python scripts/check_file_sizes.py`,
-  complexity/ruff/basedpyright, privacy admission, and relevant unit/GUI tests.
+  `python scripts/check_action_pins.py`, complexity/ruff/basedpyright, privacy admission,
+  and relevant unit/GUI tests.
 
 ## Delivery steps
 
@@ -227,28 +295,37 @@ previous step's checks red.
 
 ### Step 1 — Frozen E2E server mode
 
-- [ ] Add `--gui-e2e-server <port>` and token env handling in `packaging/portable/entry.py`.
-- [ ] Add explicit-token support to the headless server seam without changing normal launch
-  defaults; keep token values out of logs/reprs/reports.
+- [ ] Add `--gui-e2e-server <port>` and token env/file-log env handling in
+  `packaging/portable/entry.py` with its own port-specific refusal message.
+- [ ] Add the explicit-token launch helper in `loopback_security.py` and thread an optional
+  token through `_prepare_gui` / `start_gui_server` without changing normal launch defaults;
+  keep token values out of logs/reprs/reports.
 - [ ] Add graceful stop/fallback cleanup and negative-path exit codes.
-- [ ] Add entry/server unit tests and prove `--gui-e2e-server` starts on a local frozen build
-  when available.
+- [ ] Add entry/server/loopback unit tests and prove `--gui-e2e-server` starts on a local
+  frozen build when available.
 
 ### Step 2 — Shared GUI steps and driver
 
-- [ ] Extract shared Playwright step helpers; keep `scripts/browser_gui_smoke.py` working.
+- [ ] Extract shared Playwright step helpers to `scripts/browser_gui_steps.py` with explicit
+  direct-script/pytest import handling; keep `scripts/browser_gui_smoke.py` working and update
+  its unit tests.
 - [ ] Add `scripts/portable_gui_e2e.py` with the load → calculate → results → JSON export flow,
-  local-request guard, console/page-error capture, cleanup, and value-free report.
-- [ ] Add pure helper tests and run the driver against a built artifact locally.
+  known-prompt detection (zero-prompt expectation), local-request guard, console/page-error
+  capture, bounded waits/timeouts, cleanup, owned report subdirectory/atomic write, and
+  value-free report.
+- [ ] Add pure helper tests and run the driver against a built artifact locally, including
+  confirming the `ui.download` browser download event.
 
 ### Step 3 — CI schedules and release gates
 
-- [ ] Add weekly schedule/tag triggers and conditional E2E jobs to `portable-spike.yml`
-  (Light + Full on Linux x64, Windows x64, macOS arm64).
+- [ ] Add weekly schedule, `v[0-9]*` tag trigger, concurrency/input changes, and conditional
+  E2E jobs to `portable-spike.yml` (Light + Full on Linux x64, Windows x64, macOS arm64) with
+  Playwright cache/install and `if: always()` report upload.
 - [ ] Add E2E before attach and published-asset verification to the portable Windows/Linux
-  and macOS release workflows.
+  and macOS release workflows, splitting macOS attach/verify out of the secrets-bearing
+  signing job.
 - [ ] Add workflow guard tests; verify no E2E runs on ordinary PR/main push events and no
-  token/path/URL reaches logs or uploaded artifacts.
+  token/path/URL/PSD value reaches logs or uploaded artifacts.
 - [ ] Document the policy exception and local usage in `AGENT_PLAYBOOK.md` and
   `HARNESS_ENGINEERING.md`.
 
@@ -265,26 +342,30 @@ previous step's checks red.
    the real UI journey (example load, positive PSD calculation, Results visibility, JSON
    export verified) on Linux, Windows, and macOS runners.
 2. The check fails on missing/bad token, early child exit, missing UI state, zero/non-numeric
-   PSD, export mismatch, page/console errors, or unexpected external requests.
-3. No token, launch URL, absolute path, or downloaded clinical/result payload appears in
-   stdout/stderr, reports, or uploaded CI artifacts. Normal GUI auth remains unchanged.
+   PSD, Results-specific view absence, unexpected pre-calculation prompt, export mismatch,
+   page/console errors, or unexpected external requests.
+3. No token, launch URL, absolute path, PSD value, or downloaded clinical/result payload
+   appears in stdout/stderr, reports, or uploaded CI artifacts. Normal GUI auth remains
+   unchanged.
 4. Weekly schedule, `v*` tag pushes, release attach jobs, published release verification, and
-   manual dispatch all run the intended matrix; ordinary PR/main push CI remains
-   Playwright-free.
+   manual dispatch all run the intended matrix; ordinary PR/main/spike/portable branch pushes
+   do not execute browser-driven Playwright E2E.
 5. Existing self-check, gui-check, png-check, launch smokes, packaging tests, and privacy
    gates remain green; docs and workflow guard tests pass.
 
 ## Risks and notes
 
 - **Playwright install cost** adds runner time; cache the browser under the runner cache and
-  keep this out of PR CI. Use Playwright's Chromium for the driver; Full's bundled Chromium
-  remains independently proven by `--png-check`.
+  keep browser-driven execution out of PR CI. Use Playwright's Chromium for the driver; Full's
+  bundled Chromium remains independently proven by `--png-check`.
 - **Credential handling** is the main privacy risk. Treat the token as a runtime secret:
-  generated in memory, passed only in the child env, consumed/stripped immediately, never
-  printed/written/reported; assert its absence in tests and captured logs.
+  generated in memory, passed only in a per-child env, consumed/stripped immediately, never
+  in the driver's env, file log disabled, never printed/written/reported; assert its absence
+  in tests and captured logs/reports.
 - **macOS runner capacity** has cancelled queued jobs before. Keep macOS jobs visible rather
   than silently passing; retries are manual dispatch/re-run. Do not count a cancelled job as
-  green evidence.
+  green evidence. Splitting macOS attach out of the signing job adds a non-secret macOS job
+  but keeps Playwright out of a secrets-bearing environment.
 - **UI selector drift**: sharing the step helpers between the manual browser smoke and the
   frozen driver prevents one path from silently diverging; keep selectors text-based and
   value-free where possible.
