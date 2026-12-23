@@ -46,7 +46,7 @@ def test_portable_macos_release_triggers_and_environment() -> None:
         assert wf["jobs"][job_name]["environment"] == "macos-release"
 
     arm_perms = wf["jobs"]["sign-macos"]["permissions"]
-    assert arm_perms["contents"] == "write"
+    assert arm_perms["contents"] == "read"
     assert arm_perms["actions"] == "read"
     intel_perms = wf["jobs"]["macos-intel-full"]["permissions"]
     assert intel_perms["contents"] == "read"

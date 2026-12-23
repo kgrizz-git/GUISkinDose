@@ -101,7 +101,7 @@ def get_loopback_security_config() -> LoopbackSecurityConfig | None:
 
 
 def is_valid_launch_token(token: object) -> bool:
-    """True for a URL-safe ASCII launch token with at least 256 bits of entropy."""
+    """True for an ASCII URL-safe token shaped for a 256-bit launch credential."""
     if not isinstance(token, str):
         return False
     if not _LAUNCH_TOKEN_MIN_LENGTH <= len(token) <= _LAUNCH_TOKEN_MAX_LENGTH:

@@ -61,6 +61,7 @@ CHECK_NAMES = (
     "no_console_errors",
     "no_unexpected_page_errors",
     "no_external_requests",
+    "server_stayed_alive",
     "server_stopped",
 )
 
@@ -219,13 +220,6 @@ def _check_results(page: Any, report: dict[str, Any]) -> bool:
     if not steps.results_view_visible(page, timeout_ms=UI_TIMEOUT_MS):
         record_error(report, "results", "ResultsViewMissing")
         return False
-    try:
-        page.locator(".js-plotly-plot .plot-container").first.wait_for(
-            state="visible", timeout=UI_TIMEOUT_MS
-        )
-        page.wait_for_timeout(500)
-    except Exception:
-        pass
     checks["results_view_visible"] = True
     return True
 
@@ -285,6 +279,22 @@ def _run_ui_flow(page: Any, report: dict[str, Any], download_dir: Path) -> None:
     _check_export(page, report, displayed_psd, download_dir)
 
 
+def _record_browser_checks(
+    report: dict[str, Any], errors: list[str], known_errors: list[int], external: list[int]
+) -> None:
+    checks = report["checks"]
+    checks["no_console_errors"] = "console:error" not in errors
+    checks["no_unexpected_page_errors"] = "pageerror" not in errors
+    checks["no_external_requests"] = not external
+    report["known_runtime_error_count"] = len(known_errors)
+    if not checks["no_console_errors"]:
+        record_error(report, "browser", "ConsoleError")
+    if not checks["no_unexpected_page_errors"]:
+        record_error(report, "browser", "PageError")
+    if not checks["no_external_requests"]:
+        record_error(report, "browser", "ExternalRequest")
+
+
 def _drive_browser(port: int, token: str, report: dict[str, Any], download_dir: Path) -> None:
     """Open headless Chromium against the frozen loopback server and run the flow."""
     from playwright.sync_api import sync_playwright
@@ -314,20 +324,10 @@ def _drive_browser(port: int, token: str, report: dict[str, Any], download_dir: 
                 record_exception(report, "page_load", exc)
             else:
                 _run_ui_flow(page, report, download_dir)
+            _record_browser_checks(report, errors, known_errors, external)
         finally:
             with contextlib.suppress(Exception):
                 browser.close()
-    checks = report["checks"]
-    checks["no_console_errors"] = "console:error" not in errors
-    checks["no_unexpected_page_errors"] = "pageerror" not in errors
-    checks["no_external_requests"] = not external
-    report["known_runtime_error_count"] = len(known_errors)
-    if not checks["no_console_errors"]:
-        record_error(report, "browser", "ConsoleError")
-    if not checks["no_unexpected_page_errors"]:
-        record_error(report, "browser", "PageError")
-    if not checks["no_external_requests"]:
-        record_error(report, "browser", "ExternalRequest")
 
 
 def _preexisting_pids(exe: Path) -> set[int]:
@@ -381,6 +381,10 @@ def _run_frozen(exe: Path, edition: str, report: dict[str, Any], work_root: Path
         report["timings"]["startup_seconds"] = round(time.monotonic() - started, 2)
         _drive_browser(port, token, report, download_dir)
     finally:
+        alive_before_termination = child.poll() is None
+        checks["server_stayed_alive"] = alive_before_termination
+        if not alive_before_termination:
+            record_error(report, "server", "ServerExitedEarly")
         survivors = proc_helpers.terminate(
             child,
             exe,

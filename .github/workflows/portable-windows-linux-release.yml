@@ -469,7 +469,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path published, published-app | Out-Null
           gh release download "$env:RELEASE_TAG" --pattern "GUISkinDose-light-windows-x64.zip" --dir published --repo "$env:GITHUB_REPOSITORY"
-          Expand-Archive -Path "published/GUISkinDose-light-windows-x64.zip" -DestinationPath published-app -Force
+          7z x "published/GUISkinDose-light-windows-x64.zip" "-opublished-app" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z extract failed" }
           $exe = Join-Path $PWD "published-app/GUISkinDose/GUISkinDose.exe"
           if (-not (Test-Path $exe)) { throw "published exe missing" }
           "E2E_EXE=$exe" >> $env:GITHUB_ENV

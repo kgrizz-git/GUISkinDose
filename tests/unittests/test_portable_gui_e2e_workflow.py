@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -61,13 +62,15 @@ def test_spike_gui_e2e_jobs_are_conditional_bounded_and_value_free(
     assert spec["permissions"] == {"contents": "read", "actions": "read"}
     assert spec["strategy"]["fail-fast"] is False
     assert spec["strategy"]["matrix"]["edition"] == ["light", "full"]
-    assert "github.event_name == 'schedule'" in spec["if"]
-    assert "startsWith(github.ref, 'refs/tags/v')" in spec["if"]
-    assert "inputs.gui_e2e" in spec["if"]
+    assert " ".join(spec["if"].split()) == (
+        "github.event_name == 'schedule' || "
+        "(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || "
+        "(github.event_name == 'workflow_dispatch' && inputs.gui_e2e)"
+    )
     text = _job_text(wf, job)
     assert artifact_prefix in text
-    assert "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333" in text
-    assert "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9" in text
+    assert re.search(r"actions/download-artifact@[0-9a-f]{40}", text)
+    assert re.search(r"actions/cache@[0-9a-f]{40}", text)
     assert "uv sync --locked --extra dev" in text
     assert "PLAYWRIGHT_BROWSERS_PATH" in text
     assert "UV_PROJECT_ENVIRONMENT" in text

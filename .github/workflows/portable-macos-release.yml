@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 180
     environment: macos-release
     permissions:
-      contents: write
+      contents: read
       actions: read
     strategy:
       fail-fast: false
@@ -757,15 +757,14 @@ jobs:
           set -euo pipefail
           echo "found=false" >> "$GITHUB_OUTPUT"
           mkdir -p published published-app
-          if ! gh release download "$RELEASE_TAG" --pattern "$ZIP_NAME" --dir published --repo "$GITHUB_REPOSITORY"; then
+          assets="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          if ! printf '%s\n' "$assets" | grep -Fxq "$ZIP_NAME"; then
             echo "SKIP: published $ZIP_NAME is absent from release $RELEASE_TAG"
             exit 0
           fi
+          gh release download "$RELEASE_TAG" --pattern "$ZIP_NAME" --dir published --repo "$GITHUB_REPOSITORY"
           zip="published/$ZIP_NAME"
-          if [ ! -f "$zip" ]; then
-            echo "SKIP: published $ZIP_NAME is absent from release $RELEASE_TAG"
-            exit 0
-          fi
+          test -f "$zip"
           ditto -x -k "$zip" published-app
           exe="$PWD/published-app/GUISkinDose.app/Contents/MacOS/GUISkinDose"
           test -x "$exe"

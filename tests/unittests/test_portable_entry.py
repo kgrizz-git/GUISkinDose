@@ -366,6 +366,22 @@ def test_gui_e2e_server_rejects_bad_token_shape(entry_module, monkeypatch) -> No
     assert records == ["--gui-e2e-server requires a valid E2E token"]
 
 
+def test_normal_gui_ignores_e2e_token_env(entry_module, fake_dispatch, monkeypatch) -> None:
+    monkeypatch.setenv(entry_module.E2E_TOKEN_ENV, "normal-mode-token")
+    code = entry_module.main([])
+    assert code == 0
+    assert os.environ[entry_module.E2E_TOKEN_ENV] == "normal-mode-token"
+    assert fake_dispatch[-1][0] == "gui"
+
+
+def test_configure_file_log_honors_no_file_log_env(entry_module, monkeypatch) -> None:
+    seen: list[dict[str, object]] = []
+    monkeypatch.setattr(dbg, "configure_logging", lambda **kwargs: seen.append(kwargs))
+    monkeypatch.setenv(entry_module.NO_FILE_LOG_ENV, "1")
+    entry_module._configure_file_log()
+    assert seen == [{"log_file": None}]
+
+
 def test_no_arguments_start_the_gui(entry_module, fake_dispatch):
     code = entry_module.main([])
     assert code == 0

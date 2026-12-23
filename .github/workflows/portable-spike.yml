@@ -943,7 +943,9 @@ jobs:
           if (-not $zip) { throw "frozen zip artifact missing" }
           $dest = Join-Path $env:RUNNER_TEMP "gui-e2e-app"
           Remove-Item -Recurse -Force $dest -ErrorAction SilentlyContinue
-          Expand-Archive -Path $zip.FullName -DestinationPath $dest -Force
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          7z x $zip.FullName "-o$dest" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z extract failed" }
           $exe = Join-Path $dest "GUISkinDose/GUISkinDose.exe"
           if (-not (Test-Path $exe)) { throw "frozen exe missing after extraction" }
           "E2E_EXE=$exe" >> $env:GITHUB_ENV
