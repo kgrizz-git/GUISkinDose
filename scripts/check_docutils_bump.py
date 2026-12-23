@@ -5,7 +5,7 @@ The project keeps two docutils advisories suppressed in ``[tool.uv.audit] ignore
 Sphinx's Python 3.11/3.12 releases constrain ``docutils<0.23``. This script copies
 ``pyproject.toml`` and ``uv.lock`` into a temporary directory, runs ``uv lock --upgrade``
 there (never touching the checkout), and reports whether every resolved ``docutils``
-version is >= 0.23.1 and whether the two tracked suppressions are still present.
+version is >= 0.23.1 and whether any tracked suppression is still present.
 
 It writes value-free ``key=value`` lines to stdout and to ``$GITHUB_OUTPUT`` when set:
 ``probe_ok``, ``bump_available``, ``suppression_present``, ``current_versions``,

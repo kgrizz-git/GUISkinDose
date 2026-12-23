@@ -80,6 +80,7 @@ def test_main_rejects_scratch_dist_without_deleting_input(
     kept = inside / "kept.txt"
     kept.write_text("keep", encoding="utf-8")
     monkeypatch.setattr(smoke_dist_cli, "SMOKE_DIR", scratch)
+    monkeypatch.setattr(smoke_dist_cli.shutil, "which", lambda _name: "/usr/bin/uv")
 
     assert smoke_dist_cli.main(["--dist", str(inside)]) == 1
     assert kept.read_text(encoding="utf-8") == "keep"
