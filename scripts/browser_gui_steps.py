@@ -17,7 +17,7 @@ CALCULATE_TIMEOUT_MS = 60_000
 MENU_SETTLE_MS = 800
 TOKEN_QUERY_RE = re.compile(r"([?&]token=)[^&\s]+")
 _PSD_RE = re.compile(r"PSD: \d")
-_PSD_VALUE_RE = re.compile(r"PSD:\s*([0-9]+(?:\.[0-9]+)?)\s*mGy")
+_PSD_VALUE_RE = re.compile(r"PSD:\s*(\d+(?:\.\d+)?)\s*mGy")
 _EVENT_COUNT_RE = re.compile(r"^([1-9]\d*) EVENTS$")
 _CONSOLE_ERROR_LABEL = "console:error"
 PROMPT_LABELS = {

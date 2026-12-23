@@ -34,7 +34,7 @@ import hashlib
 import hmac
 import secrets
 import string
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from http import client as http_client
 from http.cookies import SimpleCookie
 from typing import Any
@@ -114,7 +114,15 @@ def launch_config_for_token(port: int, token: str) -> LoopbackSecurityConfig:
     if not is_valid_launch_token(token):
         raise ValueError("invalid_launch_token")
     digest = hashlib.sha256(token.encode("ascii")).digest()
-    return replace(LoopbackSecurityConfig.for_port(port), launch_token_hash=digest)
+    base = LoopbackSecurityConfig.for_port(port)
+    return LoopbackSecurityConfig(
+        allowed_hosts=base.allowed_hosts,
+        allowed_origins=base.allowed_origins,
+        session_secret=base.session_secret,
+        launch_token_hash=digest,
+        probe_secret=base.probe_secret,
+        require_token=base.require_token,
+    )
 
 
 def generate_launch_token(port: int = DEFAULT_GUI_PORT) -> tuple[str, LoopbackSecurityConfig]:
@@ -155,7 +163,7 @@ def _session_valid(config: LoopbackSecurityConfig, cookie_header: str) -> bool:
 def _token_valid(config: LoopbackSecurityConfig, query_string: bytes) -> bool:
     try:
         params = parse_qsl(query_string.decode("ascii"), keep_blank_values=True)
-    except (UnicodeDecodeError, ValueError):
+    except ValueError:
         return False
     for name, value in params:
         if name != TOKEN_QUERY_PARAM:
@@ -245,40 +253,37 @@ async def _respond(send: Any, status: int, body: bytes, headers: list[tuple[byte
     await send({"type": "http.response.body", "body": body})
 
 
+_WS_CLOSE = "websocket.close"
+
+
+async def _close_websocket(send: Any) -> None:
+    await send({"type": _WS_CLOSE, "code": 4403})
+
+
 class LoopbackSecurityMiddleware:
     """Enforce the active :class:`LoopbackSecurityConfig` on ASGI traffic."""
 
     def __init__(self, app: Any) -> None:
         self.app = app
 
-    async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
-        config = _CONFIG
-        if config is None or scope.get("type") not in ("http", "websocket"):
-            await self.app(scope, receive, send)
+    async def _websocket(self, config: LoopbackSecurityConfig, scope: dict, receive: Any, send: Any,
+                         headers: dict[str, str], origin: str) -> None:
+        # A present-but-foreign Origin is a cross-site page (browsers always
+        # send Origin, so it cannot be "missing" for them).
+        if origin and origin not in config.allowed_origins:
+            await _close_websocket(send)
             return
-        headers = _headers(scope)
-        if headers.get("host", "") not in config.allowed_hosts:
-            if scope["type"] == "websocket":
-                await send({"type": "websocket.close", "code": 4403})
-                return
-            await _respond(send, 400, _BAD_HOST_BODY)
+        # The session is required whenever tokens are on — even with an
+        # allowlisted Origin, which local processes can forge. Native mode
+        # (require_token=False) skips this, tolerating embedded webviews that
+        # omit the Origin header entirely.
+        if config.require_token and not _session_valid(config, headers.get("cookie", "")):
+            await _close_websocket(send)
             return
-        origin = headers.get("origin", "")
-        if scope["type"] == "websocket":
-            # A present-but-foreign Origin is a cross-site page (browsers
-            # always send Origin, so it cannot be "missing" for them).
-            if origin and origin not in config.allowed_origins:
-                await send({"type": "websocket.close", "code": 4403})
-                return
-            # The session is required whenever tokens are on — even with an
-            # allowlisted Origin, which local processes can forge. Native
-            # mode (require_token=False) skips this, tolerating embedded
-            # webviews that omit the Origin header entirely.
-            if config.require_token and not _session_valid(config, headers.get("cookie", "")):
-                await send({"type": "websocket.close", "code": 4403})
-                return
-            await self.app(scope, receive, send)
-            return
+        await self.app(scope, receive, send)
+
+    async def _http(self, config: LoopbackSecurityConfig, scope: dict, receive: Any, send: Any,
+                    headers: dict[str, str], origin: str) -> None:
         if origin and origin not in config.allowed_origins:
             await _respond(send, 403, _FORBIDDEN_BODY)
             return
@@ -305,3 +310,21 @@ class LoopbackSecurityMiddleware:
             await _respond(send, 403, _FORBIDDEN_BODY, proof_headers)
             return
         await self.app(scope, receive, send)
+
+    async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
+        config = _CONFIG
+        if config is None or scope.get("type") not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        headers = _headers(scope)
+        if headers.get("host", "") not in config.allowed_hosts:
+            if scope["type"] == "websocket":
+                await _close_websocket(send)
+            else:
+                await _respond(send, 400, _BAD_HOST_BODY)
+            return
+        origin = headers.get("origin", "")
+        if scope["type"] == "websocket":
+            await self._websocket(config, scope, receive, send, headers, origin)
+        else:
+            await self._http(config, scope, receive, send, headers, origin)

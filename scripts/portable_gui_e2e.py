@@ -355,7 +355,7 @@ def _launch_and_wait(exe: Path, token: str, home: Path, port: int, output: Path,
     return child
 
 
-def _run_frozen(exe: Path, edition: str, report: dict[str, Any], work_root: Path) -> None:
+def _run_frozen(exe: Path, report: dict[str, Any], work_root: Path) -> None:
     checks = report["checks"]
     if not exe.is_file():
         record_error(report, "preflight", "ExecutableMissing")
@@ -424,7 +424,7 @@ def main(argv: list[str] | None = None) -> int:
             record_error(report, "preflight", "ImportError")
         else:
             with tempfile.TemporaryDirectory(prefix="guiskindose-guie2e-") as temporary:
-                _run_frozen(args.exe, args.edition, report, Path(temporary))
+                _run_frozen(args.exe, report, Path(temporary))
             code = 0 if all(report["checks"].values()) and "error" not in report else 1
     except Exception as exc:
         record_exception(report, "driver", exc)
