@@ -33,7 +33,9 @@ That keeps SemVer and contributor history organized.
   `--gui-e2e-server <port>` mode with per-child token handoff, and `scripts/portable_gui_e2e.py`
   drives the frozen Light/Full browser UI through example load, calculation, Results, and JSON
   export on a weekly schedule, `v[0-9]*` tags, and release checks (never PR routine CI). It is
-  a verification mode, not a new user command; normal GUI authentication is unchanged.
+  a verification mode, not a new user command; normal GUI authentication is unchanged. The driver
+  requires the launched process to own the listening port, stops only its own process tree, and
+  requires a clean exit where SIGTERM exists (Windows reports graceful shutdown as not exercised).
 
 ### Security
 

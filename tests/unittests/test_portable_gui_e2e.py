@@ -169,3 +169,57 @@ def test_shared_steps_parse_displayed_psd_and_prompt_labels() -> None:
     assert steps.parse_displayed_psd("PSD: —") is None
     assert steps.PROMPT_LABELS["Events below the 25 kV HVL floor"] == "below_floor"
     assert math.isclose(steps.parse_displayed_psd("PSD: 0.00 mGy") or 0.0, 0.0)
+
+@pytest.mark.parametrize(
+    ("platform", "returncode", "survivors", "stopped", "error_type"),
+    [
+        ("linux", 0, 0, True, None),
+        ("linux", 1, 0, False, "UngracefulShutdown"),
+        ("darwin", -9, 0, False, "UngracefulShutdown"),
+        ("linux", 0, 1, False, "ServerNotStopped"),
+        ("win32", 1, 0, True, None),
+        ("win32", 1, 1, False, "ServerNotStopped"),
+    ],
+)
+def test_record_shutdown_requires_clean_exit_where_sigterm_exists(
+    monkeypatch: pytest.MonkeyPatch,
+    platform: str,
+    returncode: int,
+    survivors: int,
+    stopped: bool,
+    error_type: str | None,
+) -> None:
+    monkeypatch.setattr(e2e.sys, "platform", platform)
+    report = e2e.new_report("light")
+
+    e2e._record_shutdown(types.SimpleNamespace(returncode=returncode), survivors, report)
+
+    assert report["checks"]["server_stopped"] is stopped
+    assert report["graceful_shutdown_exercised"] is (platform != "win32")
+    assert report.get("error", {}).get("error_type") == error_type
+
+
+def test_relative_executable_is_launched_by_absolute_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    exe = tmp_path / "GUISkinDose"
+    exe.write_bytes(b"")
+    work = tmp_path / "work"
+    work.mkdir()
+    launched: list[Path] = []
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(e2e, "_launch_and_wait", lambda path, *_args: launched.append(path))
+
+    e2e._run_frozen(Path("GUISkinDose"), e2e.new_report("light"), work)
+
+    assert launched == [exe.resolve()]
+
+
+def test_run_calculation_reports_failure_when_page_closes(monkeypatch: pytest.MonkeyPatch) -> None:
+    error = pytest.importorskip("playwright.sync_api").Error
+
+    def closed(*_args: Any, **_kwargs: Any) -> tuple[str, str | None]:
+        raise error("closed")
+
+    monkeypatch.setattr(steps, "start_calculation", lambda _page: True)
+    monkeypatch.setattr(steps, "wait_for_calculation", closed)
+
+    assert steps.run_calculation(object()) is False

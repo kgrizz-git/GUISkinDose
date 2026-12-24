@@ -166,9 +166,15 @@ def positive_event_count(page: Any) -> int | None:
 
 def run_calculation(page: Any, *, timeout_ms: int = CALCULATE_TIMEOUT_MS) -> bool:
     """Click the first Run Calculation button and wait for a numeric PSD readout."""
+    from playwright.sync_api import Error
+
     if not start_calculation(page):
         return False
-    state, _value = wait_for_calculation(page, timeout_ms=timeout_ms)
+    try:
+        state, _value = wait_for_calculation(page, timeout_ms=timeout_ms)
+    except Error:
+        # The page or browser closed mid-wait; report a failed step, not a traceback.
+        return False
     return state == "psd"
 
 

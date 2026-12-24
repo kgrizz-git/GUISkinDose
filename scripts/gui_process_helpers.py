@@ -1,9 +1,10 @@
 """Shared owned-process and loopback-listener helpers for GUI smoke scripts.
 
 Used by ``packaging/portable/gui_launch_smoke.py`` and
-``scripts/portable_gui_e2e.py``. Helpers only touch processes whose executable
-resolves to the supplied path, excluding pre-existing PIDs owned by another
-session.
+``scripts/portable_gui_e2e.py``. ``terminate_tree`` touches only the launched
+process and its descendants. ``terminate`` also sweeps processes whose
+executable resolves to the supplied path, excluding pre-existing PIDs owned by
+another session.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import contextlib
 import socket
 import subprocess
 import time
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -77,13 +79,30 @@ def kill_matching(exe: Path, exclude_pids: set[int] | None = None) -> None:
             process.kill()
 
 
-def terminate(
-    proc: subprocess.Popen[bytes],
-    exe: Path,
-    timeout: float = 10.0,
-    exclude_pids: set[int] | None = None,
-) -> int:
-    """Terminate the app and same-exe survivors owned by this launch; return remaining count."""
+def descendants(pid: int) -> list[Any]:
+    """Live descendants of *pid*, or an empty list when it is gone or unreadable."""
+    try:
+        return list(psutil.Process(pid).children(recursive=True))
+    except (psutil.Error, OSError):
+        return []
+
+
+def owns_listener(pid: int, port: int) -> bool:
+    """True when *pid* or one of its descendants listens on TCP *port*."""
+    try:
+        processes = [psutil.Process(pid), *descendants(pid)]
+    except psutil.Error:
+        return False
+    for process in processes:
+        with contextlib.suppress(psutil.Error, OSError):
+            for connection in process.net_connections(kind="tcp"):
+                if connection.status == psutil.CONN_LISTEN and connection.laddr.port == port:
+                    return True
+    return False
+
+
+def _stop_process(proc: subprocess.Popen[bytes], timeout: float) -> None:
+    """Terminate *proc*, killing it only when it outlives the timeout."""
     with contextlib.suppress(OSError):
         proc.terminate()
     try:
@@ -93,6 +112,31 @@ def terminate(
             proc.kill()
         with contextlib.suppress(subprocess.TimeoutExpired):
             proc.wait(timeout=timeout)
+
+
+def terminate_tree(proc: subprocess.Popen[bytes], timeout: float = 10.0, known: Iterable[Any] = ()) -> int:
+    """Stop *proc* and its descendants only; return how many are still running.
+
+    Pass an earlier ``descendants`` snapshot as *known*: descendants cannot be
+    found through a parent that has already exited, for example after a crash.
+    """
+    children = list({*known, *descendants(proc.pid)})
+    _stop_process(proc, timeout)
+    for child in children:
+        with contextlib.suppress(psutil.Error, OSError):
+            child.kill()
+    _gone, alive = psutil.wait_procs(children, timeout=timeout)
+    return len(alive) + (proc.poll() is None)
+
+
+def terminate(
+    proc: subprocess.Popen[bytes],
+    exe: Path,
+    timeout: float = 10.0,
+    exclude_pids: set[int] | None = None,
+) -> int:
+    """Terminate the app and same-exe survivors owned by this launch; return remaining count."""
+    _stop_process(proc, timeout)
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline and process_count(exe, exclude_pids):
         kill_matching(exe, exclude_pids)
@@ -101,12 +145,12 @@ def terminate(
 
 
 def wait_for_owned_listener(proc: subprocess.Popen[bytes], port: int, timeout: float) -> bool:
-    """True when the launched process is alive and the loopback port accepts connections."""
+    """True when the launched process tree is alive and itself listens on the loopback port."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if proc.poll() is not None:
             return False
-        if port_open("127.0.0.1", port):
+        if port_open("127.0.0.1", port) and owns_listener(proc.pid, port):
             return proc.poll() is None
         time.sleep(_POLL_SECONDS)
     return False

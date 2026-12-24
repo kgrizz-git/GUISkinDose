@@ -235,7 +235,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ runner.temp }}/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Frozen GUI E2E before attach
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
@@ -372,7 +372,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ runner.temp }}/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Frozen GUI E2E before attach
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
@@ -465,7 +465,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
-          key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Install Playwright Chromium
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
@@ -535,7 +535,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
-          key: ${{ runner.os }}-playwright-${{ hashFiles('uv.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('uv.lock') }}
       - name: Install Playwright Chromium
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv

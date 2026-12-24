@@ -130,3 +130,10 @@ def test_e2e_driver_declares_value_free_report_and_known_runtime_allowlist() -> 
     assert "Resize must be passed a displayed plot div element." in text
     assert "exit_code" in text
     assert "schema_version" in text
+
+
+def test_playwright_cache_keys_are_separated_by_cpu_architecture() -> None:
+    for path in (SPIKE, WIN_LINUX_RELEASE, MACOS_RELEASE):
+        keys = re.findall(r"key: (.*-playwright-.*)", path.read_text(encoding="utf-8"))
+        assert keys
+        assert all("${{ runner.os }}-${{ runner.arch }}-playwright-" in key for key in keys)

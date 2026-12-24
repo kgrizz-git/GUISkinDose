@@ -107,6 +107,7 @@ def new_report(edition: str) -> dict[str, Any]:
         "platform": sys.platform,
         "event_count": 0,
         "known_runtime_error_count": 0,
+        "graceful_shutdown_exercised": False,
         "checks": dict.fromkeys(CHECK_NAMES, False),
         "timings": {},
     }
@@ -330,13 +331,21 @@ def _drive_browser(port: int, token: str, report: dict[str, Any], download_dir: 
                 browser.close()
 
 
-def _preexisting_pids(exe: Path) -> set[int]:
-    pids: set[int] = set()
-    for process in proc_helpers.matching_processes(exe):
-        pid = getattr(process, "pid", None)
-        if isinstance(pid, int):
-            pids.add(pid)
-    return pids
+def _record_shutdown(child: Any, survivors: int, report: dict[str, Any]) -> None:
+    """Record whether the server stopped; where SIGTERM exists it must also exit cleanly.
+
+    Windows has no SIGTERM: ``Popen.terminate`` ends the process outright, so its
+    exit code says nothing and the report marks graceful shutdown as not exercised.
+    """
+    graceful_exercised = sys.platform != "win32"
+    report["graceful_shutdown_exercised"] = graceful_exercised
+    if survivors:
+        record_error(report, "shutdown", "ServerNotStopped")
+        return
+    if graceful_exercised and child.returncode != 0:
+        record_error(report, "shutdown", "UngracefulShutdown")
+        return
+    report["checks"]["server_stopped"] = True
 
 
 def _launch_and_wait(exe: Path, token: str, home: Path, port: int, output: Path, report: dict[str, Any]) -> Any:
@@ -357,6 +366,8 @@ def _launch_and_wait(exe: Path, token: str, home: Path, port: int, output: Path,
 
 def _run_frozen(exe: Path, report: dict[str, Any], work_root: Path) -> None:
     checks = report["checks"]
+    # Popen looks up a bare name on PATH, so launch the same absolute file that is checked.
+    exe = exe.resolve()
     if not exe.is_file():
         record_error(report, "preflight", "ExecutableMissing")
         return
@@ -368,16 +379,17 @@ def _run_frozen(exe: Path, report: dict[str, Any], work_root: Path) -> None:
     home = prepare_home(work_root)
     download_dir = work_root / "downloads"
     download_dir.mkdir()
-    preexisting = _preexisting_pids(exe)
     started = time.monotonic()
     child = _launch_and_wait(exe, token, home, port, work_root / "child-output.log", report)
     if child is None:
         return
+    known: list[Any] = []
     try:
         if not proc_helpers.wait_for_owned_listener(child, port, SERVER_STARTUP_TIMEOUT_S):
             record_error(report, "server_start", "ServerNotListening")
             return
         checks["server_listened"] = True
+        known = proc_helpers.descendants(child.pid)
         report["timings"]["startup_seconds"] = round(time.monotonic() - started, 2)
         _drive_browser(port, token, report, download_dir)
     finally:
@@ -385,15 +397,8 @@ def _run_frozen(exe: Path, report: dict[str, Any], work_root: Path) -> None:
         checks["server_stayed_alive"] = alive_before_termination
         if not alive_before_termination:
             record_error(report, "server", "ServerExitedEarly")
-        survivors = proc_helpers.terminate(
-            child,
-            exe,
-            timeout=SHUTDOWN_TIMEOUT_S,
-            exclude_pids=preexisting,
-        )
-        checks["server_stopped"] = survivors == 0
-        if survivors:
-            record_error(report, "shutdown", "ServerNotStopped")
+        survivors = proc_helpers.terminate_tree(child, timeout=SHUTDOWN_TIMEOUT_S, known=known)
+        _record_shutdown(child, survivors, report)
 
 
 def _playwright_available() -> bool:
