@@ -120,7 +120,7 @@ def terminate_tree(proc: subprocess.Popen[bytes], timeout: float = 10.0, known: 
     Pass an earlier ``descendants`` snapshot as *known*: descendants cannot be
     found through a parent that has already exited, for example after a crash.
     """
-    children = list({*known, *descendants(proc.pid)})
+    children = [*{*known, *descendants(proc.pid)}]
     _stop_process(proc, timeout)
     for child in children:
         with contextlib.suppress(psutil.Error, OSError):
