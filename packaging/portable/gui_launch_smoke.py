@@ -33,12 +33,9 @@ from scripts import gui_process_helpers as _process  # noqa: E402
 psutil = _process.psutil
 STARTUP_LINE = "Portable GUI starting"
 READY_LINE = "NiceGUI ready"
-_POLL_SECONDS = _process._POLL_SECONDS
 _port_open = _process.port_open
-_wait_for_port = _process.wait_for_port
 _matching_processes = _process.matching_processes
 _process_count = _process.process_count
-_kill_matching = _process.kill_matching
 _terminate = _process.terminate
 _wait_for_owned_listener = _process.wait_for_owned_listener
 

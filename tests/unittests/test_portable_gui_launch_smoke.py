@@ -57,9 +57,9 @@ def test_wait_for_port_detects_a_listener(smoke: Any) -> None:
         server.bind(("127.0.0.1", 0))
         server.listen()
         port = server.getsockname()[1]
-        assert smoke._wait_for_port("127.0.0.1", port, timeout=2.0) is True
+        assert smoke._process.wait_for_port("127.0.0.1", port, timeout=2.0) is True
 
-    assert smoke._wait_for_port("127.0.0.1", port, timeout=0.2) is False
+    assert smoke._process.wait_for_port("127.0.0.1", port, timeout=0.2) is False
 
 
 def test_wait_for_owned_listener_rejects_exited_process(smoke: Any) -> None:

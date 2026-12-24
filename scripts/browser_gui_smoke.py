@@ -30,10 +30,8 @@ if str(_ROOT) not in sys.path:
 
 from scripts import browser_gui_steps as _steps  # noqa: E402
 
-_SIEMENS_EXAMPLE = _steps.SIEMENS_EXAMPLE
 _TIMEOUT_MS = _steps.TIMEOUT_MS
 _CALCULATE_TIMEOUT_MS = _steps.CALCULATE_TIMEOUT_MS
-_MENU_SETTLE_MS = _steps.MENU_SETTLE_MS
 _redact = _steps.redact_token
 _console_error_label = _steps.console_error_label
 
