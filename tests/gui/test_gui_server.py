@@ -120,3 +120,35 @@ def test_start_gui_server_reports_cleanup_failure(monkeypatch: pytest.MonkeyPatc
 
     with pytest.raises(TimeoutError, match="did not stop"):
         server.start_gui_server(port=0, timeout=1)
+
+
+def test_start_gui_server_rejects_invalid_explicit_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    def should_not_prepare(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("prepare must not run for a bad token")
+
+    monkeypatch.setattr(server, "_prepare_gui", should_not_prepare)
+
+    with pytest.raises(ValueError, match="invalid launch token"):
+        server.start_gui_server(port=0, launch_token="short")
+
+
+def test_start_gui_server_passes_explicit_launch_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[dict[str, object]] = []
+    token = "a" * 43
+    stop_event = threading.Event()
+
+    def fake_prepare(*_args: object, **kwargs: object) -> types.SimpleNamespace:
+        seen.append(kwargs)
+        return types.SimpleNamespace(port=5555, token=token)
+
+    monkeypatch.setattr(server, "_prepare_gui", fake_prepare)
+    monkeypatch.setattr(server, "_serve_gui", lambda launch: stop_event.wait(5))
+    monkeypatch.setattr(server, "_loopback_port_is_free", lambda _port: True)
+    monkeypatch.setattr(server.GuiServerHandle, "wait_until_listening", lambda self, timeout=30.0: True)
+    monkeypatch.setattr(server.app, "shutdown", stop_event.set)
+
+    handle = server.start_gui_server(port=0, launch_token=token)
+
+    assert seen[0]["launch_token"] == token
+    assert handle.token == token
+    assert handle.stop(timeout=5) is True

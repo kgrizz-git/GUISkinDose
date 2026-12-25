@@ -35,6 +35,8 @@ be archived.
 
 ## Active Work
 
+- [ ] **Frozen portable GUI E2E (in progress)** — interactive Playwright flow against built Light/Full apps, weekly and on release/tag validation:
+  [PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md); implementation landed, scheduled/release evidence pending.
 - [ ] **Correction-data modernization roadmap** — umbrella and current-state reference:
   [CORRECTION_DATA_AND_SUPPORT_TRANSMISSION_PLAN.md](plans/CORRECTION_DATA_AND_SUPPORT_TRANSMISSION_PLAN.md).
   Plan 1 (correction safety and tube identity) is archived; the packaging/runtime
@@ -121,6 +123,11 @@ be archived.
 
 ### GUI / UX
 
+- [ ] **NiceGUI hidden-plot ResizeObserver pageerror** — `ui.plotly` elements in hidden tabs
+  can throw `Resize must be passed a displayed plot div element.` when NiceGUI 4's
+  ResizeObserver fires on a hidden/zero-size plot; the frozen GUI E2E counts this known
+  runtime error separately and fails on any other pageerror. Fix or safely suppress in the
+  tab/plot lifecycle, then remove the E2E allowlist.
 - [ ] **Bug-hunt near-misses from PR #256** — reproduce and triage two non-critical findings: the subset dose-map
   plot can use the wrong frame, and a hard kill during phantom-pack install can leave a partial upgrade. Fix or
   close each with a note; they were named in the PR but not filed.

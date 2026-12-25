@@ -40,6 +40,7 @@ from .loopback_security import (
     LoopbackSecurityMiddleware,
     configure_loopback_security,
     generate_launch_token,
+    launch_config_for_token,
     probe_own_server,
 )
 from .native_geometry import register_native_geometry_tracking
@@ -651,6 +652,19 @@ class _GuiLaunch:
     browser_shutdown_tasks: list[asyncio.Task[None]] = field(default_factory=list)
 
 
+def _launch_security(
+    native: bool, port: int, explicit_token: str | None
+) -> tuple[str | None, LoopbackSecurityConfig]:
+    """Return the active launch token (browser modes only) and security config."""
+    if native:
+        if explicit_token is not None:
+            raise ValueError("explicit_launch_token_requires_browser_mode")
+        return None, LoopbackSecurityConfig.for_port(port, require_token=False)
+    if explicit_token is None:
+        return generate_launch_token(port)
+    return explicit_token, launch_config_for_token(port, explicit_token)
+
+
 def _prepare_gui(
     native: bool,
     host: str | None,
@@ -658,13 +672,15 @@ def _prepare_gui(
     *,
     open_browser: bool,
     announce_token: bool,
+    launch_token: str | None = None,
 ) -> _GuiLaunch | None:
     """Resolve the port and token, register middleware, and return launch state.
 
     Returns None when a native window cannot start (WebView2 unusable).
     ``announce_token`` prints the launch URL; headless checks pass False so the
     credential never reaches CI output. ``open_browser`` only schedules the
-    best-effort auto-open.
+    best-effort auto-open. ``launch_token`` is an internal explicit-token seam
+    for the frozen E2E server; normal browser launches generate their own.
     """
     configure_logging()
     dprint("GUI", f"Starting run_gui, native={native}")
@@ -692,21 +708,17 @@ def _prepare_gui(
     bind_port = _resolve_port(port)
 
     register_gui_static_files()
-    launch_token: str | None = None
-    if native:
-        configure_loopback_security(LoopbackSecurityConfig.for_port(bind_port, require_token=False))
-    else:
-        launch_token, security_config = generate_launch_token(bind_port)
-        configure_loopback_security(security_config)
+    active_token, security_config = _launch_security(native, bind_port, launch_token)
+    configure_loopback_security(security_config)
     from guiskindose.gui.upload_body_limit_middleware import UploadBodyLimitMiddleware
 
     app.add_middleware(UploadBodyLimitMiddleware)
     app.add_middleware(LoopbackSecurityMiddleware)
 
-    if launch_token is not None:
+    if active_token is not None:
         # The auto-opened browser must carry the launch token; ui.run's
         # show=True would open the bare URL (403), so open it ourselves.
-        bootstrap_url = f"http://127.0.0.1:{bind_port}/?{TOKEN_QUERY_PARAM}={launch_token}"
+        bootstrap_url = f"http://127.0.0.1:{bind_port}/?{TOKEN_QUERY_PARAM}={active_token}"
         if announce_token:
             print(f"GUISkinDose GUI: open {bootstrap_url}")
             print(
@@ -720,7 +732,7 @@ def _prepare_gui(
         native=native,
         host=bind_host,
         port=bind_port,
-        token=launch_token,
+        token=active_token,
         window_size=window_size,
         browser_shutdown_tasks=browser_shutdown_tasks,
     )

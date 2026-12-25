@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 180
     environment: macos-release
     permissions:
-      contents: write
+      contents: read
       actions: read
     strategy:
       fail-fast: false
@@ -332,30 +332,6 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-      - name: Attach to GitHub Release
-        if: >-
-          success() && (
-          github.event_name == 'release' ||
-          (github.event_name == 'workflow_dispatch' && inputs.attach_to_tag != '')
-          )
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          GITHUB_REF_NAME: ${{ github.ref_name }}
-          ATTACH_TO_TAG: ${{ inputs.attach_to_tag }}
-        run: |
-          set -euo pipefail
-          if [ "$GITHUB_EVENT_NAME" = release ]; then
-            TAG="$GITHUB_REF_NAME"
-          else
-            TAG="$ATTACH_TO_TAG"
-          fi
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9][0-9A-Za-z.+-]*$'; then
-            echo "release tag must match ^v[0-9][0-9A-Za-z.+-]*$" >&2
-            exit 1
-          fi
-          gh release upload "$TAG" "out/${ZIP_NAME}" "out/${ZIP_NAME}.sha256" --clobber --repo "$GITHUB_REPOSITORY"
-
       - name: Restore keychain and delete secrets from disk
         if: always()
         env:
@@ -576,3 +552,255 @@ jobs:
           KEYCHAIN_PATH: ${{ steps.keychain.outputs.KEYCHAIN_PATH }}
           PREV_KEYCHAINS: ${{ steps.keychain.outputs.PREV_KEYCHAINS }}
         run: packaging/portable/macos_ci_teardown_signing.sh
+
+  macos-attach:
+    name: attach-macos-${{ matrix.edition }}
+    needs: sign-macos
+    if: >-
+      success() && (
+      github.event_name == 'release' ||
+      (github.event_name == 'workflow_dispatch' && inputs.attach_to_tag != '')
+      )
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [ light, full ]
+    env:
+      EDITION: ${{ matrix.edition }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download signed zip artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: guiskindose-${{ matrix.edition }}-macos-arm64-signed
+          path: release-artifact
+      - name: Setup python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          version: "0.11.25"
+      - name: Install E2E tool environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+        run: uv sync --locked --extra dev
+      - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('uv.lock') }}
+      - name: Install Playwright Chromium
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        run: uv run --no-sync python -m playwright install chromium
+      - name: Expand signed app and run frozen GUI E2E
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        run: |
+          set -euo pipefail
+          zip="$(find release-artifact -name 'GUISkinDose-*.zip' -print -quit)"
+          test -n "$zip"
+          dest="${RUNNER_TEMP}/attach-expand"
+          rm -rf "$dest"
+          mkdir -p "$dest"
+          ditto -x -k "$zip" "$dest"
+          exe="${dest}/GUISkinDose.app/Contents/MacOS/GUISkinDose"
+          test -x "$exe"
+          uv run --no-sync python scripts/portable_gui_e2e.py --exe "$exe" --edition "$EDITION" --out gui-e2e-report
+      - name: Upload value-free E2E report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: guiskindose-gui-e2e-release-macos-arm64-${{ matrix.edition }}
+          path: gui-e2e-report/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Attach to GitHub Release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          ATTACH_TO_TAG: ${{ inputs.attach_to_tag }}
+          ZIP_NAME: GUISkinDose-${{ matrix.edition }}-macos-arm64.zip
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = release ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="$ATTACH_TO_TAG"
+          fi
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9][0-9A-Za-z.+-]*$'; then
+            echo "release tag must match ^v[0-9][0-9A-Za-z.+-]*$" >&2
+            exit 1
+          fi
+          zip="$(find release-artifact -name "$ZIP_NAME" -print -quit)"
+          sha="$(find release-artifact -name "${ZIP_NAME}.sha256" -print -quit)"
+          test -n "$zip"
+          test -n "$sha"
+          gh release upload "$TAG" "$zip" "$sha" --clobber --repo "$GITHUB_REPOSITORY"
+
+  macos-intel-gui-e2e:
+    name: macos-intel-gui-e2e
+    needs: macos-intel-full
+    if: github.event_name == 'workflow_dispatch' && inputs.macos_intel
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download signed Intel artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: guiskindose-full-macos-x64-signed
+          path: release-artifact
+      - name: Setup python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          version: "0.11.25"
+      - name: Install E2E tool environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+        run: uv sync --locked --extra dev
+      - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('uv.lock') }}
+      - name: Install Playwright Chromium
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        run: uv run --no-sync python -m playwright install chromium
+      - name: Expand Intel app and run frozen GUI E2E
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        run: |
+          set -euo pipefail
+          zip="$(find release-artifact -name 'GUISkinDose-*.zip' -print -quit)"
+          test -n "$zip"
+          dest="${RUNNER_TEMP}/intel-e2e-expand"
+          rm -rf "$dest"
+          mkdir -p "$dest"
+          ditto -x -k "$zip" "$dest"
+          exe="${dest}/GUISkinDose.app/Contents/MacOS/GUISkinDose"
+          test -x "$exe"
+          uv run --no-sync python scripts/portable_gui_e2e.py --exe "$exe" --edition full --out gui-e2e-report
+      - name: Upload value-free E2E report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: guiskindose-gui-e2e-release-macos-x64-full
+          path: gui-e2e-report/
+          retention-days: 7
+          if-no-files-found: warn
+
+  macos-published-gui-e2e:
+    name: macos-published-gui-e2e-${{ matrix.edition }}
+    needs: [macos-attach]
+    if: >-
+      always() &&
+      github.event_name == 'release' &&
+      needs.macos-attach.result != 'cancelled'
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [ light, full ]
+    env:
+      ZIP_NAME: GUISkinDose-${{ matrix.edition }}-macos-arm64.zip
+      EDITION: ${{ matrix.edition }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ format('refs/tags/{0}', github.event.release.tag_name) }}
+      - name: Setup python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          version: "0.11.25"
+      - name: Install E2E tool environment
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+        run: uv sync --locked --extra dev
+      - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('uv.lock') }}
+      - name: Install Playwright Chromium
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        run: uv run --no-sync python -m playwright install chromium
+      - name: Download and expand published zip when present
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          echo "found=false" >> "$GITHUB_OUTPUT"
+          mkdir -p published published-app
+          assets="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          if ! printf '%s\n' "$assets" | grep -Fxq "$ZIP_NAME"; then
+            echo "SKIP: published $ZIP_NAME is absent from release $RELEASE_TAG"
+            exit 0
+          fi
+          gh release download "$RELEASE_TAG" --pattern "$ZIP_NAME" --dir published --repo "$GITHUB_REPOSITORY"
+          zip="published/$ZIP_NAME"
+          test -f "$zip"
+          ditto -x -k "$zip" published-app
+          exe="$PWD/published-app/GUISkinDose.app/Contents/MacOS/GUISkinDose"
+          test -x "$exe"
+          echo "E2E_EXE=$exe" >> "$GITHUB_ENV"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+      - name: Run frozen GUI E2E on published asset
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/gui-e2e-venv
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        if: steps.download.outputs.found == 'true'
+        run: uv run --no-sync python scripts/portable_gui_e2e.py --exe "$E2E_EXE" --edition "$EDITION" --out gui-e2e-report
+      - name: Upload value-free E2E report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: guiskindose-gui-e2e-published-macos-arm64-${{ matrix.edition }}
+          path: gui-e2e-report/
+          retention-days: 7
+          if-no-files-found: warn

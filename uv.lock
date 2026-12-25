@@ -1347,7 +1347,7 @@ requires-dist = [
     { name = "playwright", marker = "extra == 'dev'", specifier = ">=1.40" },
     { name = "plotly", specifier = ">=6.3.1" },
     { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=4.0" },
-    { name = "psutil", specifier = ">=5.9" },
+    { name = "psutil", specifier = ">=6.0" },
     { name = "pydata-sphinx-theme", marker = "extra == 'docs'" },
     { name = "pydicom", specifier = ">=2.3" },
     { name = "pypdf", specifier = ">=7.2.0" },

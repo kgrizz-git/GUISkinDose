@@ -8,6 +8,21 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **Frozen portable GUI E2E** (2026-12-23) — delivered the implementation of
+  [PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md): `entry.py --gui-e2e-server PORT`
+  with a per-child token/isolated home and file-log opt-out; `loopback_security.py` explicit-token
+  config helper through `_prepare_gui`/`start_gui_server`; `scripts/portable_gui_e2e.py` drives
+  frozen Light/Full browser-mode GUIs via Playwright (bundled example load, calculation, Results,
+  JSON download/PSD match, loopback-only request guard) and writes an atomic value-free report.
+  Shared Playwright steps moved to `scripts/browser_gui_steps.py`; owned-process helpers moved to
+  `scripts/gui_process_helpers.py` (preserving `gui_launch_smoke.py`/tests). `portable-spike.yml`
+  now has a Wednesday 07:23 UTC schedule, `v[0-9]*` tag trigger, explicit `gui_e2e` dispatch input,
+  event-aware concurrency, and conditional E2E jobs; Windows/Linux release attach jobs and macOS
+  release jobs run E2E on final artifacts (macOS attach moved to a non-secret dependent job; Intel
+  Full stays E2E-only), with published-asset verification. The driver counts the known NiceGUI 4
+  hidden-plot `ResizeObserver` pageerror separately and fails on unexpected page/console errors;
+  the framework defect is tracked in `TO_DO.md`. Unit/workflow guard tests added; actual scheduled
+  and release CI evidence remains pending merge/dispatch.
 - **Weekly docutils suppression monitor** (2026-12-22) — `ci-latest.yml` now runs a
   `docutils-bump-probe` job that copies `pyproject.toml`/`uv.lock` to a temp dir and runs
   `uv lock --upgrade` through `scripts/check_docutils_bump.py`, plus a metadata-only

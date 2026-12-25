@@ -456,5 +456,6 @@ Link hub: [PORTABLE_EXECUTABLE_PACKAGING.md](../references/PORTABLE_EXECUTABLE_P
 | [references/PORTABLE_EXECUTABLE_PACKAGING.md](../references/PORTABLE_EXECUTABLE_PACKAGING.md) | Packaging research (tooling, Java non-goal) |
 | [references/WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md) | Windows Authenticode, Microsoft Store MSIX, winget (sourced 2026-11-07) |
 | [RELEASES_AND_DISTRIBUTION.md](../RELEASES_AND_DISTRIBUTION.md) | Where release assets are described |
+| [PORTABLE_GUI_E2E_PLAN.md](PORTABLE_GUI_E2E_PLAN.md) | Follow-up plan: interactive Playwright E2E against the frozen portable GUI, weekly and release/tag validation |
 | [ADDITIONAL_PHANTOMS.md](../ADDITIONAL_PHANTOMS.md) | How the clinical library is produced |
 | [PRIVACY_AND_SENSITIVE_ASSETS.md](../PRIVACY_AND_SENSITIVE_ASSETS.md) | STL hashes and what may ship |

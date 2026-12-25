@@ -511,3 +511,36 @@ def test_probe_own_server_against_real_middleware(live_config) -> None:
         assert probe_own_server("127.0.0.1", port) is True
     finally:
         server.shutdown()
+
+
+def test_is_valid_launch_token_accepts_generated_and_rejects_bad_values() -> None:
+    from guiskindose.gui.loopback_security import is_valid_launch_token
+
+    token, _ = generate_launch_token()
+    assert is_valid_launch_token(token) is True
+    assert is_valid_launch_token("a" * 43) is True
+    for bad in (None, "", "short", "a" * 42, "a" * 129, "bad token", "tök" + "a" * 45):
+        assert is_valid_launch_token(bad) is False
+
+
+def test_launch_config_for_token_accepts_supplied_token_without_exposing_it() -> None:
+    from guiskindose.gui.loopback_security import launch_config_for_token
+
+    token = "a" * 43
+    config = launch_config_for_token(8765, token)
+    configure_loopback_security(config)
+    try:
+        assert token not in repr(config)
+        assert config.launch_token_hash != token.encode("ascii")
+        sent = asyncio.run(
+            _run(
+                LoopbackSecurityMiddleware(_ok_app),
+                _http_scope(query=f"token={token}".encode("ascii")),
+            )
+        )
+        assert _status(sent) == 302
+        assert _set_cookie(sent).startswith(f"{SESSION_COOKIE_NAME}=")
+        with pytest.raises(ValueError, match="invalid_launch_token"):
+            launch_config_for_token(8765, "short")
+    finally:
+        configure_loopback_security(None)

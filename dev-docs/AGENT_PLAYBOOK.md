@@ -127,8 +127,10 @@ log the token).
 
 `playwright` and `pytest-playwright` are installed (part of `[dev]`) with a Chromium headless shell. Use Playwright
 only when explicitly asked to verify visual layout — for example, when running the `/verify` skill on a CSS or
-layout-only change where the NiceGUI test client cannot observe the rendered result. Do not add Playwright to the
-routine pre-commit or CI verification loop.
+layout-only change where the NiceGUI test client cannot observe the rendered result. Do not add browser-driven
+Playwright execution to the routine pre-commit or PR/main CI verification loop. The one documented exception is
+the scheduled/release-only frozen portable GUI E2E (`scripts/portable_gui_e2e.py`, `portable-spike.yml` weekly
+schedule/tags and portable release workflows): it must never gain a `pull_request` or ordinary main-push trigger.
 
 ## Backlog lifecycle
 
