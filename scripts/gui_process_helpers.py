@@ -1,10 +1,8 @@
 """Shared owned-process and loopback-listener helpers for GUI smoke scripts.
 
 Used by ``packaging/portable/gui_launch_smoke.py`` and
-``scripts/portable_gui_e2e.py``. ``terminate_tree`` touches only the launched
-process and its descendants. ``terminate`` also sweeps processes whose
-executable resolves to the supplied path, excluding pre-existing PIDs owned by
-another session.
+``scripts/portable_gui_e2e.py``. Only ``terminate_tree`` stops anything,
+and it touches only the launched process and its descendants.
 """
 
 from __future__ import annotations
@@ -72,13 +70,6 @@ def process_count(exe: Path, exclude_pids: set[int] | None = None) -> int:
     return len(matching_processes(exe, exclude_pids))
 
 
-def kill_matching(exe: Path, exclude_pids: set[int] | None = None) -> None:
-    """Kill processes running *exe* except *exclude_pids*; window children included."""
-    for process in matching_processes(exe, exclude_pids):
-        with contextlib.suppress(psutil.Error, OSError):
-            process.kill()
-
-
 def descendants(pid: int) -> list[Any]:
     """Live descendants of *pid*, or an empty list when it is gone or unreadable."""
     try:
@@ -127,21 +118,6 @@ def terminate_tree(proc: subprocess.Popen[bytes], timeout: float = 10.0, known: 
             child.kill()
     _gone, alive = psutil.wait_procs(children, timeout=timeout)
     return len(alive) + (proc.poll() is None)
-
-
-def terminate(
-    proc: subprocess.Popen[bytes],
-    exe: Path,
-    timeout: float = 10.0,
-    exclude_pids: set[int] | None = None,
-) -> int:
-    """Terminate the app and same-exe survivors owned by this launch; return remaining count."""
-    _stop_process(proc, timeout)
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline and process_count(exe, exclude_pids):
-        kill_matching(exe, exclude_pids)
-        time.sleep(0.2)
-    return process_count(exe, exclude_pids)
 
 
 def wait_for_owned_listener(proc: subprocess.Popen[bytes], port: int, timeout: float) -> bool:

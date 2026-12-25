@@ -9,6 +9,7 @@ import sys
 from collections.abc import Iterator
 
 import psutil
+import pytest
 
 from scripts import gui_process_helpers as process
 
@@ -97,3 +98,11 @@ def test_terminate_tree_stops_known_descendants_after_the_parent_crashed() -> No
 
         assert process.terminate_tree(proc, timeout=10.0, known=known) == 0
         assert not child.is_running()
+
+
+def test_terminate_tree_kills_a_process_that_ignores_terminate(monkeypatch: pytest.MonkeyPatch) -> None:
+    with _spawn("import time; print(0, flush=True); time.sleep(60)") as (proc, _):
+        monkeypatch.setattr(proc, "terminate", lambda: None)
+
+        assert process.terminate_tree(proc, timeout=0.5) == 0
+        assert proc.poll() is not None

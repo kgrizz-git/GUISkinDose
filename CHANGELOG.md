@@ -36,6 +36,7 @@ That keeps SemVer and contributor history organized.
   a verification mode, not a new user command; normal GUI authentication is unchanged. The driver
   requires the launched process to own the listening port, stops only its own process tree, and
   requires a clean exit where SIGTERM exists (Windows reports graceful shutdown as not exercised).
+  The psutil floor rises to 6.0 for `Process.net_connections`.
 
 ### Security
 

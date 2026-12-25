@@ -22,7 +22,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 
 _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
@@ -36,7 +36,8 @@ READY_LINE = "NiceGUI ready"
 _port_open = _process.port_open
 _matching_processes = _process.matching_processes
 _process_count = _process.process_count
-_terminate = _process.terminate
+_descendants = _process.descendants
+_terminate_tree = _process.terminate_tree
 _wait_for_owned_listener = _process.wait_for_owned_listener
 
 
@@ -175,16 +176,20 @@ def main(argv: list[str] | None = None) -> int:
             except OSError as exc:
                 print(f"FAIL: launch failed ({type(exc).__name__})")
                 return 1
+            known: list[Any] = []
             try:
                 up = _wait_for_owned_listener(proc, args.port, args.startup_timeout)
                 startup_s = round(time.monotonic() - started_at, 1)
                 processes = 0
                 started_logged = ready_logged = False
+                known += _descendants(proc.pid)
                 if up and args.mode == "native":
                     started_logged, ready_logged = _observe(console, log_path, args.settle_seconds)
                     processes = _process_count(args.exe, preexisting_pids)
+                    # The window child starts after the listener, so snapshot again.
+                    known += _descendants(proc.pid)
             finally:
-                survivors = _terminate(proc, args.exe, exclude_pids=preexisting_pids)
+                survivors = _terminate_tree(proc, known=known)
     finally:
         _restore_logs(log_path, saved_logs)
 

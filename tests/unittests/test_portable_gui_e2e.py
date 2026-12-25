@@ -35,7 +35,7 @@ def test_is_valid_token_rejects_malformed_values(bad: object) -> None:
 
 
 def test_build_child_env_isolated_token_and_home(tmp_path: Path) -> None:
-    base = {"PATH": "/usr/bin", e2e.E2E_TOKEN_ENV: "stale", "OTHER": "keep"}
+    base = {"PATH": "/usr/bin", e2e.E2E_TOKEN_ENV: "stale", "OTHER": "keep", "XDG_DATA_HOME": "/host/data"}
     home = tmp_path / "home"
     token = e2e.generate_token()
 
@@ -47,6 +47,8 @@ def test_build_child_env_isolated_token_and_home(tmp_path: Path) -> None:
     assert env["USERPROFILE"] == str(home)
     assert env["LOCALAPPDATA"] == str(home / "AppData" / "Local")
     assert env["APPDATA"] == str(home / "AppData" / "Roaming")
+    for name in ("XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
+        assert Path(env[name]).is_relative_to(home)
     assert env["OTHER"] == "keep"
     assert base[e2e.E2E_TOKEN_ENV] == "stale"
 

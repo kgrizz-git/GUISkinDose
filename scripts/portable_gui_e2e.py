@@ -86,6 +86,10 @@ def build_child_env(base: Mapping[str, str], token: str, home: Path) -> dict[str
     env["USERPROFILE"] = str(home)
     env["LOCALAPPDATA"] = str(home / "AppData" / "Local")
     env["APPDATA"] = str(home / "AppData" / "Roaming")
+    env["XDG_DATA_HOME"] = str(home / ".local" / "share")
+    env["XDG_STATE_HOME"] = str(home / ".local" / "state")
+    env["XDG_CONFIG_HOME"] = str(home / ".config")
+    env["XDG_CACHE_HOME"] = str(home / ".cache")
     return env
 
 

@@ -7,7 +7,7 @@ static-analysis environment (`dev` + `gui` extras):
 uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices
 ```
 
-Regenerate with `uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices` (last updated: 2026-12-23).
+Regenerate with `uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices` (last updated: 2026-12-24).
 
 Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIANCE.md`](LICENSE_COMPLIANCE.md).
 
@@ -41,7 +41,7 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | et_xmlfile | 2.0.0 | MIT | https://foss.heptapod.net/openpyxl/et_xmlfile |
 | execnet | 2.1.2 | MIT | Homepage, https://execnet.readthedocs.io/en/latest/ |
 | fastapi | 0.165.0 | MIT | Homepage, https://github.com/fastapi/fastapi |
-| filelock | 4.3.0 | MIT | Changelog, https://py-filelock.readthedocs.io/en/latest/changelog.html |
+| filelock | 4.6.1 | MIT | Changelog, https://py-filelock.readthedocs.io/en/latest/changelog.html |
 | frozenlist | 1.8.0 | Apache-2.0 | https://github.com/aio-libs/frozenlist |
 | greenlet | 3.5.3 | MIT, PSF-2.0 | Homepage, https://greenlet.readthedocs.io |
 | h11 | 0.16.0 | MIT | https://github.com/python-hyper/h11 |
@@ -74,15 +74,15 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | opentelemetry-api | 1.45.2 | Apache-2.0 | Homepage, https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api |
 | packageurl-python | 0.17.6 | MIT | https://github.com/package-url/packageurl-python |
 | packaging | 26.3 | Apache-2.0, BSD-2-Clause | Documentation, https://packaging.pypa.io/ |
-| pandas | 3.1.1 | BSD-3-Clause | homepage, https://pandas.pydata.org |
-| pandas-stubs | 3.1.0.261029 | BSD-3-Clause | Bug Tracker, https://github.com/pandas-dev/pandas-stubs/issues |
+| pandas | 3.1.2 | BSD-3-Clause | homepage, https://pandas.pydata.org |
+| pandas-stubs | 3.1.2.261202 | BSD-3-Clause | Bug Tracker, https://github.com/pandas-dev/pandas-stubs/issues |
 | pillow | 13.0.0 | MIT-CMU | Release notes, https://pillow.readthedocs.io/en/stable/releasenotes/index.html |
 | pip-api | 0.0.34 | Apache-2.0 | http://github.com/di/pip-api |
 | pip-requirements-parser | 32.0.1 | MIT | https://github.com/nexB/pip-requirements-parser |
 | pip_audit | 2.10.1 | Apache-2.0 | Homepage, https://pypi.org/project/pip-audit/ |
 | platformdirs | 4.10.0 | MIT | Changelog, https://platformdirs.readthedocs.io/en/latest/changelog.html |
-| playwright | 1.65.2 | Apache-2.0 | homepage, https://github.com/Microsoft/playwright-python |
-| plotly | 7.1.0 | MIT | Homepage, https://plotly.com/python/ |
+| playwright | 1.66.0 | Apache-2.0 | homepage, https://github.com/Microsoft/playwright-python |
+| plotly | 7.2.0 | MIT | Homepage, https://plotly.com/python/ |
 | pluggy | 1.6.0 | MIT | MIT |
 | pre_commit | 4.7.0 | MIT | https://github.com/pre-commit/pre-commit |
 | propcache | 0.5.2 | Apache-2.0 | https://github.com/aio-libs/propcache |
@@ -98,9 +98,9 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | pytest-asyncio | 1.5.0 | Apache-2.0 | Bug Tracker, https://github.com/pytest-dev/pytest-asyncio/issues |
 | pytest-cov | 7.1.0 | MIT | Sources, https://github.com/pytest-dev/pytest-cov |
 | pytest-playwright | 0.10.0 | Apache-2.0 | homepage, https://github.com/microsoft/playwright-pytest |
-| pytest-xdist | 3.8.0 | MIT | Homepage, https://github.com/pytest-dev/pytest-xdist |
+| pytest-xdist | 3.9.0 | MIT | Homepage, https://github.com/pytest-dev/pytest-xdist |
 | python-dateutil | 2.9.0.post0 | BSD-3-Clause, Apache-2.0 | https://github.com/dateutil/dateutil |
-| python-discovery | 1.6.1 | MIT | Changelog, https://github.com/tox-dev/python-discovery/releases |
+| python-discovery | 1.9.15 | MIT | Changelog, https://github.com/tox-dev/python-discovery/blob/main/docs/changelog.rst |
 | python-docx | 1.2.0 | MIT | Changelog, https://github.com/python-openxml/python-docx/blob/master/HISTORY.rst |
 | python-dotenv | 1.2.2 | BSD-3-Clause | Source, https://github.com/theskumar/python-dotenv |
 | python-engineio | 4.13.2 | MIT | Homepage, https://github.com/miguelgrinberg/python-engineio |
@@ -108,8 +108,8 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | python-slugify | 8.0.4 | MIT | https://github.com/un33k/python-slugify |
 | python-socketio | 5.16.2 | MIT | Homepage, https://github.com/miguelgrinberg/python-socketio |
 | python-utils | 3.9.1 | BSD-3-Clause | https://github.com/WoLpH/python-utils |
-| PyYAML | 6.0.4 | MIT | https://pyyaml.org/ |
-| reportlab | 5.1.0 | BSD-3-Clause | https://www.reportlab.com/ |
+| PyYAML | 6.0.5 | MIT | https://pyyaml.org/ |
+| reportlab | 5.1.3 | BSD-3-Clause | https://www.reportlab.com/ |
 | requests | 2.34.2 | Apache-2.0 | Documentation, https://requests.readthedocs.io |
 | rich | 15.0.0 | MIT | Documentation, https://rich.readthedocs.io/en/latest/ |
 | ruff | 0.17.6 | MIT | https://docs.astral.sh/ruff |
@@ -125,14 +125,14 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | tinycss2 | 1.5.1 | BSD-3-Clause | Changelog, https://github.com/Kozea/tinycss2/releases |
 | tomli | 2.4.1 | MIT | Homepage, https://github.com/hukkin/tomli |
 | tomli_w | 1.2.0 | MIT | Changelog, https://github.com/hukkin/tomli-w/blob/master/CHANGELOG.md |
-| tqdm | 4.70.1 | MIT | homepage, https://tqdm.github.io |
+| tqdm | 4.70.2 | MIT | homepage, https://tqdm.github.io |
 | truststore | 0.10.5 | MIT | Documentation, https://truststore.readthedocs.io |
 | types-Pillow | 10.2.0.20240822 | Apache-2.0 | https://github.com/python/typeshed |
 | typing-inspection | 0.4.2 | MIT | Homepage, https://github.com/pydantic/typing-inspection |
 | typing_extensions | 4.15.0 | PSF-2.0 | Bug Tracker, https://github.com/python/typing_extensions/issues |
 | urllib3 | 2.8.0 | MIT | Changelog, https://github.com/urllib3/urllib3/blob/main/CHANGES.rst |
 | uvicorn | 0.49.0 | BSD-3-Clause | Changelog, https://uvicorn.dev/release-notes |
-| virtualenv | 21.15.12 | MIT | thanks.dev, https://thanks.dev/u/gh/gaborbernat |
+| virtualenv | 21.18.1 | MIT | thanks.dev, https://thanks.dev/u/gh/gaborbernat |
 | webencodings | 0.5.1 | BSD-3-Clause | https://github.com/SimonSapin/python-webencodings |
 | wsproto | 1.3.2 | MIT | Homepage, https://github.com/python-hyper/wsproto/ |
 | yarl | 1.25.1 | Apache-2.0 | https://github.com/aio-libs/yarl |

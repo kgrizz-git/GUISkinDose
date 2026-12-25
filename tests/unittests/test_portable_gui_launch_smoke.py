@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import types
 from pathlib import Path
 from typing import Any
 
@@ -161,52 +162,45 @@ def test_launch_env_browser_uses_noop_opener(smoke: Any, monkeypatch: pytest.Mon
     assert smoke._launch_env("native")["BROWSER"] == "custom-opener"
 
 
-def test_terminate_kills_surviving_processes(smoke: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    exe = tmp_path / "GUISkinDose"
-    remaining = {"count": 1}
-    killed: list[Path] = []
-
-    class _FakeProcess:
-        def terminate(self) -> None:
-            pass
-
-        def wait(self, timeout: float | None = None) -> int:
-            return 0
-
-    monkeypatch.setattr(smoke._process, "process_count", lambda _exe, _exclude=None: remaining["count"])
-    monkeypatch.setattr(
-        smoke._process,
-        "kill_matching",
-        lambda path, _exclude=None: (killed.append(path), remaining.update(count=0)),
-    )
-    monkeypatch.setattr(smoke._process.time, "sleep", lambda _seconds: None)
-
-    assert smoke._terminate(_FakeProcess(), exe, timeout=1.0) == 0
-    assert killed == [exe]
+_APP = """
+import socket, subprocess, sys, time
+subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+s = socket.socket(); s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen()
+time.sleep(60)
+"""
 
 
-def test_terminate_kills_process_that_ignores_terminate(
-    smoke: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_main_stops_only_the_tree_it_launched(
+    smoke: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    exe = tmp_path / "GUISkinDose"
+    port = smoke._process.free_loopback_port()
+    launched: list[subprocess.Popen[Any]] = []
+    snapshots: list[Any] = []
+    others: list[subprocess.Popen[bytes]] = []
 
-    class _HangingProcess:
-        killed = False
+    def launch(_command: list[str], **kwargs: Any) -> subprocess.Popen[Any]:
+        launched.append(subprocess.Popen([sys.executable, "-c", _APP, str(port)], **kwargs))
+        # Same executable, started after the pre-launch snapshot by "another session".
+        others.append(subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]))
+        return launched[0]
 
-        def terminate(self) -> None:
-            pass
+    def record_descendants(pid: int) -> list[Any]:
+        found = smoke._process.descendants(pid)
+        snapshots.extend(found)
+        return found
 
-        def wait(self, timeout: float | None = None) -> int:
-            if not self.killed:
-                raise subprocess.TimeoutExpired(cmd="GUISkinDose", timeout=timeout or 0)
-            return 0
+    fake = types.SimpleNamespace(Popen=launch, STDOUT=subprocess.STDOUT)
+    monkeypatch.setattr(smoke, "subprocess", fake)
+    monkeypatch.setattr(smoke, "_descendants", record_descendants)
+    try:
+        code = smoke.main(["--exe", sys.executable, "--mode", "browser", "--port", str(port)])
 
-        def kill(self) -> None:
-            self.killed = True
-
-    monkeypatch.setattr(smoke._process, "process_count", lambda _exe, _exclude=None: 0)
-    monkeypatch.setattr(smoke._process, "kill_matching", lambda _path, _exclude=None: None)
-
-    proc = _HangingProcess()
-    assert smoke._terminate(proc, exe, timeout=0.01) == 0
-    assert proc.killed is True
+        assert code == 0, capsys.readouterr().out
+        assert launched[0].poll() is not None
+        assert snapshots
+        assert not any(child.is_running() for child in snapshots)
+        assert others[0].poll() is None
+    finally:
+        for process in [*launched, *others]:
+            process.kill()
+            process.wait(timeout=10)
