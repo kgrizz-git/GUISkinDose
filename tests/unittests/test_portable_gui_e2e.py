@@ -122,6 +122,26 @@ def test_atomic_write_report_uses_owned_subdir_without_leftovers(tmp_path: Path)
     assert sorted(path.name for path in target.parent.iterdir()) == [e2e.REPORT_NAME]
 
 
+def test_atomic_write_report_refuses_symlinked_owned_subdir(tmp_path: Path) -> None:
+    from scripts.path_guard import REFUSED_PATH_MESSAGE
+
+    allowed = tmp_path / "allowed"
+    allowed.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    link = allowed / e2e.OWNED_SUBDIR
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):  # pragma: no cover - platform without symlink support
+        pytest.skip("symlinks are unavailable")
+
+    with pytest.raises(SystemExit) as exc:
+        e2e.atomic_write_report(allowed, e2e.new_report("light"))
+
+    assert exc.value.code == REFUSED_PATH_MESSAGE
+    assert not (outside / e2e.REPORT_NAME).exists()
+
+
 def test_record_exception_is_value_free() -> None:
     report = e2e.new_report("full")
     e2e.record_exception(report, "launch", RuntimeError("/secret/path token=abc"))
