@@ -135,8 +135,9 @@ def test_atomic_write_report_refuses_symlinked_owned_subdir(tmp_path: Path) -> N
     except (OSError, NotImplementedError):  # pragma: no cover - platform without symlink support
         pytest.skip("symlinks are unavailable")
 
+    report = e2e.new_report("light")
     with pytest.raises(SystemExit) as exc:
-        e2e.atomic_write_report(allowed, e2e.new_report("light"))
+        e2e.atomic_write_report(allowed, report)
 
     assert exc.value.code == REFUSED_PATH_MESSAGE
     assert not (outside / e2e.REPORT_NAME).exists()
