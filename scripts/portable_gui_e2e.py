@@ -32,6 +32,7 @@ if str(_ROOT) not in sys.path:
 
 from scripts import browser_gui_steps as steps  # noqa: E402
 from scripts import gui_process_helpers as proc_helpers  # noqa: E402
+from scripts.path_guard import confined_path  # noqa: E402
 
 OWNED_SUBDIR = "guiskindose-guie2e"
 REPORT_NAME = "portable_gui_e2e_report.json"
@@ -424,6 +425,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     """Run the frozen GUI E2E and write the value-free report."""
     args = _parse_args(argv)
+    out_dir = confined_path(args.out)
     started = time.perf_counter()
     report = new_report(args.edition)
     code = 1
@@ -442,7 +444,7 @@ def main(argv: list[str] | None = None) -> int:
     report["exit_code"] = code
     report["timings"]["total_seconds"] = round(time.perf_counter() - started, 2)
     try:
-        atomic_write_report(args.out, report)
+        atomic_write_report(out_dir, report)
     except OSError as exc:
         print(f"FAIL: could not write E2E report ({type(exc).__name__})")
         return 1

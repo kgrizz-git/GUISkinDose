@@ -137,6 +137,7 @@ def test_main_missing_executable_writes_value_free_failed_report(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(e2e, "_playwright_available", lambda: True)
+    monkeypatch.setattr("scripts.path_guard.allowed_path_roots", lambda: (tmp_path.resolve(),))
     missing = tmp_path / "does-not-exist-GUISkinDose"
     out_dir = tmp_path / "out"
 
@@ -156,6 +157,7 @@ def test_main_missing_playwright_prints_hint(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(e2e, "_playwright_available", lambda: False)
+    monkeypatch.setattr("scripts.path_guard.allowed_path_roots", lambda: (tmp_path.resolve(),))
     out_dir = tmp_path / "out"
 
     code = e2e.main(["--exe", str(tmp_path / "missing"), "--edition", "full", "--out", str(out_dir)])
@@ -166,11 +168,30 @@ def test_main_missing_playwright_prints_hint(
     assert report["error"]["error_type"] == "ImportError"
 
 
+def test_main_refuses_out_dir_outside_allowed_roots(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts.path_guard import REFUSED_PATH_MESSAGE
+
+    allowed = tmp_path / "allowed"
+    allowed.mkdir()
+    outside = tmp_path / "outside"
+    monkeypatch.setattr("scripts.path_guard.allowed_path_roots", lambda: (allowed.resolve(),))
+
+    with pytest.raises(SystemExit) as exc:
+        e2e.main(["--exe", str(tmp_path / "missing"), "--edition", "light", "--out", str(outside)])
+
+    assert exc.value.code == REFUSED_PATH_MESSAGE
+    assert not outside.exists()
+    assert capsys.readouterr().out == ""
+
+
 def test_shared_steps_parse_displayed_psd_and_prompt_labels() -> None:
     assert steps.parse_displayed_psd("PSD: 12.72 mGy") == 12.72
     assert steps.parse_displayed_psd("PSD: —") is None
     assert steps.PROMPT_LABELS["Events below the 25 kV HVL floor"] == "below_floor"
     assert math.isclose(steps.parse_displayed_psd("PSD: 0.00 mGy") or 0.0, 0.0)
+
 
 @pytest.mark.parametrize(
     ("platform", "returncode", "survivors", "stopped", "error_type"),
