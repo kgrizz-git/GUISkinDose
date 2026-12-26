@@ -32,6 +32,7 @@ if str(_ROOT) not in sys.path:
 
 from scripts import browser_gui_steps as steps  # noqa: E402
 from scripts import gui_process_helpers as proc_helpers  # noqa: E402
+from scripts.path_guard import confined_path  # noqa: E402
 
 OWNED_SUBDIR = "guiskindose-guie2e"
 REPORT_NAME = "portable_gui_e2e_report.json"
@@ -154,14 +155,35 @@ def validate_export_payload(payload: object, displayed_psd: float) -> dict[str, 
     return {"export_payload_valid": valid, "export_psd_matches_display": matches}
 
 
+def _owned_report_dir(out_dir: Path) -> Path:
+    """Return the confined owned report subdirectory under *out_dir*."""
+    out_root = Path(out_dir).resolve()
+    return confined_path(out_root / OWNED_SUBDIR, roots=(out_root,))
+
+
 def atomic_write_report(out_dir: Path, report: dict[str, Any]) -> Path:
     """Write the report atomically inside the driver's owned subdirectory."""
-    owned = Path(out_dir) / OWNED_SUBDIR
+    owned = _owned_report_dir(out_dir)
     owned.mkdir(parents=True, exist_ok=True)
     target = owned / REPORT_NAME
-    temporary = owned / f".{REPORT_NAME}.{os.getpid()}.tmp"
-    temporary.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(target)
+    temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=owned,
+            prefix=f".{REPORT_NAME}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(json.dumps(report, indent=2) + "\n")
+        temporary.replace(target)
+    except BaseException:
+        if temporary is not None:
+            with contextlib.suppress(OSError):
+                temporary.unlink()
+        raise
     return target
 
 
@@ -417,13 +439,20 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe", type=Path, required=True, help="frozen portable executable")
     parser.add_argument("--edition", choices=("light", "full"), required=True)
-    parser.add_argument("--out", type=Path, required=True, help="report output directory")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        required=True,
+        help="report output directory inside the checkout or CI temp directory",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the frozen GUI E2E and write the value-free report."""
     args = _parse_args(argv)
+    out_dir = confined_path(args.out)
+    _owned_report_dir(out_dir)
     started = time.perf_counter()
     report = new_report(args.edition)
     code = 1
@@ -442,7 +471,7 @@ def main(argv: list[str] | None = None) -> int:
     report["exit_code"] = code
     report["timings"]["total_seconds"] = round(time.perf_counter() - started, 2)
     try:
-        atomic_write_report(args.out, report)
+        atomic_write_report(out_dir, report)
     except OSError as exc:
         print(f"FAIL: could not write E2E report ({type(exc).__name__})")
         return 1

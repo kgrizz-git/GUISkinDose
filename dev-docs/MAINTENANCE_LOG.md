@@ -8,6 +8,13 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **Frozen portable GUI E2E output path confinement** (2026-12-26) —
+  `scripts/portable_gui_e2e.py` now passes `--out` through `path_guard.confined_path()`, confines
+  the owned report subdirectory against symlink escapes, and creates the temporary report file
+  exclusively before replacing the target. This addresses the SonarCloud `pythonsecurity:S8707`
+  finding that failed the `main` quality gate after PR #278; the next protected-main SonarCloud
+  scan is the authoritative clearance (the local SonarQube 26.9 server does not ship that rule).
+  `tests/unittests/test_portable_gui_e2e.py` covers outside-root and symlinked-subdir refusals.
 - **Frozen portable GUI E2E** (2026-12-23) — delivered the implementation of
   [PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md): `entry.py --gui-e2e-server PORT`
   with a per-child token/isolated home and file-log opt-out; `loopback_security.py` explicit-token
