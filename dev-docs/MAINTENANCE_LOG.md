@@ -8,6 +8,19 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **Donations, tips, and Store policy/license review** (2026-12-27) — added
+  [DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md) covering GitHub funding links,
+  an optional in-app support link, and Microsoft Store donation/tip options. The metadata license
+  review found no blocker (MIT app; permissive runtime dependencies; `text-unidecode` GPL/Artistic
+  metadata is dev-only; Docutils terms are per-file; CC0 MPFB meshes; Material Symbols notices in
+  all editions and Chromium notices in Full), with a native/frozen artifact audit left as an open
+  Phase 0 action; it also recorded Store policy 10.8.2 requirements plus open questions for a canonical
+  funding URL, Store external-link/consumable-tip acceptance, placement, and payout/tax setup.
+  Linked it from [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) (which now also
+  records that macOS Developer ID signing/notarization is already shipped),
+  [LICENSE_COMPLIANCE.md](LICENSE_COMPLIANCE.md), [RELEASES_AND_DISTRIBUTION.md](RELEASES_AND_DISTRIBUTION.md),
+  [WINDOWS_CODE_SIGNING.md](references/WINDOWS_CODE_SIGNING.md), [index.md](index.md), and
+  [TO_DO.md](TO_DO.md). No funding accounts, `.github/FUNDING.yml`, app UI, or Store add-ons changed.
 - **Frozen portable GUI E2E interim evidence** (2026-12-27) — local macOS arm64 **Full** build from
   `main` (`7fb836a1`, macOS 27.2.1, Python 3.14.7, PyInstaller 6.22.3) passed frozen `--self-check`
   twice (PSD `8.9542`, edition full, bundled browser present), `--gui-check` 7/7, post-resign
