@@ -30,13 +30,17 @@ be archived.
   Active Work / [GEOMETRY_DRIVEN_SUPPORT_TRANSMISSION_PLAN.md](plans/GEOMETRY_DRIVEN_SUPPORT_TRANSMISSION_PLAN.md).
 - [ ] **Portable phantom packs (in progress)** — user library, manifest, and safe zip install:
   [PORTABLE_PHANTOM_PACKS_PLAN.md](plans/PORTABLE_PHANTOM_PACKS_PLAN.md) (acceptance / manual Light smoke remain; Phase 3 download: [PORTABLE_PHASE3_PACK_DOWNLOAD_PLAN.md](plans/PORTABLE_PHASE3_PACK_DOWNLOAD_PLAN.md)).
+- [ ] **Microsoft Store MSIX (planning)** — individual Store developer account registered; evaluate
+  free MSIX Store distribution for Windows Light first and settle the open questions in
+  [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md); Store does not replace GitHub
+  zips or Phase 5 Authenticode.
 - [ ] **Portable desktop app** — Light and Full double-click builds. Phase 1 partial (editions, pywebview floor, Light PNG gate, WebView2 registry pre-check, preview proof, packaging note, Windows edition matrix, PNG timing, Unix pipe-wrapper code, macOS Helpers plus Linux `chromium/` layout, `portable-spike.yml` macOS/Linux jobs, frozen Full `--png-check` on run [42339804464](https://github.com/kgrizz-git/GUISkinDose/actions/runs/42339804464) (2026-11-07), notarized macOS release zips on run [42653026211](https://github.com/kgrizz-git/GUISkinDose/actions/runs/42653026211) (2026-11-09), and unsigned Light Windows/Linux release uploads via `portable-windows-linux-release.yml`):
   [PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md). Store/winget/hospital IT: plan § Future distribution channels. Wrapper and CI build proof: [archive/PORTABLE_BROWSER_WRAPPER_PLAN.md](plans/archive/PORTABLE_BROWSER_WRAPPER_PLAN.md), [archive/PORTABLE_MAC_LINUX_CI_BUILDS_PLAN.md](plans/archive/PORTABLE_MAC_LINUX_CI_BUILDS_PLAN.md). Detail in Active Work.
 
 ## Active Work
 
 - [ ] **Frozen portable GUI E2E (in progress)** — interactive Playwright flow against built Light/Full apps, weekly and on release/tag validation:
-  [PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md); implementation landed, scheduled/release evidence pending.
+  [PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md); implementation landed, Windows/Linux CI E2E and local macOS Full pass recorded; CI macOS arm64 + scheduled/tag/release evidence pending GitHub runner capacity.
 - [ ] **Correction-data modernization roadmap** — umbrella and current-state reference:
   [CORRECTION_DATA_AND_SUPPORT_TRANSMISSION_PLAN.md](plans/CORRECTION_DATA_AND_SUPPORT_TRANSMISSION_PLAN.md).
   Plan 1 (correction safety and tube identity) is archived; the packaging/runtime
