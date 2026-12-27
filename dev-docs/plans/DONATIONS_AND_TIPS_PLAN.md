@@ -32,9 +32,10 @@ from the Store MSIX packaging plan and from release signing.
 
 ## License and policy review (2026-12-27)
 
-**Conclusion: no license blocks donations, in-app support links, or Store MSIX distribution.**
-Policy and accounting requirements apply to how tips are collected, not to permission to accept
-them.
+**Conclusion: no license blocker identified for voluntary support, in-app support links, or Store
+MSIX distribution.** Policy and accounting requirements apply to how tips are collected, not to
+permission to accept them. The metadata audit below covers `dev+gui`; the native/frozen artifact
+audit remains a pre-release action for the actual Store/portable payload.
 
 ### Application and dependency licenses
 
@@ -66,7 +67,7 @@ them.
   application's own license. Keep an audit note of the pinned tool version; no source release or
   donation change is required.
 - **Bundled browser and fonts:** Full bundles ungoogled-chromium/Chromium (BSD-3-Clause plus
-  third-party notices/`CREDITS.html`; Full/MSIX only). The Material Symbols icon font (Apache-2.0)
+  third-party notices/`CREDITS.html`; Full only, including any future Full MSIX). The Material Symbols icon font (Apache-2.0)
   is bundled in the wheel and **every** edition including Light, Full, and MSIX, so its notice and
   license sidecars must ship in Light and Full packages alike. These are redistributable and do not
   restrict donations.
@@ -159,8 +160,9 @@ Primary source: [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-
 
 ### Phase 1 — GitHub funding links
 
-- [ ] If GitHub Sponsors is chosen, enable Sponsorships in repository settings and complete the
-  sponsor/payout profile; otherwise skip this step for an external platform.
+- [ ] Enable the repository's Sponsorships setting so the Sponsor button can display for any
+  funding route (GitHub Sponsors, external platforms, or custom URL); if GitHub Sponsors is
+  chosen, also complete the sponsor/payout profile.
 - [ ] Add `.github/FUNDING.yml` with the chosen platform handle(s)/canonical URL(s).
 - [ ] Add a short "Support the project" section/link in `README.md` and `SUPPORT.md` (optional
   badge if desired); keep the intended-use and fork attribution sections intact.

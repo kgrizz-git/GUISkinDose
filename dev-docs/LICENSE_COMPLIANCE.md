@@ -82,8 +82,9 @@ committed, and it is not folded into `THIRD_PARTY_NOTICES.md`. See
 
 - **Application code is MIT**, which permits free or paid distribution and voluntary donations;
   keep `LICENSE`, upstream copyright, and the fork-is-not-official wording. No relicense is needed.
-- **No dependency blocks donations or Store MSIX distribution.** The locked dev + GUI audit passes
-  (123 packages), but its scope is `dev`+`gui`, not the full `gui-native`+`portable` frozen payload.
+- **No license blocker identified for voluntary support.** The locked dev + GUI audit passes
+  (123 packages), but its scope is `dev`+`gui`, not the full `gui-native`+`portable` frozen payload;
+  a pre-release artifact audit is still required for the actual Store MSIX/frozen build.
   `REVIEW` output is `pillow` (MIT-CMU, permissive) and `text-unidecode` (metadata lists
   GPL-2.0-or-later/UNKNOWN; upstream offers Artistic/GPL terms), which is dev/test-only via
   `pytest-playwright -> python-slugify -> text-unidecode`; not shipped in the frozen app.
@@ -101,7 +102,7 @@ committed, and it is not folded into `THIRD_PARTY_NOTICES.md`. See
 - **Build tool:** PyInstaller is build-only; its GPL-2.0 license carries the bootloader exception
   permitting frozen applications under their own license.
 - **Assets:** Bundled Chromium/ungoogled-chromium (BSD-3 plus third-party notices/`CREDITS.html`)
-  notices are needed in Full packages (including Full MSIX). Material Symbols (Apache-2.0) ships in
+  notices are needed in Full packages only (including any future Full MSIX). Material Symbols (Apache-2.0) ships in
   the wheel and every edition (Light, Full, MSIX), so its notice/license sidecars must ship in
   Light and Full packages alike. Shipped clinical STLs are MPFB/MakeHuman outputs (core assets
   CC0; AGPL/GPL MakeHuman/MPFB source is not shipped); no NC/CC-BY-SA/fun-demo mesh is currently
