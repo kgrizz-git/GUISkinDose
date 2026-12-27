@@ -1,6 +1,6 @@
 # Frozen portable GUI E2E plan
 
-_Status: In progress — implementation landed on branch; scheduled/release CI evidence pending merge._
+_Status: In progress — implementation landed; Windows/Linux CI E2E green and local macOS Full pass recorded; scheduled/tag/release evidence and CI macOS arm64 evidence pending GitHub runner capacity._
 _Created: 2026-12-23._
 _Follows: [TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md](archive/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md) (complete) and [PORTABLE_APP_PLAN.md](PORTABLE_APP_PLAN.md)._
 
@@ -375,6 +375,13 @@ previous step's checks red.
 
 - [ ] Record one green scheduled run, one green tag/dispatch run, and release-artifact
   evidence in `MAINTENANCE_LOG.md` and `RELEASES_AND_DISTRIBUTION.md`.
+  **Progress (2026-12-27):** dispatch run [51917087016](https://github.com/kgrizz-git/GUISkinDose/actions/runs/51917087016)
+  passed the Windows/Linux Light and Full frozen builds and all four Windows/Linux E2E jobs on
+  attempts 1-4; `macos-full` was cancelled before runner assignment (`runner_id: 0`, ~15 min) every
+  time with GitHub hosted macOS arm64 capacity annotations, and `macos-gui-e2e-*` skipped. A local
+  macOS 27.2.1 arm64 **Full** build from `main` (`7fb836a1`) passed frozen self-check, gui-check,
+  post-resign png-check, native launch smoke, and frozen E2E (21 events, all checks green, 2 known
+  hidden-plot messages). Scheduled/tag/release-artifact CI evidence is still pending.
 - [ ] Update/remove the `TO_DO.md` entry and archive this plan with the `index.md` update.
 - [ ] Keep manual smokes listed; this plan does not replace native window/dialog smokes.
 

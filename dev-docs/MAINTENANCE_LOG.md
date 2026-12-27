@@ -8,6 +8,27 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **Frozen portable GUI E2E interim evidence** (2026-12-27) — local macOS arm64 **Full** build from
+  `main` (`7fb836a1`, macOS 27.2.1, Python 3.14.7, PyInstaller 6.22.3) passed frozen `--self-check`
+  twice (PSD `8.9542`, edition full, bundled browser present), `--gui-check` 7/7, post-resign
+  `--png-check` (2 images), native launch smoke, and the frozen Playwright GUI E2E (21 events, all
+  checks green, 2 known hidden-plot `ResizeObserver` messages). CI dispatch run
+  [51917087016](https://github.com/kgrizz-git/GUISkinDose/actions/runs/51917087016) attempts 1-4
+  passed the Windows/Linux Light and Full frozen builds and all four Windows/Linux frozen GUI E2E
+  jobs, but `macos-full` was cancelled before runner assignment (`runner_id: 0`, ~15 min) on every
+  attempt; GitHub annotations reported hosted macOS arm64 capacity constraints
+  (`not acquired by Runner of type hosted`), so `macos-gui-e2e-*` skipped. This is interim evidence
+  only: the scheduled/tag/release CI evidence and plan closeout remain open in
+  [PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md).
+- **Microsoft Store MSIX plan** (2026-12-27) — added
+  [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) after registering an individual
+  Microsoft Store developer account. It records settled Store MSIX facts (free registration,
+  Microsoft re-signing of unsigned MSIX, 25 GB package cap, Partner Center identity, full-trust
+  manifest, MSIX path redirection, Developer CLI/Entra prerequisites) and open questions for a
+  Windows Light-first MSIX spike; linked from [PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md),
+  [RELEASES_AND_DISTRIBUTION.md](RELEASES_AND_DISTRIBUTION.md), [index.md](index.md),
+  [TO_DO.md](TO_DO.md), and [references/WINDOWS_CODE_SIGNING.md](references/WINDOWS_CODE_SIGNING.md).
+  Store MSIX does not replace Phase 5 Authenticode for direct-download Windows zips (Light and Full).
 - **Frozen portable GUI E2E output path confinement** (2026-12-26) —
   `scripts/portable_gui_e2e.py` now passes `--out` through `path_guard.confined_path()`, confines
   the owned report subdirectory against symlink escapes, and creates the temporary report file

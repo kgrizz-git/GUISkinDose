@@ -13,6 +13,7 @@ This page is the map. Detailed how-tos stay in the linked sources of truth.
 | **GitHub Release** (tag + notes + optional assets) | Maintainer-triggered; drives the PyPI workflow when a Release is published | This page § Cutting a release; [FORK_MAINTAINER_GUIDE.md](FORK_MAINTAINER_GUIDE.md) §6 |
 | **Source / editable install** | Developer path; users install from PyPI | [README.md](../README.md), [AGENTS.md](../AGENTS.md) |
 | **Portable GUI executable** (PyInstaller / `nicegui-pack`) | Partially shipped — signed Light/Full **macOS** zips via `portable-macos-release.yml` (e.g. [v1.1.2](https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.1.2)); unsigned **Light Windows/Linux** via draft-then-publish `portable-windows-linux-release.yml` ([v1.2.0](https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.2.0) first); spikes in `portable-spike.yml` | [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md) |
+| **Microsoft Store MSIX** (proposed) | Individual Store developer account registered; Light-first MSIX spike proposed; Microsoft re-signs MSIX after certification | [plans/WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) |
 
 **Non-goals:** a single binary for all OSes; committing built executables to git; wrapping the stack for the JVM (call CLI/API from Java instead — see the portable-exec note).
 
@@ -146,6 +147,12 @@ weekly (Wed 07:23 UTC), `v[0-9]*` tag, and explicit dispatch matrix; none of thi
 pushes. A green release attach depends on the E2E report; a missing macOS pageerror allowance/failure is
 tracked in `TO_DO.md`.
 Public Full Windows waits for Phase 5 signing in [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md).
+
+**Microsoft Store (proposed):** an individual Microsoft Store developer account is registered. Store
+MSIX submission is free and Microsoft re-signs certified MSIX packages, removing the SmartScreen
+warning without a CA certificate; a Windows **Light**-first MSIX spike is proposed in
+[plans/WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md). Store does not replace direct
+GitHub zips, winget, or Phase 5 Authenticode for direct-download Windows zips (Light and Full).
 
 ## Related docs
 
