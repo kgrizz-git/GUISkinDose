@@ -10,6 +10,21 @@ not replace the GitHub Release zips or Phase 5 Authenticode for direct downloads
 install path where IT blocks unsigned direct downloads but allows the Store. The free individual
 developer account and Microsoft re-signing make it especially appealing for Windows releases.
 
+## Related release and monetization status
+
+- **macOS signing is complete** — Developer ID signing, notarization, and stapling shipped via
+  [archive/PORTABLE_MACOS_RELEASE_SIGNING_PLAN.md](archive/PORTABLE_MACOS_RELEASE_SIGNING_PLAN.md)
+  and [PORTABLE_APP_PLAN.md](PORTABLE_APP_PLAN.md) (Phase 0b/1); `.github/workflows/portable-macos-release.yml`
+  signs and notarizes release zips (run [42653026211](https://github.com/kgrizz-git/GUISkinDose/actions/runs/42653026211),
+  2026-11-09). No new macOS signing plan is needed; dispatch the macOS release workflow on future
+  releases when signed zips are wanted (v1.2.0 did not include them). The Mac App Store remains
+  out of scope.
+- **Donations and Store tips** are covered separately in
+  [DONATIONS_AND_TIPS_PLAN.md](DONATIONS_AND_TIPS_PLAN.md): the license review found no blocker, and
+  Store policy 10.8.2 requires a secure third-party purchase API or Microsoft payment request API
+  for pure donations (Store in-product purchase API when digital goods/services are returned),
+  with Partner Center disclosure for third-party purchase APIs. Keep the Store listing free.
+
 ## Goal
 
 Publish a free, full-trust Windows desktop app as an **MSIX** package in the Microsoft Store, starting
@@ -80,6 +95,12 @@ with **Light**:
   121+ native pre-check runs in **every edition** that relies on Evergreen, including Full until
   Phase 4 bundles a Fixed Version runtime.
   Source: [Evergreen vs Fixed Version](https://learn.microsoft.com/en-us/Microsoft-Edge/webview2/concepts/evergreen-vs-fixed-version).
+- **Voluntary donations/tips (Store policy 10.8.2):** pure donations must use the Microsoft payment
+  request API or a secure third-party purchase API (not a reward); if users receive digital goods
+  or services in return, use the Microsoft Store in-product purchase API. Third-party purchase API
+  use must be disclosed in Partner Center; after install users may be directed to a browser to
+  complete transactions. See [DONATIONS_AND_TIPS_PLAN.md](DONATIONS_AND_TIPS_PLAN.md) for the open
+  Store-link/consumable-tip questions.
 
 ## Open questions
 

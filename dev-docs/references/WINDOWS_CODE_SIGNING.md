@@ -69,6 +69,14 @@ confirmed on a primary source.
   https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist,
   https://learn.microsoft.com/en-us/windows/apps/publish/store-policies, and
   https://learn.microsoft.com/en-us/windows/apps/publish/fix-submission-failures.
+- **Store policy 10.8.2 (re-verified 2026-12-27):** pure voluntary donations must use the Microsoft
+  payment request API or a secure third-party purchase API; if users receive digital goods or services
+  in return, use the Microsoft Store in-product purchase API instead. Third-party purchase API
+  requirements include provider identification/authentication/confirmation, PCI DSS where applicable,
+  browser redirection after install allowed for registration/transactions, and disclosure in Partner
+  Center. Individual accounts cannot require financial information for primary functionality
+  (10.8.3). Source: https://learn.microsoft.com/en-us/windows/apps/publish/store-policies. Donation/
+  tip design is tracked in [../plans/DONATIONS_AND_TIPS_PLAN.md](../plans/DONATIONS_AND_TIPS_PLAN.md).
 - **Store policy 10.2.1 (re-verified 2026-12-27):** products that browse the web must use Chromium or Gecko and be updated
   within two major versions of those engines; current Store policy also requires accurate metadata/limitations and legally
   required warnings/disclaimers. Applicability to GUISkinDose's embedded offline report renderer (not a browser product) is

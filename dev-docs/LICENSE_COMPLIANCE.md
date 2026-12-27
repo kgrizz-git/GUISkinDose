@@ -78,6 +78,27 @@ binary's `chrome://credits` by `packaging/portable/dump_chromium_credits.py`. Th
 committed, and it is not folded into `THIRD_PARTY_NOTICES.md`. See
 [`references/PORTABLE_CHROMIUM_ARTIFACT.md`](references/PORTABLE_CHROMIUM_ARTIFACT.md).
 
+## Monetization, donations, and Store distribution (reviewed 2026-12-27)
+
+- **Application code is MIT**, which permits free or paid distribution and voluntary donations;
+  keep `LICENSE`, upstream copyright, and the fork-is-not-official wording. No relicense is needed.
+- **No dependency blocks donations or Store MSIX distribution.** The locked dev + GUI audit passes
+  (123 packages). `REVIEW` output is `pillow` (MIT-CMU, permissive) and `text-unidecode` (metadata
+  lists GPL-2.0-or-later/UNKNOWN, but it is dev/test-only via
+  `pytest-playwright -> python-slugify -> text-unidecode`; not shipped in the frozen app).
+  `docutils` is dual-listed BSD-3-Clause/GPL-2.0-or-later; use BSD-3 (keep its notices entry).
+  Runtime/GUI dependencies are MIT/BSD/Apache/PSF/ISC/MPL with no strong copyleft dependency.
+- **Build tool:** PyInstaller is build-only; its GPL-2.0 license carries the bootloader exception
+  permitting frozen applications under their own license.
+- **Assets:** Bundled Chromium/ungoogled-chromium (BSD-3 plus third-party notices) and Material
+  Symbols (Apache-2.0) notices must ship in Full packages. Shipped clinical STLs are MPFB/MakeHuman
+  outputs (core assets CC0; AGPL/GPL MakeHuman/MPFB source is not shipped); no NC/CC-BY-SA demo mesh
+  is shipped. Example DICOMs are synthetic/public upstream fixtures.
+- **Caveat:** a future direct-download Full build that bundles the Fixed Version WebView2 runtime
+  still needs its redistribution terms recorded (PORTABLE_APP_PLAN Phase 4); Store Light uses the
+  installed Evergreen runtime instead. Policy/tax questions for tips are tracked in
+  [plans/DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md).
+
 ## Commands
 
 ```bash
