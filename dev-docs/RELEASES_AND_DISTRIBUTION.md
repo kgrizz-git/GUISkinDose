@@ -152,7 +152,7 @@ Public Full Windows waits for Phase 5 signing in [plans/PORTABLE_APP_PLAN.md](pl
 MSIX submission is free and Microsoft re-signs certified MSIX packages, removing the SmartScreen
 warning without a CA certificate; a Windows **Light**-first MSIX spike is proposed in
 [plans/WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md). Store does not replace direct
-GitHub zips, winget, or Phase 5 Authenticode for Full Windows.
+GitHub zips, winget, or Phase 5 Authenticode for direct-download Windows zips (Light and Full).
 
 ## Related docs
 

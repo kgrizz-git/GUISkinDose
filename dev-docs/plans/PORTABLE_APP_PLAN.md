@@ -398,7 +398,7 @@ Hospital and enterprise desktops often block software that is **unsigned**, **un
 
 ## Future distribution channels (post-v1)
 
-These are **not** scheduled phases in this plan. They are documented so maintainers can choose a follow-on initiative if hospital IT or SmartScreen block direct zips. Canonical research (prices, MSIX, winget, Store rules) lives in **[../references/WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md)** (last researched 2026-11-07; re-verify before acting). High-level map:
+These are **not** scheduled phases in this plan. They are documented so maintainers can choose a follow-on initiative if hospital IT or SmartScreen block direct zips. Canonical research (prices, MSIX, winget, Store rules) lives in **[../references/WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md)** (last researched 2026-11-07; Store MSIX submission/limits/policy re-verified 2026-12-27; re-verify before acting). High-level map:
 
 | Channel | Fits frozen PyInstaller onedir? | Signing / cost (summary) | IT / SmartScreen notes |
 |---------|--------------------------------|---------------------------|-------------------------|

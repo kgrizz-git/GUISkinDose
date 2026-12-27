@@ -23,7 +23,8 @@ with **Light**:
 
 ## Non-goals
 
-- Replacing direct-download zips, winget, or Phase 5 Authenticode for Full Windows.
+- Replacing direct-download zips, winget, or Phase 5 Authenticode for direct-download Windows zips
+  (Light and Full).
 - Mac App Store distribution (separate sandbox/policy problem).
 - Bypassing AppLocker, WDAC, Store GPO, or hospital IT policy.
 - Bundling a Store-only fork of the GUI or changing clinical behavior.
@@ -42,8 +43,10 @@ with **Light**:
   (WACK) before submitting. Source: same Microsoft Learn package-requirements page.
 - **Package identity:** `Identity/@Name`, `Identity/@Publisher`, and `PublisherDisplayName` come from
   the name reserved in Partner Center; the fourth version field must be `0` (for example `1.2.0.0`).
-  A local sideload needs Developer Mode or a test certificate matching the manifest publisher; a
-  Store submission can be unsigned.
+  A local sideload requires a package signed by a certificate the machine trusts whose subject matches
+  `Identity/@Publisher` (for example a test certificate installed in `TrustedPeople`); Developer Mode
+  enables sideloading/loose layouts but does not by itself bypass trust. A Store submission can be
+  unsigned.
 - **Full-trust desktop manifest:** use `Windows.FullTrustApplication` with `rescap:runFullTrust`, or
   the packaged classic app equivalent (`uap10:RuntimeBehavior="packagedClassicApp"`,
   `uap10:TrustLevel="mediumIL"`), targeting `Windows.Desktop`, with required logos and visual
@@ -53,19 +56,29 @@ with **Light**:
   per-user, per-package location (`%LOCALAPPDATA%\Packages\<PackageFamilyName>\LocalCache\...`);
   writes next to the executable fail. The app already writes nothing next to its executable, but the
   exact redirection behavior still needs a Windows spike.
-- **Submission path:** reserve the app name and create the first submission (including age-rating
-  questionnaire) in Partner Center manually. After that, the Microsoft Store submission API or
-  Microsoft Store Developer CLI can automate later submissions with Microsoft Entra ID
-  authentication. Sources:
-  [Store submission API](https://learn.microsoft.com/en-us/windows/apps/publish/store-submission-api),
+- **Submission path and automation:** reserve the app name and create the first submission
+  (including the age-rating questionnaire) manually in Partner Center; automated MSIX updates use
+  the **Microsoft Store Developer CLI** (`msstore`), which calls Partner Center APIs. The CLI needs a
+  Microsoft Entra ID tenant associated with the Partner Center account and a first published listing;
+  individual accounts sign in with a personal Microsoft account by default, so Entra association is
+  an extra account action. The older Store submission API is the MSI/EXE route, not the MSIX route.
+  Sources:
+  [Microsoft Store Developer CLI (MSIX)](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/overview),
   [create an app submission for MSIX](https://learn.microsoft.com/en-us/windows/uwp/publish/app-submissions).
-- **Listing basics:** accurate app name/description/category, Store logo, at least one screenshot,
-  privacy policy URL (strongly recommended even for local-only processing), age rating, and
-  accurate limitations/legal disclaimers. Sources: [Store readiness checklist](https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist),
-  [Store policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies).
+- **Listing basics:** accurate app name/description/category, Store logo/PNG logo assets, at least
+  one screenshot, age rating, accurate limitations/legal disclaimers, and a **required privacy
+  policy URL** (Win32/packaged desktop apps need one even when the app processes data locally and
+  collects nothing). Sources:
+  [Store readiness checklist](https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist),
+  [Store policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) (policy
+  10.5.1), [fix submission failures](https://learn.microsoft.com/en-us/windows/apps/publish/fix-submission-failures).
+- **Submission automation in this plan:** manual first listing/flight in Partner Center is the
+  starting path; automate packaging in CI, and add Microsoft Store Developer CLI updates only after
+  the first publication and Entra tenant association.
 - **WebView2 on Store targets:** Evergreen WebView2 is preinstalled on Windows 11 and delivered to
   eligible Windows 10 devices; Microsoft recommends Evergreen for most apps. The existing WebView2
-  121+ pre-check remains required for Light on machines where the runtime is missing or too old.
+  121+ native pre-check runs in **every edition** that relies on Evergreen, including Full until
+  Phase 4 bundles a Fixed Version runtime.
   Source: [Evergreen vs Fixed Version](https://learn.microsoft.com/en-us/Microsoft-Edge/webview2/concepts/evergreen-vs-fixed-version).
 
 ## Open questions
@@ -81,8 +94,7 @@ with **Light**:
 | 7 | Does the bundled Chromium child process inherit MSIX package identity/redirection well enough for Full PNG export? | **Open — only if Full goes to Store** | Run Full `--png-check` inside the packaged app once Full evaluation starts. |
 | 8 | Which `TargetDeviceFamily` / `MinVersion` matches our supported Windows floor and the WebView2 121+ floor? | **Open — decide in Phase 1** | Pick a concrete minimum (current candidate: Windows 10 1903/19041 or later) and test on a matching clean VM; keep `MaxVersionTested` current. |
 | 9 | Does Store review object to a research/QA dose-estimation tool as a medical/health app? | **Partially settled — no blanket ban found** | Keep listing copy non-clinical, state research/QA/educational intended use and "not FDA-cleared / not a medical device", include limitations and disclaimers, and get an early flight review; re-check current Store policy before submission. |
-| 10 | Do we need PNG logo assets (44/50/150/300 px and Store logos) generated from the committed SVG icon? | **Open — Phase 1 implementation** | Generate required PNG assets from `gui/static/guiskindose_icon.svg` (or its AppKit-rendered master) in a packaging script; verify dimensions with WACK. |
-| 11 | Is Store submission automation part of the first release? | **Settled path: manual first, API later** | Do the first listing/flight manually in Partner Center; automate packaging in CI, and add submission API/CLI only after the first accepted submission proves the package/listing. |
+| 10 | What PNG logo/asset set and generation pipeline satisfy MSIX manifest and Store listing requirements? PNG assets are required; generation from the committed SVG is open. | **Open — Phase 1 implementation** | Generate required PNG assets (manifest logos plus Store logos/screenshots) from `src/guiskindose/gui/static/guiskindose_icon.svg` at packaging time under `tmp/`; verify dimensions with WACK. Do not commit new images without hash-pinned entries in `dev-docs/approved_asset_inventory.json`. |
 
 ## Phases
 
@@ -92,8 +104,9 @@ with **Light**:
   name (e.g. "GUISkinDose").
 - [ ] Record the Store identity values (`Identity Name`, `Publisher`, `PublisherDisplayName`) in
   repository/CI variables, never hard-coded in the manifest source.
-- [ ] Decide the Store listing audience and markets; prepare a privacy policy URL/statement that
-  describes local-only processing and no exam-data upload.
+- [ ] Decide the Store listing audience and markets; provide the **required** privacy policy URL
+  (Win32/packaged desktop apps need one even when processing is local-only) describing local-only
+  processing and no exam-data upload.
 - [ ] Draft listing copy: research/QA intended use, no clinical/diagnostic claims, not FDA-cleared,
   known limits (phantom coverage, dose-model assumptions, no PHI upload). Re-check Store policies at
   submission time.
@@ -102,10 +115,11 @@ with **Light**:
 
 - [ ] Build a full-trust MSIX from the existing Windows Light PyInstaller onedir with the Windows
   SDK's `makeappx` (no app-code changes unless the spike proves one is required).
-- [ ] Add a manifest template and packaging script under `packaging/` (with PNG logo assets),
-  producing `.msix` and optionally `.msixupload` for Partner Center; keep output under `tmp/`.
-- [ ] Validate with WACK, install on a clean Windows 10/11 VM (sideload via test certificate or
-  Developer Mode), and confirm no UAC/admin prompt.
+- [ ] Add a manifest template and packaging script under `packaging/` (generating PNG logo assets
+  from the committed SVG at build time), producing `.msix` and optionally `.msixupload` for Partner
+  Center; keep output under `tmp/`.
+- [ ] Validate with WACK, install on a clean Windows 10/11 VM (sideload via a trusted test
+  certificate whose subject matches `Identity/@Publisher`), and confirm no UAC/admin prompt.
 - [ ] Run the app journey: first-run onboarding, load bundled example, calculate, Results view,
   HTML/JSON/CSV export; run frozen `--self-check`, `--gui-check`, native launch smoke, and the
   frozen Playwright GUI E2E against the packaged executable if the entry path allows it.
@@ -131,7 +145,7 @@ with **Light**:
   listing/version mapping, and known limitations; update [TO_DO.md](../TO_DO.md) and
   [PORTABLE_APP_PLAN.md](PORTABLE_APP_PLAN.md) links when the channel ships.
 - [ ] Keep direct-download Phase 5 (SignPath Foundation / Artifact Signing) as the separate path for
-  GitHub zips and Full Windows; do not weaken or delete it.
+  GitHub zips (Light and Full); do not weaken or delete it.
 
 ## Acceptance criteria for first Store release
 

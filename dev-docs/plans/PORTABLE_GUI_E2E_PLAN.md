@@ -379,7 +379,7 @@ previous step's checks red.
   passed the Windows/Linux Light and Full frozen builds and all four Windows/Linux E2E jobs on
   attempts 1-4; `macos-full` was cancelled before runner assignment (`runner_id: 0`, ~15 min) every
   time with GitHub hosted macOS arm64 capacity annotations, and `macos-gui-e2e-*` skipped. A local
-  macOS 27.2 arm64 **Full** build from `main` (`7fb836a1`) passed frozen self-check, gui-check,
+  macOS 27.2.1 arm64 **Full** build from `main` (`7fb836a1`) passed frozen self-check, gui-check,
   post-resign png-check, native launch smoke, and frozen E2E (21 events, all checks green, 2 known
   hidden-plot messages). Scheduled/tag/release-artifact CI evidence is still pending.
 - [ ] Update/remove the `TO_DO.md` entry and archive this plan with the `index.md` update.

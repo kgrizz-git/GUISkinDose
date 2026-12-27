@@ -33,7 +33,7 @@ be archived.
 - [ ] **Microsoft Store MSIX (planning)** — individual Store developer account registered; evaluate
   free MSIX Store distribution for Windows Light first and settle the open questions in
   [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md); Store does not replace GitHub
-  zips or Phase 5 Authenticode.
+  zips or Phase 5 Authenticode for direct-download Windows zips (Light and Full).
 - [ ] **Portable desktop app** — Light and Full double-click builds. Phase 1 partial (editions, pywebview floor, Light PNG gate, WebView2 registry pre-check, preview proof, packaging note, Windows edition matrix, PNG timing, Unix pipe-wrapper code, macOS Helpers plus Linux `chromium/` layout, `portable-spike.yml` macOS/Linux jobs, frozen Full `--png-check` on run [42339804464](https://github.com/kgrizz-git/GUISkinDose/actions/runs/42339804464) (2026-11-07), notarized macOS release zips on run [42653026211](https://github.com/kgrizz-git/GUISkinDose/actions/runs/42653026211) (2026-11-09), and unsigned Light Windows/Linux release uploads via `portable-windows-linux-release.yml`):
   [PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md). Store/winget/hospital IT: plan § Future distribution channels. Wrapper and CI build proof: [archive/PORTABLE_BROWSER_WRAPPER_PLAN.md](plans/archive/PORTABLE_BROWSER_WRAPPER_PLAN.md), [archive/PORTABLE_MAC_LINUX_CI_BUILDS_PLAN.md](plans/archive/PORTABLE_MAC_LINUX_CI_BUILDS_PLAN.md). Detail in Active Work.
 

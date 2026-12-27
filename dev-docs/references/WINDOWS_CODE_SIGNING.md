@@ -56,19 +56,24 @@ confirmed on a primary source.
 - **Re-verified 2026-12-27:** Store MSIX/AppX package limits are 25 GB per `.msix`/`.appx` or `.msixbundle`/`.appxbundle`;
   SHA-256 block-map hashes; the Windows App Certification Kit (WACK) is recommended before submission. Source:
   https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements.
-- **Re-verified 2026-12-27:** the Store submission API needs an existing app (reserve the name in Partner Center) and a first
-  Partner Center submission, including the age-rating questionnaire, before API automation works; it authenticates with
-  Microsoft Entra ID. Source: https://learn.microsoft.com/en-us/windows/apps/publish/store-submission-api.
-- **Listing prerequisites (re-verified 2026-12-27):** accurate name/description/category, Store logo, at least one
-  screenshot, privacy policy URL, age rating, and accurate limitations/legal disclaimers. Sources:
-  https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist and
-  https://learn.microsoft.com/en-us/windows/uwp/publish/app-submissions.
+- **Re-verified 2026-12-27:** MSIX Store updates are automated with the **Microsoft Store Developer CLI** (`msstore`), which
+  calls Partner Center APIs. It requires a Microsoft Entra ID tenant associated with the Partner Center account and a first
+  published listing; reserve the name and complete the first Partner Center submission/publication (including the age-rating
+  questionnaire) manually first. Individual accounts sign in with a personal Microsoft account by default, so Entra tenant
+  association is an extra account action. The older Store submission API link covers the MSI/EXE route, not MSIX. Sources:
+  https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/overview and
+  https://learn.microsoft.com/en-us/windows/apps/publish/prepare-developer-account.
+- **Listing prerequisites (re-verified 2026-12-27):** accurate name/description/category, Store logo/PNG logo assets, at
+  least one screenshot, age rating, accurate limitations/legal disclaimers, and a **privacy policy URL that is required for
+  Win32/packaged desktop apps even when they collect no personal data** (policy 10.5.1). Sources:
+  https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist,
+  https://learn.microsoft.com/en-us/windows/apps/publish/store-policies, and
+  https://learn.microsoft.com/en-us/windows/apps/publish/fix-submission-failures.
 - **Store policy 10.2.1 (re-verified 2026-12-27):** products that browse the web must use Chromium or Gecko and be updated
   within two major versions of those engines; current Store policy also requires accurate metadata/limitations and legally
   required warnings/disclaimers. Applicability to GUISkinDose's embedded offline report renderer (not a browser product) is
-  unresolved and is tracked in [../plans/WINDOWS_STORE_MSIX_PLAN.md](../plans/WINDOWS_STORE_MSIX_PLAN.md). Sources:
-  https://learn.microsoft.com/en-us/windows/apps/publish/store-policies and
-  https://learn.microsoft.com/en-us/windows/apps/publish/store-policy-archive/store-policy-7-19.
+  unresolved and is tracked in [../plans/WINDOWS_STORE_MSIX_PLAN.md](../plans/WINDOWS_STORE_MSIX_PLAN.md). Source:
+  https://learn.microsoft.com/en-us/windows/apps/publish/store-policies.
 
 ### 5. Other CAs
 - Certum Open Source: from EUR 69, card + reader set, issued to a natural person with "Open Source Developer" prefix. Cloud (SimplySign) option not shown on that page (UNVERIFIED). Source: https://shop.certum.eu/open-source-code-signing.html (2026-11-07). A physical card does not fit GitHub-hosted runners.
@@ -130,7 +135,7 @@ Short answer: mostly yes for the community `winget` source, with caveats. winget
 
 - A full-trust desktop app declares `uap10:RuntimeBehavior="packagedClassicApp"` or `"win32App"` and `uap10:TrustLevel="mediumIL"`. The older equivalent is `EntryPoint="Windows.FullTrustApplication"` with the `rescap:Capability Name="runFullTrust"`. Source: https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes and https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/how-to-create-a-package-manifest-manually.
 - The manifest needs `Identity` (Name, Publisher, Version, ProcessorArchitecture), `Properties` (DisplayName, PublisherDisplayName, Logo), `TargetDeviceFamily Name="Windows.Desktop"` with MinVersion and MaxVersionTested, and `uap:VisualElements` with Square150x150Logo and Square44x44Logo. Source: https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/how-to-create-a-package-manifest-manually.
-- The `Identity/@Publisher` string must exactly match the subject of the signing certificate. Source: https://learn.microsoft.com/en-us/windows/win32/appxpkg/how-to-sign-a-package-using-signtool.
+- For a sideloaded or self-signed package, `Identity/@Publisher` must exactly match the subject of the signing certificate; for a Store MSIX, identity values (`Name`, `Publisher`, `PublisherDisplayName`) instead come from the name reserved in Partner Center. Source: https://learn.microsoft.com/en-us/windows/win32/appxpkg/how-to-sign-a-package-using-signtool and https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements.
 - For Windows 10/11 Store packages, the fourth version field must be 0. Source: https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements.
 - The build is `makeappx pack /d <dir> /p app.msix` and then `signtool sign /fd SHA256 /f cert.pfx app.msix` for sideloading/local testing. For Store submission, an unsigned `.msix`/`.msixupload` is accepted and Microsoft re-signs it after certification. Source: https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool, the signtool page above, and the Store package requirements page (re-verified 2026-12-27).
 - The GitHub `windows-2025` image ships Windows SDK 10.0.26100.0, which contains makeappx and signtool. Source: https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md.

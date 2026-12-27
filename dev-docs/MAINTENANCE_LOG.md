@@ -24,10 +24,11 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
   [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) after registering an individual
   Microsoft Store developer account. It records settled Store MSIX facts (free registration,
   Microsoft re-signing of unsigned MSIX, 25 GB package cap, Partner Center identity, full-trust
-  manifest, MSIX path redirection, submission API prerequisites) and open questions for a Windows
-  Light-first MSIX spike; linked from [PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md),
-  [RELEASES_AND_DISTRIBUTION.md](RELEASES_AND_DISTRIBUTION.md), [index.md](index.md), and
-  [TO_DO.md](TO_DO.md). Store MSIX does not replace Phase 5 Authenticode for direct downloads.
+  manifest, MSIX path redirection, Developer CLI/Entra prerequisites) and open questions for a
+  Windows Light-first MSIX spike; linked from [PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md),
+  [RELEASES_AND_DISTRIBUTION.md](RELEASES_AND_DISTRIBUTION.md), [index.md](index.md),
+  [TO_DO.md](TO_DO.md), and [references/WINDOWS_CODE_SIGNING.md](references/WINDOWS_CODE_SIGNING.md).
+  Store MSIX does not replace Phase 5 Authenticode for direct-download Windows zips (Light and Full).
 - **Frozen portable GUI E2E output path confinement** (2026-12-26) —
   `scripts/portable_gui_e2e.py` now passes `--out` through `path_guard.confined_path()`, confines
   the owned report subdirectory against symlink escapes, and creates the temporary report file
