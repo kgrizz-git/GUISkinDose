@@ -157,8 +157,9 @@ GitHub zips, winget, or Phase 5 Authenticode for direct-download Windows zips (L
 
 **Donations and tips (proposed):** a separate plan covers GitHub funding links, an optional
 in-app support link, and Store tip/donation options. The 2026-12-27 license review found no
-blocker (MIT app; permissive runtime dependencies; CC0 MPFB meshes; Chromium/font notices intact);
-Store policy 10.8.2 adds payment-provider/disclosure requirements for tips. See
+blocker (MIT app; permissive runtime dependencies; CC0 MPFB meshes; Material Symbols notices in
+all editions and Chromium notices in Full); Store policy 10.8.2 adds payment-provider/disclosure
+requirements for tips. See
 [plans/DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md).
 
 ## Related docs

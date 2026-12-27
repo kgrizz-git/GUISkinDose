@@ -11,9 +11,10 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 - **Donations, tips, and Store policy/license review** (2026-12-27) — added
   [DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md) covering GitHub funding links,
   an optional in-app support link, and Microsoft Store donation/tip options. The license review
-  found no blocker (MIT app; permissive runtime dependencies; `text-unidecode` GPL metadata is
-  dev-only; `docutils` dual-license BSD option; CC0 MPFB meshes; bundled Chromium/font notices
-  intact) and recorded Store policy 10.8.2 requirements plus open questions for a canonical
+  found no blocker (MIT app; permissive runtime dependencies; `text-unidecode` GPL/Artistic
+  metadata is dev-only; Docutils terms are per-file; CC0 MPFB meshes; Material Symbols notices in
+  all editions and Chromium notices in Full) and recorded Store policy 10.8.2 requirements plus
+  open questions for a canonical
   funding URL, Store external-link/consumable-tip acceptance, placement, and payout/tax setup.
   Linked it from [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) (which now also
   records that macOS Developer ID signing/notarization is already shipped),

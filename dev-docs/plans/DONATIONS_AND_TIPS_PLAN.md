@@ -41,26 +41,41 @@ them.
 - **Project code:** MIT (`LICENSE`), which explicitly permits use, modification, and distribution,
   including selling copies; voluntary donations are not restricted. Keep `LICENSE` and the
   upstream copyright/attribution in distributions and repository docs. No relicense is needed.
-- **Python inventory:** `uv run --extra dev --extra gui --locked python scripts/check_licenses.py`
-  passes (123 packages inventoried). `REVIEW` output is `pillow` (MIT-CMU, permissive) and
-  `text-unidecode` (metadata includes GPL-2.0-or-later/UNKNOWN, but it is **dev/test-only**:
-  `pytest-playwright` -> `python-slugify` -> `text-unidecode`; not shipped in the frozen app).
-  Runtime/GUI dependencies are MIT/BSD/Apache/PSF/ISC/MPL; no strong copyleft runtime dependency.
-  `docutils` is dual-listed BSD-3-Clause/GPL-2.0-or-later; use the BSD-3 option and keep the
-  notices entry. `LICENSE_COMPLIANCE.md` is the policy source of truth.
+- **Python metadata inventory (scoped):** `uv run --extra dev --extra gui --locked python
+  scripts/check_licenses.py` passes (123 packages inventoried), but that command covers the
+  `dev`+`gui` resolution, **not** the full `gui-native`+`portable` frozen payload. `REVIEW` output
+  is `pillow` (MIT-CMU, permissive) and `text-unidecode` (metadata lists GPL-2.0-or-later/UNKNOWN;
+  upstream offers Artistic/GPL terms). `text-unidecode` is **dev/test-only**:
+  `pytest-playwright` -> `python-slugify` -> `text-unidecode`; not shipped in the frozen app.
+  Runtime/GUI tags include MIT/BSD/Apache/PSF/ISC/MPL/0BSD/Zlib/CC0-1.0/AFL-2.1; no strong
+  copyleft runtime dependency. Metadata `UNKNOWN` fragments on packages such as `kaleido`/
+  `logistro` need artifact-level review rather than being treated as unknown licenses.
+- **Docutils:** metadata lists BSD-3-Clause and GPL-2.0-or-later, but upstream assigns terms per
+  file (see Docutils `COPYING`); do not claim a single-license election for the whole package.
+  The repository treats Docutils as a docs-extra dependency (`pyproject.toml`), while NiceGUI lists
+  it as a dependency; determine whether it actually lands in the frozen artifact and, if so, ship
+  its upstream `COPYING`/notices. `LICENSE_COMPLIANCE.md` is the policy source of truth.
+- **Native/frozen payload obligations (to audit before Store/portable release):** `gui-native`
+  adds pywebview (BSD-3) and platform runtime pieces (pythonnet/clr-loader on Windows, PyObjC
+  packages on macOS); expand/run the audit against actual frozen contents, not just `dev+gui`.
+  MPL-2.0 components in the executable payload (for example `certifi`, `bidict`) require source
+  availability under MPL §3.2 when distributed in executable form; include source links or a
+  written offer in the notices/distribution alongside their license text.
 - **Build tool:** PyInstaller is build-only (not a runtime dependency); its GPL-2.0 license carries
   the PyInstaller bootloader exception that permits distributing frozen applications under the
   application's own license. Keep an audit note of the pinned tool version; no source release or
   donation change is required.
 - **Bundled browser and fonts:** Full bundles ungoogled-chromium/Chromium (BSD-3-Clause plus
-  third-party notices) and the Material Symbols font (Apache-2.0). Their notice/license files must
-  ship in Full packages (including MSIX); Light bundles neither. These are redistributable and do
-  not restrict donations.
+  third-party notices/`CREDITS.html`; Full/MSIX only). The Material Symbols icon font (Apache-2.0)
+  is bundled in the wheel and **every** edition including Light, Full, and MSIX, so its notice and
+  license sidecars must ship in Light and Full packages alike. These are redistributable and do not
+  restrict donations.
 - **Phantom meshes:** shipped clinical STLs are MPFB/MakeHuman parametric outputs; MakeHuman/MPFB
   core assets are CC0 and the AGPL/GPL MakeHuman/MPFB source code is not shipped. The approved
   asset inventory's `phantom_data/` entries are MPFB-derived, and the plan policy forbids shipping
-  NC meshes; no CC-BY-SA demo mesh is shipped. Keep the approved-asset hash process for any future
-  mesh.
+  NC meshes; no NC/CC-BY-SA/fun-demo mesh is currently shipped (historical CC-BY provenance stays
+  documented in `references/fun_phantom_provenance.md`; if a demo mesh is ever reintroduced, keep
+  its NOTICE sidecars). Keep the approved-asset hash process for any future mesh.
 - **Example data:** bundled DICOM/tabular examples are synthetic or public upstream PySkinDose test
   fixtures with approved-inventory hashes; no license blocker.
 - **WebView2 caveat (direct-download Full):** Store Light uses the installed Evergreen WebView2
@@ -68,27 +83,34 @@ them.
   direct-download Full build still requires recording Microsoft's redistribution terms (Phase 4 of
   `PORTABLE_APP_PLAN.md`); it is not a donation or Store Light blocker.
 
-Full details and commands remain in [../LICENSE_COMPLIANCE.md](../LICENSE_COMPLIANCE.md); this is
+Full details and commands remain in [LICENSE_COMPLIANCE.md](../LICENSE_COMPLIANCE.md); this is
 not legal advice.
 
 ### Microsoft Store policy (current policies version 7.20, effective 2026-10-22)
+
+Primary source: [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
+(§10.8 Financial Transactions; re-verify at submission time).
 
 - **10.8.2 voluntary donations:** pure voluntary donations (no digital goods or services in return)
   must use the **Microsoft payment request API or a secure third-party purchase API**. If the user
   receives digital goods or services in return (for example, additional features or ad removal),
   the **Microsoft Store in-product purchase API** must be used instead. For third-party APIs:
   identify the commerce provider, authenticate the user and obtain confirmation at the transaction;
-  remember/authenticate options; PCI DSS if card data is collected; after installation, users may
-  be directed to a browser to complete registration/transactions; and **note the use of the secure
-  third-party purchase API in Partner Center during submission**.
+  if the product offers persistent authentication, users must be able to require authentication on
+  every transaction or turn off in-product transactions; PCI DSS applies when the third-party
+  processor collects card data; after installation, users may be directed to a browser to complete
+  registration/transactions; and **note the use of the secure third-party purchase API in Partner
+  Center during submission**. A hosted donation URL (for example GitHub Sponsors) still needs
+  confirmation that its payment flow qualifies; do not assume the link alone satisfies the rule.
 - **10.8.1/10.8.3:** non-game PC products may use a secure third-party purchase API or Store
   in-product purchase API for digital items/services; individual accounts cannot require financial
   information for primary functionality, so donations must never gate core use or setup.
 - **Store "tip" products:** Store consumable add-ons exist, but whether a no-reward "tip jar"
   consumable satisfies 10.8.2's payment-request/third-party-API wording (versus the digital-goods
   Store-IAP rule) is an open question to confirm with Store review/Partner Center before building
-  it. A Store tip product also needs Partner Center add-on setup, payout/tax profile, and a
-  packaged-app Store API integration.
+  it. Treat it as an exception requiring explicit confirmation, not the default plan. A Store tip
+  product also needs Partner Center add-on setup, payout/tax profile, and a packaged-app Store API
+  integration.
 - **Store listing disclosures:** update privacy policy/listing if a Store build includes a donation
   link or third-party payment provider; keep the listing free and non-clinical.
 
@@ -102,6 +124,7 @@ not legal advice.
 - GitHub Sponsors is an optional primary route; it requires setting up a sponsor profile and
   payout/tax details. A custom/Ko-fi/Buy-Me-a-Coffee URL can be added if the maintainer prefers; use
   one canonical HTTPS URL in the app and docs so there are no dead/placeholder links.
+- GitHub funding links can ship independently while Store questions remain open.
 
 ## Open questions
 
@@ -121,8 +144,14 @@ not legal advice.
 
 - [ ] Choose the funding platform(s), create the account, complete payout/tax setup, and record the
   canonical HTTPS URL outside source (or in a documented config constant once chosen).
+- [ ] Extend the license audit to the `gui-native` + `portable`/frozen payload and record native
+  obligations (pywebview, pythonnet/clr-loader, PyObjC where applicable), MPL §3.2 source
+  availability (for example `certifi`, `bidict`), and whether Docutils/text-unidecode reach the
+  frozen artifact. Confirm Material Symbols notices ship in Light/MSIX too.
 - [ ] Confirm Store path with Partner Center/Store review: external-browser link under 10.8.2
-  (including provider disclosure) and whether a Store consumable tip is accepted for pure donations.
+  (provider identification/auth/confirmation, persistent-auth opt-out, PCI DSS where card data is
+  collected, post-install browser redirect, Partner Center disclosure) and whether a reward-free
+  Store consumable tip is accepted as an explicit exception.
 - [ ] Prepare/update the privacy policy URL wording: no analytics, donation happens only after an
   explicit external click, no study data shared, provider handles payment.
 - [ ] Decide Store build flag default and release note wording ("optional support link; the app
@@ -130,10 +159,13 @@ not legal advice.
 
 ### Phase 1 — GitHub funding links
 
+- [ ] If GitHub Sponsors is chosen, enable Sponsorships in repository settings and complete the
+  sponsor/payout profile; otherwise skip this step for an external platform.
 - [ ] Add `.github/FUNDING.yml` with the chosen platform handle(s)/canonical URL(s).
 - [ ] Add a short "Support the project" section/link in `README.md` and `SUPPORT.md` (optional
   badge if desired); keep the intended-use and fork attribution sections intact.
-- [ ] Verify the Sponsor button and README/SUPPORT links render and resolve; no placeholder links.
+- [ ] Verify the Sponsor button from the default branch and confirm README/SUPPORT links render and
+  resolve; no placeholder links.
 
 ### Phase 2 — Optional in-app support link
 
@@ -150,11 +182,13 @@ not legal advice.
 ### Phase 3 — Store tips evaluation (only if approved)
 
 - [ ] If external link is approved: include the opt-in support link in the Store MSIX build, update
-  Partner Center third-party purchase API disclosure, and verify in flight certification.
-- [ ] If Store consumable tip is approved and desired: create Partner Center consumable add-on(s),
-  complete payout/tax setup, integrate the Windows Store purchase API behind the packaged-app check,
-  and verify purchase/restore/error handling in a Store test flight. Keep no rewards/features tied
-  to tips.
+  Partner Center third-party purchase API disclosure, verify the provider flow's identification/
+  auth/confirmation, persistent-auth toggle, PCI DSS posture, and post-install browser redirect,
+  and verify in flight certification.
+- [ ] If the reward-free Store consumable tip is explicitly approved and desired: create Partner
+  Center consumable add-on(s), complete payout/tax setup, integrate the Windows Store purchase API
+  behind the packaged-app check, and verify purchase/restore/error handling in a Store test flight.
+  Keep no rewards/features tied to tips.
 - [ ] If neither is accepted/viable: ship the Store build without in-app tips and keep GitHub
   funding links in the repository/listing's support link if policy allows.
 
@@ -172,14 +206,31 @@ not legal advice.
    without implying upstream PySkinDose endorsement.
 3. In-app support UI (if shipped) is low-clutter, opens an HTTPS external page only on explicit
    user action, sends no study data, adds no telemetry, and is covered by tests/help updates.
-4. Store build either passes certification with the disclosed donation/tip flow or has the support
-   UI safely omitted; Store listing/privacy wording is accurate.
-5. License/notice audit remains green with no new restricted dependency or asset.
+4. Store build either passes certification with the disclosed donation/tip flow (including all
+   applicable 10.8.2 third-party conditions) or has the support UI safely omitted; Store
+   listing/privacy wording is accurate.
+5. License/notice audit remains green with no new restricted dependency or asset, including
+   artifact-level native/MPL verification and Material Symbols notices in Light/Full/MSIX
+   packages.
+
+## Sources
+
+- [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
+  (§10.8 Financial Transactions; §10.2.1; §10.5.1)
+- [Displaying a sponsor button in your repository / About FUNDING files](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository)
+- [About GitHub Sponsors for open source contributors](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/about-github-sponsors-for-open-source-contributors)
+- [PyInstaller license](https://pyinstaller.org/en/stable/license.html)
+- [MPL 2.0 §3.2 Distribution of Executable Form](https://www.mozilla.org/en-US/MPL/2.0/#distribution-of-executable-form)
+- [Docutils copying terms](https://docutils.sourceforge.io/COPYING.html)
+- [text-unidecode license](https://github.com/kmike/text-unidecode/blob/master/LICENSE)
 
 ## Progress log
 
 - **2026-12-27** — Plan created. License review found no blockers: MIT project; runtime/GUI
-  dependencies permissive/weak-copyleft with notices; `text-unidecode` GPL metadata is dev-only and
-  not shipped; `docutils` dual-license BSD option; MPFB meshes CC0; bundled Chromium/font notices
-  intact. Store policy 10.8.2 researched; GitHub FUNDING.yml options researched. No funding
-  accounts, links, app UI, or Store add-ons configured.
+  dependencies permissive/weak-copyleft with notices; `text-unidecode` GPL/Artistic metadata is
+  dev-only and not shipped; Docutils terms are per-file (artifact presence to verify); MPFB meshes
+  CC0; Material Symbols notices must ship in Light and Full, Chromium notices/credits Full only.
+  Metadata audit covered `dev+gui`; native/frozen artifact obligations (pywebview/pythonnet/PyObjC,
+  MPL source availability, Docutils presence) are an open Phase 0 action. Store policy 10.8.2 and
+  GitHub FUNDING.yml options researched. No funding accounts, links, app UI, or Store add-ons
+  configured.
