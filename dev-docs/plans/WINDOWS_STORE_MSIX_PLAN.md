@@ -140,7 +140,7 @@ with **Light**:
 - [ ] Add a Store/MSIX build job to Windows CI or a dedicated release workflow (manual/tag only, not
   routine PRs); map `pyproject.toml` version `X.Y.Z` to MSIX version `X.Y.Z.0`.
 - [ ] Decide submission cadence and rollouts; document manual Partner Center steps and later
-  submission API/CLI automation.
+  Microsoft Store Developer CLI (`msstore`) automation after the first publication.
 - [ ] Update [RELEASES_AND_DISTRIBUTION.md](../RELEASES_AND_DISTRIBUTION.md) with Store assets,
   listing/version mapping, and known limitations; update [TO_DO.md](../TO_DO.md) and
   [PORTABLE_APP_PLAN.md](PORTABLE_APP_PLAN.md) links when the channel ships.
