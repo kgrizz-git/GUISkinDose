@@ -89,11 +89,14 @@ with **Light**:
   10.5.1), [fix submission failures](https://learn.microsoft.com/en-us/windows/apps/publish/fix-submission-failures).
 - **Privacy policy hosting and Partner Center placement (2026-12-28):** the public policy lives at
   [PRIVACY.md](../../PRIVACY.md) →
-  `https://github.com/kgrizz-git/GUISkinDose/blob/main/PRIVACY.md` (no GitHub Pages or ReadTheDocs
-  site is deployed yet; use the repository URL until a stable docs page exists). Enter that HTTPS
-  URL in **Partner Center → app submission → Properties page → Privacy policy**; the Support info
-  page also carries privacy/support fields. The Store uses it for all markets. On Properties, indicate whether the app
-  accesses/collects/transmits personal information and provide the URL; Microsoft's
+  `https://github.com/kgrizz-git/GUISkinDose/blob/main/PRIVACY.md`. No live docs site was confirmed
+  on 2026-12-28: `https://guiskindose.readthedocs.io/en/latest/` returned HTTP 404 despite the
+  repo's `.readthedocs.yml` and old code references; use the repository URL until a docs site is
+  verified/activated. Enter that HTTPS URL in **Partner Center → app submission → Properties page
+  → Privacy policy**; the Support info page carries separate privacy-policy and support-contact
+  fields. Keep the policy URL publicly reachable and current for all published markets. On
+  Properties, indicate whether the app accesses/collects/transmits personal information and
+  provide the URL; Microsoft's
   [fix submission failures](https://learn.microsoft.com/en-us/windows/apps/publish/fix-submission-failures)
   guidance says Win32/Desktop Bridge packaged apps always need a privacy policy URL on Properties
   even when processing is local-only. References:

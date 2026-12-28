@@ -9,15 +9,17 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 ## [Unreleased]
 
 - **Public privacy policy and Store placement** (2026-12-28) — added root [PRIVACY.md](../PRIVACY.md)
-  (local-only processing, no telemetry/uploads, loopback GUI, logging, optional external
-  donation/support links, Store/MSIX handling, support/private-report contacts), linked from
-  README/SUPPORT and `dev-docs/index.md`. Recorded the exact Microsoft Store placement and sources
-  in [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) and
+  (local-only processing, no telemetry/uploads, loopback GUI including native-mode local-user
+  caveat, default-level logging, future optional external donation/support links, Store/MSIX
+  handling, support/private-report contacts), linked from README/SUPPORT and `dev-docs/index.md`.
+  Recorded the exact Microsoft Store placement and sources in
+  [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) and
   [DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md): enter
-  `https://github.com/kgrizz-git/GUISkinDose/blob/main/PRIVACY.md` on the Partner Center
-  submission **Properties** page (Privacy policy / Support info), noting Microsoft's guidance that
-  Win32/Desktop Bridge packaged desktop apps always need a privacy policy URL. No app/Store
-  submission or funding links changed.
+  `https://github.com/kgrizz-git/GUISkinDose/blob/main/PRIVACY.md` in the Partner Center
+  submission **Properties** page → Privacy policy field (the Support info page has separate
+  privacy-policy and support-contact fields), noting Microsoft's guidance that Win32/Desktop Bridge
+  packaged desktop apps always need a privacy policy URL. No app/Store submission or funding links
+  changed.
 - **Donations, tips, and Store policy/license review** (2026-12-27) — added
   [DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md) covering GitHub funding links,
   an optional in-app support link, and Microsoft Store donation/tip options. The metadata license

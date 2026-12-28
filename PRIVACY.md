@@ -14,9 +14,11 @@ Microsoft Store MSIX package if published).
   maintainer or any analytics service.
 - **No telemetry, accounts, or ads.** The app has no user accounts, analytics, crash reporting,
   tracking, or advertising.
-- **Local network only.** The GUI uses a loopback-only (`127.0.0.1`) local server and does not
-  expose the interface to your network. Browser mode requires a per-launch access token; native
-  window mode binds loopback without the token check and relies on the local window.
+- **Local network only, but loopback is not a local-user boundary.** The GUI uses a loopback-only
+  (`127.0.0.1`) local server and does not expose the interface to your network. It has no user
+  accounts or roles: browser mode additionally requires a per-launch access token/console URL,
+  while native window mode has no launch token, so any local user who reaches the loopback port
+  gets the same full access. Use per-operator machines (or browser mode) on shared workstations.
 - **No patient data in public channels.** Never post real patient data, PHI/PII, raw clinical
   RDSRs, identified screenshots, or credentials in Issues, Discussions, or other public channels.
 
@@ -27,11 +29,12 @@ equipment-profile files, and phantom packs. It also creates local settings, pref
 logs, temporary files, and exports you request. All of this processing and storage happens on your
 computer. The maintainer does not receive or have access to these files or their contents.
 
-Default logging omits file names, absolute paths, and identifiers. Frozen portable builds keep a
-size-capped local log file in a per-user temporary folder (rotated and purged on launch); it stays
-on your device and can be disabled with the `GUISKINDOSE_NO_FILE_LOG=1` environment variable.
-Exported reports or files may contain the study information you loaded; you control whether and
-where to share them.
+At the default (INFO) level, logging omits file names, absolute paths, and identifiers;
+diagnostic DEBUG logging can include limited file metadata such as a filename suffix. Frozen
+portable builds keep a size-capped local log file in a per-user temporary folder (rotated and
+purged on launch); it stays on your device and can be disabled with the
+`GUISKINDOSE_NO_FILE_LOG=1` environment variable. Exported reports or files may contain the study
+information you loaded; you control whether and where to share them.
 
 ## Network connections
 
@@ -57,18 +60,19 @@ through GUISkinDose. Store package data is kept in the per-user package location
 
 ## Donations and optional support
 
-Donations or tips are optional and never unlock features or change calculation results. If a
-version of the app includes a support or donation link, it opens the third-party funding page only
-after you click it. That provider receives information such as your IP address, payment details,
-and any profile information you choose to share under its own privacy policy; GUISkinDose does not
-receive your payment details.
+No funding or donation links are configured in the app at this time. If a future version includes
+a support or donation link, any donations or tips would be optional and would never unlock
+features or change calculation results; the link would open the third-party funding page only
+after you click it. That provider would receive information such as your IP address, payment
+details, and any profile information you choose to share under its own privacy policy;
+GUISkinDose would not receive your payment details.
 
 ## Third-party components and links
 
-Portable Full builds bundle a Chromium browser for offline PNG rendering and bundle open-source
-fonts and software under their own licenses. These components do not send your study data to the
-maintainer. Documentation and support links may lead to GitHub or other third-party sites whose
-privacy practices are governed by their own policies.
+Portable Full builds bundle a Chromium browser for offline PNG rendering; all builds bundle
+open-source fonts and software under their own licenses. These components do not send your study
+data to the maintainer. Documentation and support links may lead to GitHub or other third-party
+sites whose privacy practices are governed by their own policies.
 
 ## Intended use and patient information
 
