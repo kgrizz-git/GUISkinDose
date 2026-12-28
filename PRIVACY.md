@@ -26,15 +26,19 @@ Microsoft Store MSIX package if published).
 
 GUISkinDose reads files you choose, such as DICOM RDSR files, tabular event tables, correction or
 equipment-profile files, and phantom packs. It also creates local settings, preferences, run state,
-logs, temporary files, and exports you request. All of this processing and storage happens on your
-computer. The maintainer does not receive or have access to these files or their contents.
+logs, temporary files, and exports you request. This processing and storage normally stays on your
+computer, unless your operating system's temporary directory or an export destination you choose
+is on a network- or cloud-mounted location; you are responsible for choosing approved temporary
+and export locations. The maintainer does not receive or have access to these files or their
+contents.
 
 At the default (INFO) level, logging omits file names, absolute paths, and identifiers;
 diagnostic DEBUG logging can include limited file metadata such as a filename suffix. Frozen
-portable builds keep a size-capped local log file in a per-user temporary folder (rotated and
-purged on launch); it stays on your device and can be disabled with the
-`GUISKINDOSE_NO_FILE_LOG=1` environment variable. Exported reports or files may contain the study
-information you loaded; you control whether and where to share them.
+portable builds keep a size-capped local log file in a per-user temporary folder; startup rotates
+old files and attempts to purge stale logs (purge failures are suppressed). Setting
+`GUISKINDOSE_NO_FILE_LOG=1` prevents new file logging but does not delete existing log files.
+Exported reports or files may contain the study information you loaded; you control whether and
+where to share them.
 
 ## Network connections
 
