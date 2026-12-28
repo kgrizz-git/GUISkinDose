@@ -39,6 +39,7 @@ synthetic or documented de-identified fixtures only.
 
 ## Docs that often help
 
+- [PRIVACY.md](PRIVACY.md) — local-only processing, no telemetry, network and Store/donation-link notes
 - [README.md](README.md) — install, GUI, quick start
 - [AGENTS.md](AGENTS.md) — project orientation
 - [dev-docs/VENDOR_COORDINATE_SYSTEMS.md](dev-docs/VENDOR_COORDINATE_SYSTEMS.md) — coordinate conventions

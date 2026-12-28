@@ -17,6 +17,7 @@ Catalog of every file under `dev-docs/`. Start from [AGENTS.md](../AGENTS.md) fo
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Contributor setup, PR workflow, privacy rules, and pointers to agent playbooks. |
 | [../SUPPORT.md](../SUPPORT.md) | Support channels, intended-use boundary, and no-PHI rules. |
 | [../SECURITY.md](../SECURITY.md) | Private vulnerability reporting and supported-version policy. |
+| [../PRIVACY.md](../PRIVACY.md) | Public privacy policy; source for the Microsoft Store Partner Center privacy policy URL and donation/third-party link disclosures. |
 | [../GOVERNANCE.md](../GOVERNANCE.md) | Solo-maintainer decisions and release ownership. |
 | [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | Contributor Covenant 2.1 community standards. |
 | [../CITATION.cff](../CITATION.cff) | Machine-readable citation; credits upstream PySkinDose. |

@@ -87,6 +87,18 @@ with **Light**:
   [Store readiness checklist](https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist),
   [Store policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies) (policy
   10.5.1), [fix submission failures](https://learn.microsoft.com/en-us/windows/apps/publish/fix-submission-failures).
+- **Privacy policy hosting and Partner Center placement (2026-12-28):** the public policy lives at
+  [PRIVACY.md](../../PRIVACY.md) →
+  `https://github.com/kgrizz-git/GUISkinDose/blob/main/PRIVACY.md` (no GitHub Pages or ReadTheDocs
+  site is deployed yet; use the repository URL until a stable docs page exists). Enter that HTTPS
+  URL in **Partner Center → app submission → Properties page → Privacy policy** (and the Support
+  info section); the Store uses it for all markets. On Properties, indicate whether the app
+  accesses/collects/transmits personal information and provide the URL; Microsoft's
+  [fix submission failures](https://learn.microsoft.com/en-us/windows/apps/publish/fix-submission-failures)
+  guidance says Win32/Desktop Bridge packaged apps always need a privacy policy URL on Properties
+  even when processing is local-only. References:
+  [Enter app properties for MSIX](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/enter-app-properties),
+  [Support info for MSIX](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/support-info).
 - **Submission automation in this plan:** manual first listing/flight in Partner Center is the
   starting path; automate packaging in CI, and add Microsoft Store Developer CLI updates only after
   the first publication and Entra tenant association.
@@ -125,9 +137,11 @@ with **Light**:
   name (e.g. "GUISkinDose").
 - [ ] Record the Store identity values (`Identity Name`, `Publisher`, `PublisherDisplayName`) in
   repository/CI variables, never hard-coded in the manifest source.
-- [ ] Decide the Store listing audience and markets; provide the **required** privacy policy URL
-  (Win32/packaged desktop apps need one even when processing is local-only) describing local-only
-  processing and no exam-data upload.
+- [ ] Decide the Store listing audience and markets; enter the public [PRIVACY.md](../../PRIVACY.md)
+  URL (`https://github.com/kgrizz-git/GUISkinDose/blob/main/PRIVACY.md`) on the Partner Center
+  submission **Properties** page (Privacy policy / Support info). Win32/packaged desktop apps need
+  a privacy policy URL even when processing is local-only; keep the policy current for Store
+  MSIX/donation-link disclosures.
 - [ ] Draft listing copy: research/QA intended use, no clinical/diagnostic claims, not FDA-cleared,
   known limits (phantom coverage, dose-model assumptions, no PHI upload). Re-check Store policies at
   submission time.

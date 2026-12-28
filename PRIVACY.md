@@ -1,0 +1,96 @@
+# Privacy Policy
+
+_Last updated: 2026-12-28_
+
+This Privacy Policy explains how GUISkinDose handles information. GUISkinDose is an
+independently maintained fork of [PySkinDose](https://github.com/rvbCMTS/PySkinDose), distributed as
+the `guiskindose` Python package and as optional portable desktop builds (including a future
+Microsoft Store MSIX package if published).
+
+## Summary
+
+- **Your study data stays on your computer.** GUISkinDose runs locally and does not upload RDSR
+  DICOM files, tabular exports, calculation inputs, dose maps, or exported reports to the
+  maintainer or any analytics service.
+- **No telemetry, accounts, or ads.** The app has no user accounts, analytics, crash reporting,
+  tracking, or advertising.
+- **Local network only.** The GUI uses a loopback-only (`127.0.0.1`) local server with a
+  per-launch access token and does not expose the interface to your network.
+- **No patient data in public channels.** Never post real patient data, PHI/PII, raw clinical
+  RDSRs, identified screenshots, or credentials in Issues, Discussions, or other public channels.
+
+## Information the app processes on your device
+
+GUISkinDose reads files you choose, such as DICOM RDSR files, tabular event tables, correction or
+equipment-profile files, and phantom packs. It also creates local settings, preferences, run state,
+logs, temporary files, and exports you request. All of this processing and storage happens on your
+computer. The maintainer does not receive or have access to these files or their contents.
+
+Default logging omits file names, absolute paths, and identifiers. Frozen native builds may keep a
+short-lived local log file in a per-user temporary folder; it stays on your device and can be
+disabled with the `GUISKINDOSE_NO_FILE_LOG=1` environment variable. Exported reports or files may
+contain the study information you loaded; you control whether and where to share them.
+
+## Network connections
+
+The core dose calculation and normal UI use do not send study data over the network. Network
+requests happen only when you explicitly use a feature that requires them, for example:
+
+- downloading an optional phantom pack from GitHub Releases (or another source you configure);
+- opening a documentation, feedback, support, or optional donation/support link in your browser;
+- installing or updating the software through your package manager or an app store.
+
+When you open a third-party link, your browser connects directly to that third party under its own
+privacy policy. GUISkinDose does not embed payment processing or send your study data to donation
+providers.
+
+## Microsoft Store and app-store distribution
+
+If you install GUISkinDose from the Microsoft Store, Microsoft handles the Store listing,
+installation, updates, payments (if any), ratings, and diagnostics under the
+[Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement). The app itself
+still processes your files locally and does not send them to the maintainer or to Microsoft
+through GUISkinDose. Store package data is kept in the per-user package location Windows provides.
+
+## Donations and optional support
+
+Donations or tips are optional and never unlock features or change calculation results. If a
+version of the app includes a support or donation link, it opens the third-party funding page only
+after you click it. That provider receives information such as your IP address, payment details,
+and any profile information you choose to share under its own privacy policy; GUISkinDose does not
+receive your payment details.
+
+## Third-party components and links
+
+Portable Full builds bundle a Chromium browser for offline PNG rendering and bundle open-source
+fonts and software under their own licenses. These components do not send your study data to the
+maintainer. Documentation and support links may lead to GitHub or other third-party sites whose
+privacy practices are governed by their own policies.
+
+## Intended use and patient information
+
+GUISkinDose is intended for research, education, development, and institutional quality-assurance
+workflows and is not FDA-cleared as a medical device. It is not a HIPAA covered entity or business
+associate, and it does not provide legal or compliance advice. You are responsible for protecting
+any patient information on your systems and following your institution's policies. Do not post
+patient data, PHI/PII, or credentials in public bug reports, discussions, or pull requests.
+
+## Children's privacy
+
+GUISkinDose is not directed to children, and the maintainer does not knowingly collect personal
+information from children.
+
+## Changes to this policy
+
+This policy may be updated as the software changes. The latest version will live in the repository
+at [PRIVACY.md](https://github.com/kgrizz-git/GUISkinDose/blob/main/PRIVACY.md) with an updated
+"Last updated" date.
+
+## Contact and private reports
+
+- Ordinary questions and bug reports: [GitHub Issues](https://github.com/kgrizz-git/GUISkinDose/issues)
+  or [GitHub Discussions](https://github.com/kgrizz-git/GUISkinDose/discussions) (no patient data).
+- Security vulnerabilities, suspected privacy incidents, or private Code of Conduct reports:
+  [GitHub private vulnerability reporting](https://github.com/kgrizz-git/GUISkinDose/security/advisories/new)
+  — see [SECURITY.md](SECURITY.md).
+- Support channels and intended use: [SUPPORT.md](SUPPORT.md).
