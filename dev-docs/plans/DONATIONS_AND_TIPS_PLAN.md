@@ -115,7 +115,8 @@ Primary source: [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-
 - **Store listing disclosures:** update [PRIVACY.md](../../PRIVACY.md) and the Store listing if a
   Store build includes a donation link or third-party payment provider (name the external provider
   and that payment details go to it); enter the public privacy policy URL on the Partner Center
-  submission Properties page. Keep the listing free and non-clinical. See
+  submission Properties page → Privacy policy (the Support info page carries support/privacy
+  fields). Keep the listing free and non-clinical. See
   [WINDOWS_STORE_MSIX_PLAN.md](WINDOWS_STORE_MSIX_PLAN.md) for exact Partner Center placement and
   source links.
 

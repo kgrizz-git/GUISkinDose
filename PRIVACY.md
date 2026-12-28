@@ -14,8 +14,9 @@ Microsoft Store MSIX package if published).
   maintainer or any analytics service.
 - **No telemetry, accounts, or ads.** The app has no user accounts, analytics, crash reporting,
   tracking, or advertising.
-- **Local network only.** The GUI uses a loopback-only (`127.0.0.1`) local server with a
-  per-launch access token and does not expose the interface to your network.
+- **Local network only.** The GUI uses a loopback-only (`127.0.0.1`) local server and does not
+  expose the interface to your network. Browser mode requires a per-launch access token; native
+  window mode binds loopback without the token check and relies on the local window.
 - **No patient data in public channels.** Never post real patient data, PHI/PII, raw clinical
   RDSRs, identified screenshots, or credentials in Issues, Discussions, or other public channels.
 
@@ -26,17 +27,19 @@ equipment-profile files, and phantom packs. It also creates local settings, pref
 logs, temporary files, and exports you request. All of this processing and storage happens on your
 computer. The maintainer does not receive or have access to these files or their contents.
 
-Default logging omits file names, absolute paths, and identifiers. Frozen native builds may keep a
-short-lived local log file in a per-user temporary folder; it stays on your device and can be
-disabled with the `GUISKINDOSE_NO_FILE_LOG=1` environment variable. Exported reports or files may
-contain the study information you loaded; you control whether and where to share them.
+Default logging omits file names, absolute paths, and identifiers. Frozen portable builds keep a
+size-capped local log file in a per-user temporary folder (rotated and purged on launch); it stays
+on your device and can be disabled with the `GUISKINDOSE_NO_FILE_LOG=1` environment variable.
+Exported reports or files may contain the study information you loaded; you control whether and
+where to share them.
 
 ## Network connections
 
 The core dose calculation and normal UI use do not send study data over the network. Network
 requests happen only when you explicitly use a feature that requires them, for example:
 
-- downloading an optional phantom pack from GitHub Releases (or another source you configure);
+- downloading an optional phantom pack from the project's pinned GitHub Releases URL (local zip
+  files you install are handled entirely on your device);
 - opening a documentation, feedback, support, or optional donation/support link in your browser;
 - installing or updating the software through your package manager or an app store.
 

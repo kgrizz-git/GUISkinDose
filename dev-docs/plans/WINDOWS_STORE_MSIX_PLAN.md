@@ -91,8 +91,8 @@ with **Light**:
   [PRIVACY.md](../../PRIVACY.md) →
   `https://github.com/kgrizz-git/GUISkinDose/blob/main/PRIVACY.md` (no GitHub Pages or ReadTheDocs
   site is deployed yet; use the repository URL until a stable docs page exists). Enter that HTTPS
-  URL in **Partner Center → app submission → Properties page → Privacy policy** (and the Support
-  info section); the Store uses it for all markets. On Properties, indicate whether the app
+  URL in **Partner Center → app submission → Properties page → Privacy policy**; the Support info
+  page also carries privacy/support fields. The Store uses it for all markets. On Properties, indicate whether the app
   accesses/collects/transmits personal information and provide the URL; Microsoft's
   [fix submission failures](https://learn.microsoft.com/en-us/windows/apps/publish/fix-submission-failures)
   guidance says Win32/Desktop Bridge packaged apps always need a privacy policy URL on Properties
@@ -139,7 +139,7 @@ with **Light**:
   repository/CI variables, never hard-coded in the manifest source.
 - [ ] Decide the Store listing audience and markets; enter the public [PRIVACY.md](../../PRIVACY.md)
   URL (`https://github.com/kgrizz-git/GUISkinDose/blob/main/PRIVACY.md`) on the Partner Center
-  submission **Properties** page (Privacy policy / Support info). Win32/packaged desktop apps need
+  submission **Properties** page → Privacy policy (and see Support info). Win32/packaged desktop apps need
   a privacy policy URL even when processing is local-only; keep the policy current for Store
   MSIX/donation-link disclosures.
 - [ ] Draft listing copy: research/QA intended use, no clinical/diagnostic claims, not FDA-cleared,
