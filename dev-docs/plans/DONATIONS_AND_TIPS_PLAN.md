@@ -115,8 +115,8 @@ Primary source: [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-
 - **Store listing disclosures:** update [PRIVACY.md](../../PRIVACY.md) and the Store listing if a
   Store build includes a donation link or third-party payment provider (name the external provider
   and that payment details go to it); enter the public privacy policy URL on the Partner Center
-  submission Properties page → Privacy policy (the Support info page carries support/privacy
-  fields). Keep the listing free and non-clinical. See
+  submission Properties page → Privacy policy (the Support info page has separate privacy-policy
+  and support-contact fields). Keep the listing free and non-clinical. See
   [WINDOWS_STORE_MSIX_PLAN.md](WINDOWS_STORE_MSIX_PLAN.md) for exact Partner Center placement and
   source links.
 
@@ -160,9 +160,9 @@ Primary source: [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-
   Store consumable tip is accepted as an explicit exception.
 - [ ] Update [PRIVACY.md](../../PRIVACY.md) (currently local-only/no telemetry and future donation
   link wording) if the shipping feature adds a provider name or changes handling; enter its public
-  URL in Partner Center → submission → **Properties page → Privacy policy** (and Support info).
-  Donation happens only after an explicit external click, no study data is shared, and the
-  provider handles payment.
+  URL in Partner Center → submission → **Properties page → Privacy policy** (see the separate
+  Support info page for privacy-policy/support-contact fields). Donation happens only after an
+  explicit external click, no study data is shared, and the provider handles payment.
 - [ ] Decide Store build flag default and release note wording ("optional support link; the app
   remains free and fully functional without donations").
 
@@ -229,7 +229,7 @@ Primary source: [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-
   (§10.8 Financial Transactions; §10.2.1; §10.5.1)
 - [Enter app properties for MSIX app](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/enter-app-properties)
   and [Support info for MSIX app](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/support-info)
-  (privacy policy URL on the Partner Center Properties/Support info pages)
+  (Properties page Privacy policy field; Support info page has separate privacy-policy/support-contact fields)
 - [Fix submission and certification failures](https://learn.microsoft.com/en-us/windows/apps/publish/fix-submission-failures)
   (Win32/Desktop Bridge packaged apps always need a privacy policy URL on Properties)
 - [Displaying a sponsor button in your repository / About FUNDING files](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository)
@@ -242,8 +242,9 @@ Primary source: [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-
 ## Progress log
 
 - **2026-12-28** — Added public [PRIVACY.md](../../PRIVACY.md) and recorded the Partner Center
-  privacy-policy placement (submission Properties page / Support info) in both Store and donation
-  plans; still no funding accounts, `.github/FUNDING.yml`, app UI, or Store add-ons configured.
+  privacy-policy placement (Properties page → Privacy policy; Support info page separate) in both
+  Store and donation plans; still no funding accounts, `.github/FUNDING.yml`, app UI, or Store
+  add-ons configured.
 - **2026-12-27** — Plan created. License review found no blockers: MIT project; runtime/GUI
   dependencies permissive/weak-copyleft with notices; `text-unidecode` GPL/Artistic metadata is
   dev-only and not shipped; Docutils terms are per-file (artifact presence to verify); MPFB meshes

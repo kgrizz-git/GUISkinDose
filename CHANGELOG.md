@@ -22,9 +22,10 @@ That keeps SemVer and contributor history organized.
 ### Added
 
 - **Public privacy policy** (2026-12-28) — added [PRIVACY.md](PRIVACY.md) covering local-only
-  processing, no telemetry/uploads, loopback-only GUI networking, default logging, optional
-  Store/donation links, and support/private-reporting contacts. Linked from README/SUPPORT and
-  recorded as the Partner Center privacy policy URL source in the Store/donations plans.
+  processing, no telemetry/uploads, loopback-only GUI networking, default logging, future optional
+  Store/donation-link disclosures, and support/private-reporting contacts. Linked from
+  README/SUPPORT and recorded as the Partner Center privacy policy URL source in the
+  Store/donations plans.
 
 - **Headless GUI server seam** (2026-12-21) — `guiskindose.gui.app.run_gui()` accepts
   `open_browser=False` (the launch URL is still printed, but no browser is opened), and the new
