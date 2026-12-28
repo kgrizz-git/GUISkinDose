@@ -34,8 +34,8 @@ contents.
 
 At the default (INFO) level, logging omits file names, absolute paths, and identifiers;
 diagnostic DEBUG logging can include limited file metadata such as a filename suffix. Frozen
-portable builds keep a size-capped local log file in a per-user temporary folder; startup rotates
-old files and attempts to purge stale logs (purge failures are suppressed). Setting
+portable builds keep a size-capped local log file in a per-user temporary folder; startup deletes
+prior log files (failures are suppressed) and rotation caps the active log. Setting
 `GUISKINDOSE_NO_FILE_LOG=1` prevents new file logging but does not delete existing log files.
 Exported reports or files may contain the study information you loaded; you control whether and
 where to share them.
