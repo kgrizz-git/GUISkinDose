@@ -112,8 +112,13 @@ Primary source: [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-
   it. Treat it as an exception requiring explicit confirmation, not the default plan. A Store tip
   product also needs Partner Center add-on setup, payout/tax profile, and a packaged-app Store API
   integration.
-- **Store listing disclosures:** update privacy policy/listing if a Store build includes a donation
-  link or third-party payment provider; keep the listing free and non-clinical.
+- **Store listing disclosures:** update [PRIVACY.md](../../PRIVACY.md) and the Store listing if a
+  Store build includes a donation link or third-party payment provider (name the external provider
+  and that payment details go to it); enter the public privacy policy URL on the Partner Center
+  submission Properties page → Privacy policy (the Support info page has separate privacy-policy
+  and support-contact fields). Keep the listing free and non-clinical. See
+  [WINDOWS_STORE_MSIX_PLAN.md](WINDOWS_STORE_MSIX_PLAN.md) for exact Partner Center placement and
+  source links.
 
 ### GitHub and funding-link policy
 
@@ -153,8 +158,11 @@ Primary source: [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-
   (provider identification/auth/confirmation, persistent-auth opt-out, PCI DSS where card data is
   collected, post-install browser redirect, Partner Center disclosure) and whether a reward-free
   Store consumable tip is accepted as an explicit exception.
-- [ ] Prepare/update the privacy policy URL wording: no analytics, donation happens only after an
-  explicit external click, no study data shared, provider handles payment.
+- [ ] Update [PRIVACY.md](../../PRIVACY.md) (currently local-only/no telemetry and future donation
+  link wording) if the shipping feature adds a provider name or changes handling; enter its public
+  URL in Partner Center → submission → **Properties page → Privacy policy** (see the separate
+  Support info page for privacy-policy/support-contact fields). Donation happens only after an
+  explicit external click, no study data is shared, and the provider handles payment.
 - [ ] Decide Store build flag default and release note wording ("optional support link; the app
   remains free and fully functional without donations").
 
@@ -219,6 +227,11 @@ Primary source: [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-
 
 - [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
   (§10.8 Financial Transactions; §10.2.1; §10.5.1)
+- [Enter app properties for MSIX app](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/enter-app-properties)
+  and [Support info for MSIX app](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/support-info)
+  (Properties page Privacy policy field; Support info page has separate privacy-policy/support-contact fields)
+- [Fix submission and certification failures](https://learn.microsoft.com/en-us/windows/apps/publish/fix-submission-failures)
+  (Win32/Desktop Bridge packaged apps always need a privacy policy URL on Properties)
 - [Displaying a sponsor button in your repository / About FUNDING files](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository)
 - [About GitHub Sponsors for open source contributors](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/about-github-sponsors-for-open-source-contributors)
 - [PyInstaller license](https://pyinstaller.org/en/stable/license.html)
@@ -228,6 +241,10 @@ Primary source: [Microsoft Store Policies v7.20](https://learn.microsoft.com/en-
 
 ## Progress log
 
+- **2026-12-28** — Added public [PRIVACY.md](../../PRIVACY.md) and recorded the Partner Center
+  privacy-policy placement (Properties page → Privacy policy; Support info page separate) in both
+  Store and donation plans; still no funding accounts, `.github/FUNDING.yml`, app UI, or Store
+  add-ons configured.
 - **2026-12-27** — Plan created. License review found no blockers: MIT project; runtime/GUI
   dependencies permissive/weak-copyleft with notices; `text-unidecode` GPL/Artistic metadata is
   dev-only and not shipped; Docutils terms are per-file (artifact presence to verify); MPFB meshes
