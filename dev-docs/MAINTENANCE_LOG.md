@@ -8,6 +8,93 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **Public privacy policy and Store placement** (2026-12-28) — added root [PRIVACY.md](../PRIVACY.md)
+  (local-only processing, no telemetry/uploads, loopback GUI including native-mode local-user
+  caveat, default-level logging, future optional external donation/support links, Store/MSIX
+  handling, support/private-report contacts), linked from README/SUPPORT and `dev-docs/index.md`.
+  Recorded the exact Microsoft Store placement and sources in
+  [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) and
+  [DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md): enter
+  `https://github.com/kgrizz-git/GUISkinDose/blob/main/PRIVACY.md` in the Partner Center
+  submission **Properties** page → Privacy policy field (the Support info page has separate
+  privacy-policy and support-contact fields), noting Microsoft's guidance that Win32/Desktop Bridge
+  packaged desktop apps always need a privacy policy URL. No app/Store submission or funding links
+  changed.
+- **Donations, tips, and Store policy/license review** (2026-12-27) — added
+  [DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md) covering GitHub funding links,
+  an optional in-app support link, and Microsoft Store donation/tip options. The metadata license
+  review found no blocker (MIT app; permissive runtime dependencies; `text-unidecode` GPL/Artistic
+  metadata is dev-only; Docutils terms are per-file; CC0 MPFB meshes; Material Symbols notices in
+  all editions and Chromium notices in Full), with a native/frozen artifact audit left as an open
+  Phase 0 action; it also recorded Store policy 10.8.2 requirements plus open questions for a canonical
+  funding URL, Store external-link/consumable-tip acceptance, placement, and payout/tax setup.
+  Linked it from [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) (which now also
+  records that macOS Developer ID signing/notarization is already shipped),
+  [LICENSE_COMPLIANCE.md](LICENSE_COMPLIANCE.md), [RELEASES_AND_DISTRIBUTION.md](RELEASES_AND_DISTRIBUTION.md),
+  [WINDOWS_CODE_SIGNING.md](references/WINDOWS_CODE_SIGNING.md), [index.md](index.md), and
+  [TO_DO.md](TO_DO.md). No funding accounts, `.github/FUNDING.yml`, app UI, or Store add-ons changed.
+- **Frozen portable GUI E2E interim evidence** (2026-12-27) — local macOS arm64 **Full** build from
+  `main` (`7fb836a1`, macOS 27.2.1, Python 3.14.7, PyInstaller 6.22.3) passed frozen `--self-check`
+  twice (PSD `8.9542`, edition full, bundled browser present), `--gui-check` 7/7, post-resign
+  `--png-check` (2 images), native launch smoke, and the frozen Playwright GUI E2E (21 events, all
+  checks green, 2 known hidden-plot `ResizeObserver` messages). CI dispatch run
+  [51917087016](https://github.com/kgrizz-git/GUISkinDose/actions/runs/51917087016) attempts 1-4
+  passed the Windows/Linux Light and Full frozen builds and all four Windows/Linux frozen GUI E2E
+  jobs, but `macos-full` was cancelled before runner assignment (`runner_id: 0`, ~15 min) on every
+  attempt; GitHub annotations reported hosted macOS arm64 capacity constraints
+  (`not acquired by Runner of type hosted`), so `macos-gui-e2e-*` skipped. This is interim evidence
+  only: the scheduled/tag/release CI evidence and plan closeout remain open in
+  [PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md).
+- **Microsoft Store MSIX plan** (2026-12-27) — added
+  [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) after registering an individual
+  Microsoft Store developer account. It records settled Store MSIX facts (free registration,
+  Microsoft re-signing of unsigned MSIX, 25 GB package cap, Partner Center identity, full-trust
+  manifest, MSIX path redirection, Developer CLI/Entra prerequisites) and open questions for a
+  Windows Light-first MSIX spike; linked from [PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md),
+  [RELEASES_AND_DISTRIBUTION.md](RELEASES_AND_DISTRIBUTION.md), [index.md](index.md),
+  [TO_DO.md](TO_DO.md), and [references/WINDOWS_CODE_SIGNING.md](references/WINDOWS_CODE_SIGNING.md).
+  Store MSIX does not replace Phase 5 Authenticode for direct-download Windows zips (Light and Full).
+- **Frozen portable GUI E2E output path confinement** (2026-12-26) —
+  `scripts/portable_gui_e2e.py` now passes `--out` through `path_guard.confined_path()`, confines
+  the owned report subdirectory against symlink escapes, and creates the temporary report file
+  exclusively before replacing the target. This addresses the SonarCloud `pythonsecurity:S8707`
+  finding that failed the `main` quality gate after PR #278; the next protected-main SonarCloud
+  scan is the authoritative clearance (the local SonarQube 26.9 server does not ship that rule).
+  `tests/unittests/test_portable_gui_e2e.py` covers outside-root and symlinked-subdir refusals.
+- **Frozen portable GUI E2E** (2026-12-23) — delivered the implementation of
+  [PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md): `entry.py --gui-e2e-server PORT`
+  with a per-child token/isolated home and file-log opt-out; `loopback_security.py` explicit-token
+  config helper through `_prepare_gui`/`start_gui_server`; `scripts/portable_gui_e2e.py` drives
+  frozen Light/Full browser-mode GUIs via Playwright (bundled example load, calculation, Results,
+  JSON download/PSD match, loopback-only request guard) and writes an atomic value-free report.
+  Shared Playwright steps moved to `scripts/browser_gui_steps.py`; owned-process helpers moved to
+  `scripts/gui_process_helpers.py` (preserving `gui_launch_smoke.py`/tests). `portable-spike.yml`
+  now has a Wednesday 07:23 UTC schedule, `v[0-9]*` tag trigger, explicit `gui_e2e` dispatch input,
+  event-aware concurrency, and conditional E2E jobs; Windows/Linux release attach jobs and macOS
+  release jobs run E2E on final artifacts (macOS attach moved to a non-secret dependent job; Intel
+  Full stays E2E-only), with published-asset verification. The driver counts the known NiceGUI 4
+  hidden-plot `ResizeObserver` pageerror separately and fails on unexpected page/console errors;
+  the framework defect is tracked in `TO_DO.md`. Unit/workflow guard tests added; actual scheduled
+  and release CI evidence remains pending merge/dispatch.
+- **Weekly docutils suppression monitor** (2026-12-22) — `ci-latest.yml` now runs a
+  `docutils-bump-probe` job that copies `pyproject.toml`/`uv.lock` to a temp dir and runs
+  `uv lock --upgrade` through `scripts/check_docutils_bump.py`, plus a metadata-only
+  `docutils-bump-issue` job that opens/updates or auto-closes a `dependencies` issue when the
+  temporary docutils GHSAs can be removed from `[tool.uv.audit] ignore`. The probe has no
+  issue-write permission; the issue job has no checkout.
+- **Expanded functional tests and built-app CI** (2026-12-21) — delivered
+  [TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md](plans/archive/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md) in five chunks.
+  Chunk 1 generates the explicit-DB fixture from packaged tables (no gitignored local
+  manual-test database fixture), wires `verify_distribution.py` into the `build` matrix and release,
+  adds `scripts/smoke_dist_cli.py` (clean wheel/sdist install, console script, positive-PSD CLI run), and
+  splits `release.yml` into a no-OIDC verify job and an OIDC-only publish job. Chunk 2 adds Full
+  `--self-check` on macOS release artifacts, extracts the launch smoke
+  (`packaging/portable/gui_launch_smoke.py`), and adds the shared server seam plus frozen `--gui-check`
+  (`gui/server.py`, `packaging/portable/guicheck.py`). Chunk 3 covers CLI exports and every bundled RDSR,
+  the full NiceGUI flow, human-mesh dose, and real plot-mode contracts. Chunk 4 adds
+  `tests/gui/test_gui_live_server.py`, the `gui-cross-os` job (Windows every event; macOS
+  schedule/dispatch), and the manual-only `scripts/browser_gui_smoke.py`. Guard tests and docs were
+  updated with each chunk.
 - **NiceGUI 4.2.0 for three orjson advisories** (2026-12-15) — the scheduled `static-analysis` audit
   failed on orjson 3.11.9 (PYSEC-2026-4403 / PYSEC-2026-4405 / PYSEC-2026-4406), pulled only through
   `nicegui 4.0.0` in the `gui`/`gui-native` extras. All three advisories affect orjson through 3.13.0

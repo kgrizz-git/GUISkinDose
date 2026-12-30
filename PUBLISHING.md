@@ -14,15 +14,19 @@ formerly MyPySkinDose `25.2.0` / a fork of PySkinDose). `1.0.0` was never publis
 
 ## How releasing works now
 
-`.github/workflows/release.yml` runs only on a **GitHub Release (`published`)** event. It:
+`.github/workflows/release.yml` runs only on a **GitHub Release (`published`)** event. It has two jobs:
 
-1. Verifies the release commit is on `main` with a successful CI run.
-2. Builds the sdist + wheel with `uv build` (pinned toolchain — no unpinned `pip install`).
-3. Scans the built artifacts with grype (fails on actionable high/critical CVEs).
-4. Publishes to PyPI via **Trusted Publishing (OIDC)** — no stored API token.
+1. `build-verify` (no OIDC token) verifies the release commit is on `main` with a successful CI
+   run, enforces the privacy release gates, builds the sdist + wheel with `uv build` (pinned
+   toolchain — no unpinned `pip install`), scans the artifacts with grype (fails on actionable
+   high/critical CVEs), runs the installed-distribution proof and the clean wheel/sdist CLI
+   smoke, and uploads `dist/`.
+2. `publish-pypi` (the only job with `id-token: write`) downloads that verified `dist/` artifact
+   and publishes to PyPI via **Trusted Publishing (OIDC)** — no stored API token.
 
-The publish step authenticates with a short-lived OpenID Connect token minted by GitHub
+The publish job authenticates with a short-lived OpenID Connect token minted by GitHub
 Actions (`permissions: id-token: write`), so there is **no `PYPI_*` secret to leak or rotate**.
+It never installs or builds the distributions; only the no-OIDC job executes artifact code.
 
 ## One-time PyPI setup (required before the first publish)
 
