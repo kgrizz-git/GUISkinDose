@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "metric": "ruff-c901",
-  "tool_version": "0.17.6",
+  "tool_version": "0.17.8",
   "threshold": 10,
   "caps": [
     {
@@ -32,7 +32,7 @@
     {
       "path": "scripts/verify_distribution.py",
       "function": "main",
-      "cap": 17
+      "cap": 13
     },
     {
       "path": "src/guiskindose/calculate_dose/rotational_event.py",

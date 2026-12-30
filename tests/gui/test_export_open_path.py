@@ -30,29 +30,34 @@ def _capture(monkeypatch):
 def test_open_file_macos(monkeypatch):
     monkeypatch.setattr("sys.platform", "darwin")
     calls = _capture(monkeypatch)
-    assert _open_path(Path("/tmp/report.pdf")) is True
-    assert calls == [["open", "/tmp/report.pdf"]]
+    target = Path("/tmp/report.pdf")
+    assert _open_path(target) is True
+    # str(Path) is platform-native (backslashes on Windows), so compare to it.
+    assert calls == [["open", str(target)]]
 
 
 def test_reveal_folder_macos(monkeypatch):
     monkeypatch.setattr("sys.platform", "darwin")
     calls = _capture(monkeypatch)
-    assert _open_path(Path("/tmp/report.pdf"), reveal=True) is True
-    assert calls == [["open", "-R", "/tmp/report.pdf"]]
+    target = Path("/tmp/report.pdf")
+    assert _open_path(target, reveal=True) is True
+    assert calls == [["open", "-R", str(target)]]
 
 
 def test_open_file_linux(monkeypatch):
     monkeypatch.setattr("sys.platform", "linux")
     calls = _capture(monkeypatch)
-    assert _open_path(Path("/tmp/report.pdf")) is True
-    assert calls == [["xdg-open", "/tmp/report.pdf"]]
+    target = Path("/tmp/report.pdf")
+    assert _open_path(target) is True
+    assert calls == [["xdg-open", str(target)]]
 
 
 def test_reveal_linux_opens_parent(monkeypatch):
     monkeypatch.setattr("sys.platform", "linux")
     calls = _capture(monkeypatch)
-    assert _open_path(Path("/tmp/sub/report.pdf"), reveal=True) is True
-    assert calls == [["xdg-open", "/tmp/sub"]]
+    target = Path("/tmp/sub/report.pdf")
+    assert _open_path(target, reveal=True) is True
+    assert calls == [["xdg-open", str(target.parent)]]
 
 
 def test_open_file_windows(monkeypatch):

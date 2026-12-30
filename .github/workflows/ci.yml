@@ -1,5 +1,5 @@
 # Job DAG (privacy-first): schedule-gate → privacy-gates → {static-analysis, owasp-semgrep,
-# gui-smoke, build, scan-for-secrets (PRs), codeql, coverage-pr (PRs)} → sonar-scan (opt-in protected-main only).
+# gui-smoke, gui-cross-os, build, scan-for-secrets (PRs), codeql, coverage-pr (PRs)} → sonar-scan (opt-in protected-main only).
 # (The former main-only Safety cloud scan job was removed when the safety dev dependency was dropped;
 # dependency auditing runs in the static-analysis job via scripts/audit_dependencies.py.)
 #
@@ -75,7 +75,7 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
     - name: Install uv
-      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       with:
         version: ">=0.11.19"
     - name: Set up Python
@@ -195,7 +195,7 @@ jobs:
       with:
         persist-credentials: false
     - name: Install uv
-      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       with:
         version: ">=0.11.19"
     - name: Set up Python
@@ -228,7 +228,7 @@ jobs:
       with:
         persist-credentials: false
     - name: Install uv
-      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       with:
         version: ">=0.11.19"
     - name: Set up Python
@@ -240,6 +240,46 @@ jobs:
       run: uv sync --extra dev --extra gui --locked
     - name: GUI smoke tests
       run: uv run --no-sync pytest tests/gui/ -n auto -v --tb=short
+
+  gui-cross-os:
+    needs: [schedule-gate, privacy-gates]
+    if: needs.schedule-gate.outputs.should_run == 'true'
+    # Fast GUI subset on the other supported OSes. Windows rides every event;
+    # macOS only the schedule/dispatch sweep (10x billing), matching matrix-prep.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('["windows-latest", "macos-latest"]') || fromJSON('["windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Install uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      with:
+        version: ">=0.11.19"
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: '3.12'
+    - name: Install dependencies (locked)
+      run: uv sync --extra dev --extra gui --locked
+    - name: GUI subset (all OSes)
+      run: >
+        uv run --no-sync pytest
+        tests/gui/test_gui_smoke.py
+        tests/gui/test_gui_helpers.py
+        tests/gui/test_export_open_path.py
+        tests/gui/test_save_dialog_errors.py
+        tests/unittests/test_path_safety.py
+        -n auto -v --tb=short
+    - name: WebView2 probe tests (Windows only)
+      if: matrix.os == 'windows-latest'
+      run: uv run --no-sync pytest tests/gui/test_webview2_check.py -n auto -v --tb=short
 
   matrix-prep:
     needs: schedule-gate
@@ -291,7 +331,7 @@ jobs:
       with:
         persist-credentials: false
     - name: Install uv
-      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       with:
         version: ">=0.11.19"
     - name: Set up Python ${{ matrix.python-version }}
@@ -311,6 +351,15 @@ jobs:
     # skip, so build the artifact in the same job that runs pytest.
     - name: Build wheel (packaging test needs a real artifact)
       run: uv build
+    # The distribution proof and clean-install smoke need a real wheel/sdist and
+    # a hermetic venv. They run on the two merge-path OSes only; the scheduled
+    # macOS sweep keeps the plain test matrix.
+    - name: Distribution proof (installed wheel parity)
+      if: matrix.os == 'ubuntu-latest' || matrix.os == 'windows-latest'
+      run: uv run --no-sync python scripts/verify_distribution.py --skip-build
+    - name: Clean-install wheel + sdist CLI smoke
+      if: matrix.os == 'ubuntu-latest' || matrix.os == 'windows-latest'
+      run: uv run --no-sync python scripts/smoke_dist_cli.py
     - name: Test with pytest
       # Cross-version test-pass matrix only (no coverage gate). Coverage is enforced at a single
       # 80% standard by coverage-pr (PRs) and sonar-scan (main); -n auto parallelizes.
@@ -324,7 +373,8 @@ jobs:
     if: >
       needs.schedule-gate.outputs.should_run == 'true' &&
       github.event_name == 'pull_request'
-    # Usually ~11 min; it runs the Playwright GUI tests too, which can hang.
+    # Usually ~11 min; runs combined non-GUI + GUI coverage (NiceGUI user simulation;
+    # Playwright is manual-only, see dev-docs/AGENT_PLAYBOOK.md).
     timeout-minutes: 40
     runs-on: ubuntu-latest
     permissions:
@@ -344,7 +394,7 @@ jobs:
         BASE_REF: ${{ github.base_ref }}
       run: git fetch --no-tags origin "$BASE_REF"
     - name: Install uv
-      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       with:
         version: ">=0.11.19"
     - name: Set up Python
@@ -397,7 +447,7 @@ jobs:
         fetch-depth: 0
         persist-credentials: false
     - name: Install uv
-      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       with:
         version: ">=0.11.19"
     - name: Set up Python
@@ -424,7 +474,7 @@ jobs:
     # --no-quality-gate-wait still works.
     - name: SonarQube Cloud scan (requires token)
       if: env.SONAR_TOKEN_AVAILABLE == 'true'
-      uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4  # v8.5.0
+      uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16  # v8.5.1
       env:
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -478,7 +528,7 @@ jobs:
       with:
         persist-credentials: false
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea  # v4.39.4
+      uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
       with:
         languages: ${{ matrix.language }}
         # security-and-quality satisfies both branch protection gates:
@@ -486,7 +536,7 @@ jobs:
         #   "Require code quality results — severity errors"           [quality queries]
         queries: security-and-quality
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea  # v4.39.4
+      uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
       with:
         category: "/language:${{ matrix.language }}"
 
@@ -500,7 +550,7 @@ jobs:
   ci-issue-notify:
     name: Open / update tracking issue on failure
     needs: [schedule-gate, privacy-gates, static-analysis, owasp-semgrep,
-            gui-smoke, build, coverage-pr, gitleaks, codeql,
+            gui-smoke, gui-cross-os, build, coverage-pr, gitleaks, codeql,
             sonar-scan]
     if: >
       always() &&
@@ -519,6 +569,7 @@ jobs:
         STATIC_ANALYSIS: ${{ needs.static-analysis.result }}
         OWASP_SEMGREP: ${{ needs.owasp-semgrep.result }}
         GUI_SMOKE: ${{ needs.gui-smoke.result }}
+        GUI_CROSS_OS: ${{ needs.gui-cross-os.result }}
         BUILD: ${{ needs.build.result }}
         COVERAGE_PR: ${{ needs.coverage-pr.result }}
         GITLEAKS: ${{ needs.gitleaks.result }}
@@ -534,6 +585,7 @@ jobs:
           "static-analysis:$STATIC_ANALYSIS" \
           "owasp-semgrep:$OWASP_SEMGREP" \
           "gui-smoke:$GUI_SMOKE" \
+          "gui-cross-os:$GUI_CROSS_OS" \
           "build:$BUILD" \
           "coverage-pr:$COVERAGE_PR" \
           "gitleaks:$GITLEAKS" \
@@ -663,7 +715,7 @@ jobs:
   ci-issue-close:
     name: Close ci tracking issues on success
     needs: [schedule-gate, privacy-gates, static-analysis, owasp-semgrep,
-            gui-smoke, build, coverage-pr, gitleaks, codeql,
+            gui-smoke, gui-cross-os, build, coverage-pr, gitleaks, codeql,
             sonar-scan]
     if: >
       always() &&

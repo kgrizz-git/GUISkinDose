@@ -17,6 +17,7 @@ Catalog of every file under `dev-docs/`. Start from [AGENTS.md](../AGENTS.md) fo
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Contributor setup, PR workflow, privacy rules, and pointers to agent playbooks. |
 | [../SUPPORT.md](../SUPPORT.md) | Support channels, intended-use boundary, and no-PHI rules. |
 | [../SECURITY.md](../SECURITY.md) | Private vulnerability reporting and supported-version policy. |
+| [../PRIVACY.md](../PRIVACY.md) | Public privacy policy; source for the Microsoft Store Partner Center privacy policy URL and donation/third-party link disclosures. |
 | [../GOVERNANCE.md](../GOVERNANCE.md) | Solo-maintainer decisions and release ownership. |
 | [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | Contributor Covenant 2.1 community standards. |
 | [../CITATION.cff](../CITATION.cff) | Machine-readable citation; credits upstream PySkinDose. |
@@ -26,6 +27,9 @@ Catalog of every file under `dev-docs/`. Start from [AGENTS.md](../AGENTS.md) fo
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | **Canonical location** — generated license inventory (not repo root). |
 | [../scripts/check_licenses.py](../scripts/check_licenses.py) | CI/local license audit: forbidden copyleft gate and notices inventory generator. |
 | [../scripts/check_doc_freshness.py](../scripts/check_doc_freshness.py) | CI/local doc-freshness checker: broken links, stale path references, inventory contradictions (AGENTS + CHANGELOG), advisory stale-pattern scan. |
+| [../scripts/verify_distribution.py](../scripts/verify_distribution.py) | Installed-wheel distribution proof: hermetic venv, checkout parity, packaged-table hashes, CWD DB isolation, and path-leak checks; CI `build` matrix and release verify job. |
+| [../scripts/smoke_dist_cli.py](../scripts/smoke_dist_cli.py) | Clean-venv wheel/sdist install smoke: in-venv import, console script, `python -m guiskindose --help`, and a positive-PSD CLI calculation. |
+| [../scripts/browser_gui_smoke.py](../scripts/browser_gui_smoke.py) | Opt-in manual Playwright GUI smoke (headless Chromium; never routine CI per `AGENT_PLAYBOOK.md`). |
 | [../scripts/check_complexity.py](../scripts/check_complexity.py) | Ruff C901 complexity gate with qualified function keys and grandfathered caps; wired as pre-push hook and CI static-analysis step. |
 | [../scripts/complexity_caps_helpers.py](../scripts/complexity_caps_helpers.py) | Qualified-key synthesis, cap schema, Git-history comparison, and cap update/migration helpers for the complexity checker. |
 | [complexity_caps.json](complexity_caps.json) | Machine-readable initial per-function complexity caps for the ratcheting gate. |
@@ -64,7 +68,7 @@ Catalog of every file under `dev-docs/`. Start from [AGENTS.md](../AGENTS.md) fo
 | [ui_copy.json](ui_copy.json) | Catalog of high-risk GUI tooltip/help/warning strings used through `copy_text()`. |
 | [glossary.json](glossary.json) | Canonical glossary terms and aliases used by UI copy and help terminology checks. |
 | [feature_doc_matrix.json](feature_doc_matrix.json) | Feature-to-code/test/doc/help traceability matrix for doc-impact review. |
-| GUI smoke tests | `tests/gui/` (requires `pip install -e '.[gui]'`); see `tests/scripts/launch_gui_headless.py` |
+| GUI smoke tests | `tests/gui/` (requires `pip install -e '.[gui]'`); see `tests/scripts/launch_gui_headless.py`; live-server smoke in `tests/gui/test_gui_live_server.py` |
 | [references/](references/README.md) | Links to pydicom, NiceGUI, Plotly, and other dependency docs. |
 
 ---
@@ -98,6 +102,8 @@ Long-lived topic source-of-truth plans. Convention: [HARNESS_ENGINEERING.md](HAR
 | [plans/RICH_EXPORT_PLAN.md](plans/RICH_EXPORT_PLAN.md) | **Source of truth** — rich report export scope, payload architecture, writer phases, GUI/browser/native save UX, and CLI rollout. |
 | [plans/TABULAR_RDSR_INPUT_PLAN.md](plans/TABULAR_RDSR_INPUT_PLAN.md) | Staged plan for CSV/TSV/XLSX exported event-table inputs (Radimetrics, DoseTrack, etc.). Phases 1–5 shipped; Phase 5+ vendor stubs documented in-plan. |
 | [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md) | **In progress** — per-OS double-click app (PyInstaller). Release zips: unsigned Light Windows/Linux on draft publish (`portable-windows-linux-release.yml`); signed Light/Full macOS via **optional** `portable-macos-release.yml` attach (not every release — e.g. `v1.2.0` has none); Full Windows internal until Phase 5. Hospital IT, Microsoft Store MSIX, winget: § Future distribution channels + [references/WINDOWS_CODE_SIGNING.md](references/WINDOWS_CODE_SIGNING.md). |
+| [plans/WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) | **Proposed** — Microsoft Store MSIX channel: individual Store developer account registered (2026-12-27); settled Store signing/package/identity facts, open questions, and Light-first MSIX spike phases; notes macOS signing is already shipped and links the donations plan. |
+| [plans/DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md) | **Proposed** — GitHub funding links, optional in-app support link, Store tip/donation options; 2026-12-27 license review found no blockers and Store policy 10.8.2 disclosure requirements are flagged. |
 | [plans/PORTABLE_PHANTOM_PACKS_PLAN.md](plans/PORTABLE_PHANTOM_PACKS_PLAN.md) | **In progress** — user phantom library, pack manifest, zip install (Phase 2 of portable app). |
 | [plans/PORTABLE_PHASE3_PACK_DOWNLOAD_PLAN.md](plans/PORTABLE_PHASE3_PACK_DOWNLOAD_PLAN.md) | **In progress** — Phase 3 download, pinned URL, Phase 2 manifest pin, cancel/retry, draft-release asset workflow; manual/frozen smokes remain. |
 
@@ -185,6 +191,7 @@ Phased detail derived from diagnostics or master plans.
 | [plans/GUISKINDOSE_PRIVACY_REPUBLICATION_PLAN.md](plans/GUISKINDOSE_PRIVACY_REPUBLICATION_PLAN.md) | Ordered execution plan for DICOM/tabular sanitization, enforceable privacy scanners, fork-preserving publication, and cautious PyPI publication. First `guiskindose` version is **`1.0.0`**. Mechanical rename: [plans/archive/GUISKINDOSE_RENAME_PLAN.md](plans/archive/GUISKINDOSE_RENAME_PLAN.md) (**complete**, PR #73). GitHub/Sonar/URLs: [plans/archive/GUISKINDOSE_GITHUB_RENAME_PLAN.md](plans/archive/GUISKINDOSE_GITHUB_RENAME_PLAN.md) (**complete**, 2026-09-04). |
 | [plans/HTML_EXPORT_BACKGROUND_TASK_FIX_PLAN.md](plans/HTML_EXPORT_BACKGROUND_TASK_FIX_PLAN.md) | HTML/PNG export: Phase 0 capture real exception; Phase 1 stop fake cancel errors; Phase 2 evidence-driven render fix; Phase 3 docs/tests. |
 | [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md) | **In progress** — see **Master plans**. Phase 0 is a one-OS freeze spike before Light/Full release zips. |
+| [plans/PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md) | **In progress** — interactive Playwright E2E against the frozen portable GUI, with weekly and release/tag workflows; implementation landed, Windows/Linux CI E2E and local macOS Full pass recorded, CI macOS arm64 + scheduled/release CI evidence pending GitHub runner capacity. |
 | [plans/archive/PORTABLE_MACOS_RELEASE_SIGNING_PLAN.md](plans/archive/PORTABLE_MACOS_RELEASE_SIGNING_PLAN.md) | **Complete 2026-11-09** — `.github/workflows/portable-macos-release.yml` signs, notarizes, and staples Light and Full arm64 plus optional Full x64; first green run 42653026211. |
 | [plans/DESKTOP_LAUNCHERS_PLAN.md](plans/DESKTOP_LAUNCHERS_PLAN.md) | **In progress** — double-click launchers for source checkouts (`GUISkinDose.command`, generated `.lnk` / `.desktop`) with the app icon; stopgap until the portable app. |
 | [plans/PR22_NITPICKS_AND_WORKTREE_HOOKS_PLAN.md](plans/PR22_NITPICKS_AND_WORKTREE_HOOKS_PLAN.md) | PR 22 review nitpicks (code block tags & fixture reuse) + worktree-aware commit message git hook. |
@@ -200,6 +207,7 @@ Phased detail derived from diagnostics or master plans.
 
 | File | Purpose |
 |---|---|
+| [plans/archive/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md](plans/archive/TEST_AND_BUILT_APP_CI_EXPANSION_PLAN.md) | **Complete** (2026-12-21) — broader functional tests (CLI exports, all bundled RDSRs, full GUI flow, human mesh, plot modes, cross-OS GUI, manual browser smoke) and built-artifact verification (distribution proof, clean wheel/sdist CLI smoke, portable release self-check/GUI launch checks). |
 | [plans/archive/EXPORT_FAILURE_MESSAGING_PLAN.md](plans/archive/EXPORT_FAILURE_MESSAGING_PLAN.md) | **Complete** (2026-11-26) — export failures are classified into missing package, missing browser, incomplete install, and portable repair; the GUI shows actionable catalog-backed guidance (PNG offers `plotly_get_chrome -y`, portable builds never see pip), event-table XLSX failures are handled, and CLI exports print the code-owned install hint. |
 | [plans/archive/NATIVE_FILE_DIALOG_ERRORS_PLAN.md](plans/archive/NATIVE_FILE_DIALOG_ERRORS_PLAN.md) | **Complete** (2026-11-23) — a failed native phantom-pack file dialog now shows the install-failure message instead of doing nothing: dialog errors propagate to `native_install` (one log event, one notification) while a falsy result stays a silent cancel. `_get_save_path` follow-up completed in [plans/archive/NATIVE_SAVE_DIALOG_ERRORS_PLAN.md](plans/archive/NATIVE_SAVE_DIALOG_ERRORS_PLAN.md) (2026-11-24); `--native` manual smoke pending. |
 | [plans/archive/NATIVE_SAVE_DIALOG_ERRORS_PLAN.md](plans/archive/NATIVE_SAVE_DIALOG_ERRORS_PLAN.md) | **Complete** (2026-11-24) — a failed native save dialog now notifies instead of looking like a cancel: `_request_native_save_path` propagates failures, `_get_save_path` logs one ERROR event and shows one notification, falsy results stay silent cancels. `--native` manual smoke pending. |

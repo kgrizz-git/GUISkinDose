@@ -129,7 +129,7 @@ entries:
   value_hash: 9a14a19e434922c22ceb79849756b689a2dc71b17a5056a60cf4137a9b32fc1f
   severity: high
   created_at: '2026-09-18T19:36:54+00:00'
-  expires_at: '2026-12-17T19:36:54+00:00'
+  expires_at: '2027-03-22T16:40:18+00:00'
 - file_path: src/guiskindose/table_data/correction_table_and_pad_attenuation.csv
   line_number: 2
   line_content_hash: 7efbf5810be04a08d3ec9413c23adb1a3c3c32974779b4dedc66c5f009896139
