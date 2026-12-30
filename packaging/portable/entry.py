@@ -24,6 +24,11 @@ Order matters (see ``dev-docs/plans/PORTABLE_APP_PLAN.md`` -> Freeze):
    workflow can prove its firewall rule blocks the exe.
    ``--png-check <dir>`` renders dose-map PNGs through the Chromium bundled in
    the onedir (Full shape only; see ``pngcheck.py``).
+   ``--gui-check <dir>`` starts the real GUI headless, checks the token-gated
+   HTTP assets, and writes a value-free report (see ``guicheck.py``).
+   ``--gui-e2e-server <port>`` starts the browser-mode GUI headless for the
+   external frozen GUI E2E driver; it requires a token supplied in the
+   process environment and never prints or writes it.
 """
 
 from __future__ import annotations
@@ -56,6 +61,8 @@ def _host_platform() -> str:
 
 # Opt-out for shared machines: no diagnostic file is written when this is set.
 NO_FILE_LOG_ENV = "GUISKINDOSE_NO_FILE_LOG"
+E2E_TOKEN_ENV = "GUISKINDOSE_E2E_TOKEN"
+_E2E_TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{43,128}")
 
 # Browser mode (Linux) prints its launch URL with the per-launch token
 # (``loopback_security.TOKEN_QUERY_PARAM``). That URL is a credential, so it must
@@ -332,7 +339,77 @@ def _native_window() -> bool:
     return not sys.platform.startswith("linux")
 
 
-_HEADLESS_FLAGS = ("--self-check", "--network-probe", "--png-check")
+_HEADLESS_FLAGS = ("--self-check", "--network-probe", "--png-check", "--gui-check")
+
+
+def _parse_e2e_port(value: str) -> int | None:
+    """Parse an explicit TCP port for the frozen E2E server mode."""
+    if not value.isascii() or not value.isdigit():
+        return None
+    port = int(value)
+    return port if 1 <= port <= 65535 else None
+
+
+def _serve_gui_e2e(port: int, token: str) -> int:
+    """Start the browser-mode GUI with the supplied token until signalled."""
+    logger = logging.getLogger("guiskindose.portable")
+    if not isinstance(token, str) or _E2E_TOKEN_RE.fullmatch(token) is None:
+        logger.error("--gui-e2e-server requires a valid E2E token")
+        return 2
+    from guiskindose.gui.server import start_gui_server
+
+    try:
+        handle = start_gui_server(
+            port=port,
+            open_browser=False,
+            announce_token=False,
+            launch_token=token,
+        )
+    except Exception as exc:
+        logger.error("gui e2e server failed to start (%s)", type(exc).__name__)
+        return 1
+
+    stop_requested = threading.Event()
+
+    def _request_stop(_signum: int, _frame: object) -> None:
+        stop_requested.set()
+
+    previous: dict[int, object] = {}
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        with contextlib.suppress(OSError, ValueError):
+            previous[signum] = signal.getsignal(signum)
+            signal.signal(signum, _request_stop)
+    try:
+        while not stop_requested.wait(0.2):
+            if not handle.is_alive:
+                logger.error("gui e2e server stopped unexpectedly")
+                return 1
+    finally:
+        stopped = handle.stop(timeout=15)
+        for signum, old_handler in previous.items():
+            with contextlib.suppress(OSError, ValueError):
+                signal.signal(signum, old_handler)  # type: ignore[arg-type]
+    if not stopped:
+        logger.error("gui e2e server did not stop")
+        return 1
+    return 0
+
+
+def _run_gui_e2e_mode(argv: list[str]) -> int:
+    """Validate E2E server arguments/token and run the headless server."""
+    logger = logging.getLogger("guiskindose.portable")
+    if len(argv) != 2 or not argv[1].strip():
+        logger.error("--gui-e2e-server requires a port")
+        return 2
+    port = _parse_e2e_port(argv[1].strip())
+    if port is None:
+        logger.error("--gui-e2e-server requires a valid port")
+        return 2
+    token = os.environ.pop(E2E_TOKEN_ENV, "")
+    if not token:
+        logger.error("--gui-e2e-server requires a valid E2E token")
+        return 2
+    return _serve_gui_e2e(port, token)
 
 
 def main(argv: list[str]) -> int:
@@ -340,6 +417,8 @@ def main(argv: list[str]) -> int:
     _configure_file_log()
     _quiet_browser_loggers()
     logger = logging.getLogger("guiskindose.portable")
+    if argv and argv[0] == "--gui-e2e-server":
+        return _run_gui_e2e_mode(argv)
     if argv and argv[0] in _HEADLESS_FLAGS and (len(argv) < 2 or not argv[1].strip()):
         # Fail closed: a missing or blank directory must never fall through to the GUI.
         # Logged once: the console handler shows it in a console build, and the file
@@ -358,6 +437,10 @@ def main(argv: list[str]) -> int:
         from pngcheck import run_png_check
 
         return run_png_check(argv[1], process_start=_PROCESS_START)
+    if argv and argv[0] == "--gui-check":
+        from guicheck import run_gui_check
+
+        return run_gui_check(argv[1])
 
     from guiskindose.gui.app import run_gui
     from guiskindose.privacy import install_value_safe_excepthook

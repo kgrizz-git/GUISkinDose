@@ -124,8 +124,8 @@ def test_wheel_contains_correction_runtime_tables() -> None:
 def test_sdist_contains_correction_runtime_tables() -> None:
     """The ``dist/*.tar.gz`` file list must cover the same set as the wheel.
 
-    Build-and-install from the sdist is out of scope (needs network build
-    deps); list parity is the Phase D bar.
+    List parity stays the bar here; the real sdist build-and-install proof
+    lives in ``scripts/smoke_dist_cli.py`` (CI) and needs network build deps.
     """
     dist = Path(__file__).resolve().parents[2] / "dist"
     sdist = _single_artifact(dist, "guiskindose-*.tar.gz", "sdist")

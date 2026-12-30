@@ -19,12 +19,48 @@ That keeps SemVer and contributor history organized.
 
 ## [Unreleased]
 
+### Added
+
+- **Public privacy policy** (2026-12-28) — added [PRIVACY.md](PRIVACY.md) covering local-only
+  processing, no telemetry/uploads, loopback-only GUI networking, default logging, future optional
+  Store/donation-link disclosures, and support/private-reporting contacts. Linked from
+  README/SUPPORT and recorded as the Partner Center privacy policy URL source in the
+  Store/donations plans.
+
+- **Headless GUI server seam** (2026-12-21) — `guiskindose.gui.app.run_gui()` accepts
+  `open_browser=False` (the launch URL is still printed, but no browser is opened), and the new
+  `guiskindose.gui.server.start_gui_server()` starts browser-mode NiceGUI in a worker thread and
+  returns a handle with the bound loopback port, the launch token, and an explicit `stop()`.
+  `run_gui()` uses the same launch preparation. The portable app's hidden `--gui-check` mode uses
+  it to fetch `/` and a bundled static asset with the token-bootstrapped session cookie and to
+  reject unauthenticated requests; it is a verification mode, not a new user command.
+
+- **Frozen portable GUI E2E verification** (2026-12-23) — the portable app gains a hidden
+  `--gui-e2e-server <port>` mode with per-child token handoff, and `scripts/portable_gui_e2e.py`
+  drives the frozen Light/Full browser UI through example load, calculation, Results, and JSON
+  export on a weekly schedule, `v[0-9]*` tags, and release checks (never PR routine CI). It is
+  a verification mode, not a new user command; normal GUI authentication is unchanged. The driver
+  requires the launched process to own the listening port, stops only its own process tree, and
+  requires a clean exit where SIGTERM exists (Windows reports graceful shutdown as not exercised).
+  The psutil floor rises to 6.0 for `Process.net_connections`.
+
 ### Security
+
+- **pypdf 7.2.0 and wcmatch 13.0.0** (2026-12-22) — raises the pypdf floor to 7.2.0 in the root
+  and privacy-scan locks (clears GHSA-vxwm-8m4v-3m2w, excessive memory use via crafted CMap
+  entries) and refreshes the isolated Semgrep lock to wcmatch 13.0.0 (clears
+  GHSA-5fhc-4v76-7q52, polynomial-time ReDoS). Dose calculation is unchanged.
 
 - **NiceGUI 4.2.0** (2026-12-15) — replaces `orjson 3.11.9` with `meteorjson 3.13.0` and clears
   PYSEC-2026-4403, PYSEC-2026-4405, and PYSEC-2026-4406 (orjson hash collisions, released-memoryview
   use-after-free, and compact-serializer out-of-bounds write), which had no fixed orjson release. The
   `gui` and `gui-native` extras now require `nicegui>=4.2.0,<5`. Dose calculation is unchanged.
+
+### Fixed
+
+- **phi-scan reviewed-baseline expiry** (2026-12-22) — extended the expired 90-day baseline entry
+  for the synthetic `device_info.csv` header so the advisory CSV/TSV scan passes again; no raw
+  values were added and the deterministic privacy gates are unchanged.
 
 ## [1.2.0] - 2026-12-05
 
