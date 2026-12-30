@@ -7,7 +7,7 @@ static-analysis environment (`dev` + `gui` extras):
 uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices
 ```
 
-Regenerate with `uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices` (last updated: 2026-12-24).
+Regenerate with `uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices` (last updated: 2026-12-30).
 
 Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIANCE.md`](LICENSE_COMPLIANCE.md).
 
@@ -112,7 +112,7 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | reportlab | 5.1.3 | BSD-3-Clause | https://www.reportlab.com/ |
 | requests | 2.34.2 | Apache-2.0 | Documentation, https://requests.readthedocs.io |
 | rich | 15.0.0 | MIT | Documentation, https://rich.readthedocs.io/en/latest/ |
-| ruff | 0.17.6 | MIT | https://docs.astral.sh/ruff |
+| ruff | 0.17.8 | MIT | https://docs.astral.sh/ruff |
 | scipy | 1.17.1 | BSD-3-Clause | homepage, https://scipy.org/ |
 | shellcheck_py | 0.11.0.1 | MIT | https://github.com/ryanrhee/shellcheck-py |
 | simple-websocket | 1.1.0 | MIT | Homepage, https://github.com/miguelgrinberg/simple-websocket |
