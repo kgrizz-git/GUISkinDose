@@ -398,7 +398,7 @@ Hospital and enterprise desktops often block software that is **unsigned**, **un
 
 ## Future distribution channels (post-v1)
 
-These are **not** scheduled phases in this plan. They are documented so maintainers can choose a follow-on initiative if hospital IT or SmartScreen block direct zips. Canonical research (prices, MSIX, winget, Store rules) lives in **[../references/WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md)** (last researched 2026-11-07; re-verify before acting). High-level map:
+These are **not** scheduled phases in this plan. They are documented so maintainers can choose a follow-on initiative if hospital IT or SmartScreen block direct zips. Canonical research (prices, MSIX, winget, Store rules) lives in **[../references/WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md)** (last researched 2026-11-07; Store MSIX submission/limits/policy re-verified 2026-12-27; re-verify before acting). High-level map:
 
 | Channel | Fits frozen PyInstaller onedir? | Signing / cost (summary) | IT / SmartScreen notes |
 |---------|--------------------------------|---------------------------|-------------------------|
@@ -409,7 +409,13 @@ These are **not** scheduled phases in this plan. They are documented so maintain
 | **winget** | Yes with `InstallerType: zip` + nested portable — [detail](../references/WINDOWS_CODE_SIGNING.md#winget-in-detail) | Manifest submission; signing recommended | Trusted `winget` source can adjust MOTW; **not** a guarantee for Smart App Control or allow-lists |
 | **Mac App Store** | **Different product** — sandbox, review (policy not researched in this note) | Apple Developer Program; not notarization-only | Separate from Developer ID zips; re-verify embedded-browser rules before Full |
 
-**If Store distribution is pursued later**, treat it as a **new plan** (not Phase 6 of this file): MSIX spike on Windows Light, phantom library path under MSIX local cache vs `%LOCALAPPDATA%` ([WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md#msix-packaging-of-the-pyinstaller-onedir)), Store certification for research/QA software, and whether Full + bundled Chromium is acceptable to Store policy. **Do not** assume Store replaces Phase 5 for users who still download zips from GitHub.
+**Store distribution is now being pursued as a separate plan** (not Phase 6 of this file; an
+individual Store developer account was registered 2026-12-27):
+[WINDOWS_STORE_MSIX_PLAN.md](WINDOWS_STORE_MSIX_PLAN.md) covers the MSIX spike on Windows Light, the
+phantom library path under MSIX local cache vs `%LOCALAPPDATA%`
+([WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md#msix-packaging-of-the-pyinstaller-onedir)),
+Store certification for research/QA software, and whether Full + bundled Chromium is acceptable to
+Store policy. **Do not** assume Store replaces Phase 5 for users who still download zips from GitHub.
 
 **winget** is a lighter follow-on than Store: publish manifests after Windows signing so `winget install` can serve IT-managed machines; see the winget section in the research note.
 
@@ -456,5 +462,6 @@ Link hub: [PORTABLE_EXECUTABLE_PACKAGING.md](../references/PORTABLE_EXECUTABLE_P
 | [references/PORTABLE_EXECUTABLE_PACKAGING.md](../references/PORTABLE_EXECUTABLE_PACKAGING.md) | Packaging research (tooling, Java non-goal) |
 | [references/WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md) | Windows Authenticode, Microsoft Store MSIX, winget (sourced 2026-11-07) |
 | [RELEASES_AND_DISTRIBUTION.md](../RELEASES_AND_DISTRIBUTION.md) | Where release assets are described |
+| [PORTABLE_GUI_E2E_PLAN.md](PORTABLE_GUI_E2E_PLAN.md) | Follow-up plan: interactive Playwright E2E against the frozen portable GUI, weekly and release/tag validation |
 | [ADDITIONAL_PHANTOMS.md](../ADDITIONAL_PHANTOMS.md) | How the clinical library is produced |
 | [PRIVACY_AND_SENSITIVE_ASSETS.md](../PRIVACY_AND_SENSITIVE_ASSETS.md) | STL hashes and what may ship |

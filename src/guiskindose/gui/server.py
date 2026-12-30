@@ -17,6 +17,7 @@ import time
 from nicegui import app
 
 from .app import _loopback_port_is_free, _prepare_gui, _serve_gui, _wait_for_port
+from .loopback_security import is_valid_launch_token
 
 
 class GuiServerHandle:
@@ -32,6 +33,11 @@ class GuiServerHandle:
     def token(self) -> str:
         """Launch token for the token-bootstrapped session cookie (never log it)."""
         return self._token
+
+    @property
+    def is_alive(self) -> bool:
+        """True while the worker thread is still running."""
+        return self._thread.is_alive()
 
     def wait_until_listening(self, timeout: float = 30.0) -> bool:
         """True once the loopback port accepts connections."""
@@ -60,17 +66,28 @@ def start_gui_server(
     open_browser: bool = False,
     announce_token: bool = False,
     timeout: float = 30.0,
+    launch_token: str | None = None,
 ) -> GuiServerHandle:
     """Start the browser-mode GUI in a worker thread and wait until it listens.
 
     This is the headless seam for ``--gui-check`` and live-server tests. The
     launch token is returned only on the handle and is never printed when
-    ``announce_token`` is false. Raises TimeoutError after stopping a server
-    that never listened.
+    ``announce_token`` is false. ``launch_token`` is an internal explicit-token
+    seam for the frozen E2E server; normal callers leave it None. Raises
+    TimeoutError after stopping a server that never listened.
     """
     if timeout <= 0:
         raise ValueError("timeout must be positive")
-    launch = _prepare_gui(False, host, port, open_browser=open_browser, announce_token=announce_token)
+    if launch_token is not None and not is_valid_launch_token(launch_token):
+        raise ValueError("invalid launch token")
+    launch = _prepare_gui(
+        False,
+        host,
+        port,
+        open_browser=open_browser,
+        announce_token=announce_token,
+        launch_token=launch_token,
+    )
     if launch is None or launch.token is None:  # pragma: no cover - browser mode always prepares
         raise RuntimeError("browser-mode GUI did not produce a launch token")
     if not _loopback_port_is_free(launch.port):
@@ -78,7 +95,7 @@ def start_gui_server(
     thread = threading.Thread(target=_serve_gui, args=(launch,), name="guiskindose-gui-server", daemon=True)
     thread.start()
     handle = GuiServerHandle(port=launch.port, token=launch.token, thread=thread)
-    if not handle.wait_until_listening(timeout=timeout) or not thread.is_alive():
+    if not handle.wait_until_listening(timeout=timeout) or not handle.is_alive:
         if not handle.stop(timeout=timeout):
             raise TimeoutError("GUI server did not start listening and did not stop")
         raise TimeoutError("GUI server did not start listening")

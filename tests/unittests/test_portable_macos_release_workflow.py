@@ -1,5 +1,6 @@
 """Static checks for the macOS release signing workflow (no codesign or notary on the runner)."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -45,7 +46,7 @@ def test_portable_macos_release_triggers_and_environment() -> None:
         assert wf["jobs"][job_name]["environment"] == "macos-release"
 
     arm_perms = wf["jobs"]["sign-macos"]["permissions"]
-    assert arm_perms["contents"] == "write"
+    assert arm_perms["contents"] == "read"
     assert arm_perms["actions"] == "read"
     intel_perms = wf["jobs"]["macos-intel-full"]["permissions"]
     assert intel_perms["contents"] == "read"
@@ -209,14 +210,11 @@ def test_sign_macos_step_order_and_conditions() -> None:
     assert names.index("Import signing certificate and notary key") < names.index("Developer ID sign (sign-only)")
     assert names.index("Developer ID sign (sign-only)") < names.index("Verify Developer ID seals after sign")
     assert names.index("Notarize, staple, and write release zip") < names.index("Upload stapled zip and checksum")
-    assert names.index("Notarize, staple, and write release zip") < names.index("Attach to GitHub Release")
+    assert "Attach to GitHub Release" not in names
 
     upload = next(s for s in steps if s.get("name") == "Upload stapled zip and checksum")
-    attach = next(s for s in steps if s.get("name") == "Attach to GitHub Release")
     teardown = next(s for s in steps if s.get("name") == "Restore keychain and delete secrets from disk")
     assert upload.get("if") == "success()"
-    assert attach.get("if") is not None
-    assert "success()" in attach["if"]
     assert teardown.get("if") == "always()"
 
     notarize = next(s for s in steps if s.get("name") == "Notarize, staple, and write release zip")
@@ -248,6 +246,39 @@ def test_intel_job_has_no_release_attach() -> None:
     assert "Attach to GitHub Release" not in names
     assert "Verify stapled zip expansion" in names
     assert names.index("Notarize, staple, and write release zip") < names.index("Upload stapled zip")
+
+
+def test_macos_attach_is_non_secret_single_owner_and_gates_attach() -> None:
+    wf = _load(RELEASE_WF)
+    attach = wf["jobs"]["macos-attach"]
+    assert attach["needs"] == "sign-macos"
+    assert "environment" not in attach
+    assert attach["permissions"] == {"contents": "write", "actions": "read"}
+    assert "Attach to GitHub Release" in _named_steps(attach)
+    assert "frozen GUI E2E" in " ".join(_named_steps(attach))
+    names = _named_steps(attach)
+    assert names.index("Expand signed app and run frozen GUI E2E") < names.index("Attach to GitHub Release")
+    assert "playwright" in RELEASE_WF.read_text(encoding="utf-8")
+    for secret_job in ("sign-macos", "macos-intel-full"):
+        steps_text = json.dumps(wf["jobs"][secret_job]["steps"])
+        assert "playwright" not in steps_text.lower()
+
+
+def test_macos_intel_and_published_e2e_are_non_secret_and_bounded() -> None:
+    wf = _load(RELEASE_WF)
+    intel_e2e = wf["jobs"]["macos-intel-gui-e2e"]
+    assert "environment" not in intel_e2e
+    assert intel_e2e["needs"] == "macos-intel-full"
+    assert "Attach to GitHub Release" not in _named_steps(intel_e2e)
+    assert intel_e2e["permissions"] == {"contents": "read", "actions": "read"}
+    published = wf["jobs"]["macos-published-gui-e2e"]
+    assert "environment" not in published
+    assert published["needs"] == ["macos-attach"]
+    assert published["permissions"] == {"contents": "read", "actions": "read"}
+    assert "github.event_name == 'release'" in published["if"]
+    assert "needs.macos-attach.result != 'cancelled'" in published["if"]
+    for job_name in ("macos-attach", "macos-intel-gui-e2e", "macos-published-gui-e2e"):
+        assert wf["jobs"][job_name]["timeout-minutes"] == 45
 
 
 def test_workflow_run_blocks_avoid_inline_expressions() -> None:

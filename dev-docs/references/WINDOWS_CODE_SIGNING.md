@@ -2,7 +2,9 @@
 
 Research note for Phase 5 (**Authenticode on direct-download zips**) and for **future** channels (Microsoft Store MSIX, winget) described in [../plans/PORTABLE_APP_PLAN.md](../plans/PORTABLE_APP_PLAN.md) § *Hospital IT and end-user trust* and § *Future distribution channels (post-v1)*. Prices and rules change, so re-check each source before acting.
 
-All sources accessed 2026-11-07 unless noted; Store MSI/EXE SmartScreen rows re-verified 2026-12-07. "UNVERIFIED" marks claims not confirmed on a primary source.
+All sources accessed 2026-11-07 unless noted; Store MSI/EXE SmartScreen rows re-verified 2026-12-07; Store MSIX submission
+signing, package limits, listing prerequisites, and Store policy 10.2.1 re-verified 2026-12-27. "UNVERIFIED" marks claims not
+confirmed on a primary source.
 
 ## Comparison
 
@@ -10,7 +12,7 @@ All sources accessed 2026-11-07 unless noted; Store MSI/EXE SmartScreen rows re-
 |---|---|---|---|---|---|
 | SignPath Foundation (free OSS) | Free | OSI license, no proprietary code, already released, MFA, defined roles, verifiable CI builds, code-signing policy page | "SignPath Foundation" (project only in file product metadata) | Excellent: official GitHub Action, GitHub-hosted runners required, origin verification | Reputation builds over time; shared Foundation cert may carry existing reputation (UNVERIFIED) |
 | Microsoft Artifact Signing (ex-Trusted Signing) | $9.99/mo Basic (5,000 sigs) | Paid Azure subscription; individuals in US or Canada only | Your validated legal name (CN/O), plus city/state/country | Excellent: GitHub Actions, SignTool, PowerShell, SDK; no hardware | No instant reputation; accumulates |
-| Microsoft Store, MSIX | Free individual registration | Gov ID + selfie verification | Microsoft re-signs | Manual/Partner Center upload (API possible) | No warnings for Store installs |
+| Microsoft Store, MSIX | Free individual registration | Gov ID + selfie verification | Microsoft re-signs | Manual/Partner Center upload (Microsoft Store Developer CLI possible after first publication) | No warnings for Store installs |
 | Microsoft Store, EXE/MSI | Free registration, but you must sign | As above | Your cert | Needs your own signing anyway | Store-mediated install: no SmartScreen prompt (re-verified 2026-12-07); UAC may still appear; you must Authenticode before submission |
 | Certum Open Source Code Signing | From EUR 69 (set w/ card+reader) | Individual OSS developers | "Open Source Developer, <your name>" | Poor: physical smart card; no cloud option on that page | No instant reputation |
 | SSL.com OV/IV + eSigner | eSigner Tier 1 $20/mo (20 signings); cert price extra (UNVERIFIED, ~$129+/yr) | Individual (IV) or org (OV) | Your name | Good: cloud HSM, CodeSignTool GitHub Action | No instant reputation |
@@ -45,6 +47,41 @@ All sources accessed 2026-11-07 unless noted; Store MSI/EXE SmartScreen rows re-
 - MSI/EXE submitted through the Store: Microsoft does **not** re-sign your installer; you must Authenticode-sign before submission. Store-mediated installation avoids SmartScreen prompts during install (UAC may still appear). Source: https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msi/app-package-requirements and https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options (re-checked 2026-12-07).
 - Free (unpaid) apps are allowed; specific policy text for free apps not separately fetched (UNVERIFIED beyond general policy).
 - Fit: the PyInstaller onedir would need to be wrapped in MSIX (e.g. MSIX Packaging Tool or makeappx) to get free signing.
+- **Re-verified 2026-12-27:** Store submission accepts unsigned MSIX/AppX packages; the Store automatically re-signs them after
+  certification, so no CA-trusted certificate, `.pfx`/`.cer`, or HSM is needed for Store MSIX. Sources:
+  https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options and
+  https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements (also
+  https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app). MSI/EXE submissions still require
+  developer Authenticode.
+- **Re-verified 2026-12-27:** Store MSIX/AppX package limits are 25 GB per `.msix`/`.appx` or `.msixbundle`/`.appxbundle`;
+  SHA-256 block-map hashes; the Windows App Certification Kit (WACK) is recommended before submission. Source:
+  https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements.
+- **Re-verified 2026-12-27:** MSIX Store updates are automated with the **Microsoft Store Developer CLI** (`msstore`), which
+  calls Partner Center APIs. It requires a Microsoft Entra ID tenant associated with the Partner Center account and a first
+  published listing; reserve the name and complete the first Partner Center submission/publication (including the age-rating
+  questionnaire) manually first. Individual accounts sign in with a personal Microsoft account by default, so Entra tenant
+  association is an extra account action. The older Store submission API link covers the MSI/EXE route, not MSIX. Sources:
+  https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/overview and
+  https://learn.microsoft.com/en-us/windows/apps/publish/prepare-developer-account.
+- **Listing prerequisites (re-verified 2026-12-27):** accurate name/description/category, Store logo/PNG logo assets, at
+  least one screenshot, age rating, accurate limitations/legal disclaimers, and a **privacy policy URL that is required for
+  Win32/packaged desktop apps even when they collect no personal data** (policy 10.5.1). Sources:
+  https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist,
+  https://learn.microsoft.com/en-us/windows/apps/publish/store-policies, and
+  https://learn.microsoft.com/en-us/windows/apps/publish/fix-submission-failures.
+- **Store policy 10.8.2 (re-verified 2026-12-27):** pure voluntary donations must use the Microsoft
+  payment request API or a secure third-party purchase API; if users receive digital goods or services
+  in return, use the Microsoft Store in-product purchase API instead. Third-party purchase API
+  requirements include provider identification/authentication/confirmation, PCI DSS where applicable,
+  browser redirection after install allowed for registration/transactions, and disclosure in Partner
+  Center. Individual accounts cannot require financial information for primary functionality
+  (10.8.3). Source: https://learn.microsoft.com/en-us/windows/apps/publish/store-policies. Donation/
+  tip design is tracked in [../plans/DONATIONS_AND_TIPS_PLAN.md](../plans/DONATIONS_AND_TIPS_PLAN.md).
+- **Store policy 10.2.1 (re-verified 2026-12-27):** products that browse the web must use Chromium or Gecko and be updated
+  within two major versions of those engines; current Store policy also requires accurate metadata/limitations and legally
+  required warnings/disclaimers. Applicability to GUISkinDose's embedded offline report renderer (not a browser product) is
+  unresolved and is tracked in [../plans/WINDOWS_STORE_MSIX_PLAN.md](../plans/WINDOWS_STORE_MSIX_PLAN.md). Source:
+  https://learn.microsoft.com/en-us/windows/apps/publish/store-policies.
 
 ### 5. Other CAs
 - Certum Open Source: from EUR 69, card + reader set, issued to a natural person with "Open Source Developer" prefix. Cloud (SimplySign) option not shown on that page (UNVERIFIED). Source: https://shop.certum.eu/open-source-code-signing.html (2026-11-07). A physical card does not fit GitHub-hosted runners.
@@ -60,7 +97,7 @@ All sources accessed 2026-11-07 unless noted; Store MSI/EXE SmartScreen rows re-
 ## Recommendation
 1. Apply to SignPath Foundation now. It is free, CI-native, and fits an OSI-licensed, GitHub-Actions-built project. Add the code-signing policy section to the README/docs and set up MFA and roles. The downside is the publisher reads "SignPath Foundation."
 2. If SignPath declines or is slow, use Artifact Signing at $9.99/mo. The maintainer qualifies as a US individual. The cert shows the maintainer's legal name and city/state.
-3. Treat Microsoft Store **MSIX** as the simplest Store route that removes SmartScreen warnings without buying a CA cert (EXE/MSI Store paths still need your Authenticode). Consider MSIX later if packaging the onedir proves practical.
+3. Treat Microsoft Store **MSIX** as the simplest Store route that removes SmartScreen warnings without buying a CA cert (EXE/MSI Store paths still need your Authenticode). The maintainer registered an individual Store developer account on 2026-12-27; the Light-first MSIX spike is proposed in [../plans/WINDOWS_STORE_MSIX_PLAN.md](../plans/WINDOWS_STORE_MSIX_PLAN.md).
 4. Skip EV, Certum hardware, and full-price CA certs. They cost more and give no SmartScreen advantage.
 5. Add winget after signing; it does not require signing but signed binaries reduce AV false positives.
 
@@ -106,9 +143,9 @@ Short answer: mostly yes for the community `winget` source, with caveats. winget
 
 - A full-trust desktop app declares `uap10:RuntimeBehavior="packagedClassicApp"` or `"win32App"` and `uap10:TrustLevel="mediumIL"`. The older equivalent is `EntryPoint="Windows.FullTrustApplication"` with the `rescap:Capability Name="runFullTrust"`. Source: https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes and https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/how-to-create-a-package-manifest-manually.
 - The manifest needs `Identity` (Name, Publisher, Version, ProcessorArchitecture), `Properties` (DisplayName, PublisherDisplayName, Logo), `TargetDeviceFamily Name="Windows.Desktop"` with MinVersion and MaxVersionTested, and `uap:VisualElements` with Square150x150Logo and Square44x44Logo. Source: https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/how-to-create-a-package-manifest-manually.
-- The `Identity/@Publisher` string must exactly match the subject of the signing certificate. Source: https://learn.microsoft.com/en-us/windows/win32/appxpkg/how-to-sign-a-package-using-signtool.
+- For a sideloaded or self-signed package, `Identity/@Publisher` must exactly match the subject of the signing certificate; for a Store MSIX, identity values (`Name`, `Publisher`, `PublisherDisplayName`) instead come from the name reserved in Partner Center. Source: https://learn.microsoft.com/en-us/windows/win32/appxpkg/how-to-sign-a-package-using-signtool and https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements.
 - For Windows 10/11 Store packages, the fourth version field must be 0. Source: https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements.
-- The build is `makeappx pack /d <dir> /p app.msix` and then `signtool sign /fd SHA256 /f cert.pfx app.msix`. Source: https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool and the signtool page above.
+- The build is `makeappx pack /d <dir> /p app.msix` and then `signtool sign /fd SHA256 /f cert.pfx app.msix` for sideloading/local testing. For Store submission, an unsigned `.msix`/`.msixupload` is accepted and Microsoft re-signs it after certification. Source: https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool, the signtool page above, and the Store package requirements page (re-verified 2026-12-27).
 - The GitHub `windows-2025` image ships Windows SDK 10.0.26100.0, which contains makeappx and signtool. Source: https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md.
 - Package files install to the `WindowsApps` folder under Program Files and are read-only. Windows blocks launch if they are tampered with. Writes inside the package are not allowed. Source: https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes.
 - On Windows 10 1903 and later, new files and folders created under `AppData\Local`, `Local\Microsoft`, `Roaming`, and `Roaming\Microsoft` are redirected to a private per-user, per-package location. Existing files at the real path are opened and modified in place. Source: same page.

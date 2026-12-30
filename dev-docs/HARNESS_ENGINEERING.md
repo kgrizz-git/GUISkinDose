@@ -62,6 +62,7 @@ Agents working in this repository should be able to answer three questions quick
 | Built-distribution proof (installed wheel parity) | `scripts/verify_distribution.py` (CI `build` on Ubuntu/Windows and the release build-verify job) |
 | Clean wheel/sdist CLI smoke | `scripts/smoke_dist_cli.py` |
 | Portable frozen verification | `packaging/portable/selfcheck.py`, `packaging/portable/guicheck.py`, `packaging/portable/gui_launch_smoke.py` |
+| Frozen portable GUI E2E (scheduled/release-only Playwright) | `scripts/portable_gui_e2e.py`, `scripts/browser_gui_steps.py`, `scripts/gui_process_helpers.py`; `packaging/portable/entry.py --gui-e2e-server`; weekly/tag `portable-spike.yml` and release workflows; never PR/main routine CI |
 | Opt-in real-browser GUI smoke (manual, never routine CI) | `scripts/browser_gui_smoke.py` (Playwright; see `AGENT_PLAYBOOK.md`) |
 | Stale-brand allowlist (GUISkinDose rename) | `scripts/check_stale_brand.py` (live-tree gate is active; dual-read config/env and historical identity phrases are allowlisted; `CHANGELOG.md` Unreleased is scanned, then the gate stops at the first `## [25.` historical header) |
 | Inventory path rewrite helper (GUISkinDose rename) | `scripts/rewrite_package_paths.py` (`rewrite` dry-run/apply; `scan` report-only) |
@@ -341,6 +342,13 @@ Uses NiceGUI user simulation (no browser). CI runs `tests/gui/` on Ubuntu in the
 The `gui-cross-os` job runs a fast subset on Windows on every event and on macOS only for schedule/dispatch (billing policy): `test_gui_smoke.py`, `test_gui_helpers.py`, `test_export_open_path.py`, `test_save_dialog_errors.py`, `test_path_safety.py`, plus `test_webview2_check.py` on Windows. `tests/gui/test_gui_live_server.py` starts the real ASGI server through `guiskindose.gui.server.start_gui_server()` and checks the token/cookie gate and static route, restoring NiceGUI's process-global state afterward.
 
 Portable GUI checks run against frozen artifacts, not this checkout: `packaging/portable/guicheck.py` (`--gui-check DIR`) starts the GUI headless and checks the token-gated `/` and one static asset; `packaging/portable/gui_launch_smoke.py` checks a native window on Windows/macOS or browser-mode loopback on Linux. Release workflows run them after `--self-check` and before attaching assets.
+
+The frozen portable GUI E2E (`scripts/portable_gui_e2e.py`) drives the built executable's browser-mode GUI with Playwright: it starts `entry.py --gui-e2e-server PORT` with a per-child token, loads the bundled example, calculates, checks Results, exports/downloads JSON, and writes a value-free report. It runs from `portable-spike.yml` on the weekly schedule (Wed 07:23 UTC), `v[0-9]*` tags, and explicit `workflow_dispatch` (`gui_e2e=true`), plus the portable release attach/published-verification jobs; it never runs on `pull_request` or ordinary main pushes. The NiceGUI 4 hidden-plot resize pageerror is counted separately as known runtime noise and tracked in `TO_DO.md`; any other pageerror fails. Local run (dev extra + Playwright Chromium):
+
+```bash
+uv run --no-sync python -m playwright install chromium
+uv run --no-sync python scripts/portable_gui_e2e.py --exe <frozen executable> --edition light --out tmp/gui-e2e
+```
 
 Real-browser smoke is manual only and must stay out of routine CI (see `AGENT_PLAYBOOK.md`):
 

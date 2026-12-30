@@ -13,6 +13,8 @@ This page is the map. Detailed how-tos stay in the linked sources of truth.
 | **GitHub Release** (tag + notes + optional assets) | Maintainer-triggered; drives the PyPI workflow when a Release is published | This page § Cutting a release; [FORK_MAINTAINER_GUIDE.md](FORK_MAINTAINER_GUIDE.md) §6 |
 | **Source / editable install** | Developer path; users install from PyPI | [README.md](../README.md), [AGENTS.md](../AGENTS.md) |
 | **Portable GUI executable** (PyInstaller / `nicegui-pack`) | Partially shipped — signed Light/Full **macOS** zips via `portable-macos-release.yml` (e.g. [v1.1.2](https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.1.2)); unsigned **Light Windows/Linux** via draft-then-publish `portable-windows-linux-release.yml` ([v1.2.0](https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.2.0) first); spikes in `portable-spike.yml` | [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md) |
+| **Microsoft Store MSIX** (proposed) | Individual Store developer account registered; Light-first MSIX spike proposed; Microsoft re-signs MSIX after certification | [plans/WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) |
+| **Donations / tips** (proposed) | GitHub funding links, optional in-app support link, and Store tip evaluation; license review found no blockers | [plans/DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md) |
 
 **Non-goals:** a single binary for all OSes; committing built executables to git; wrapping the stack for the JVM (call CLI/API from Java instead — see the portable-exec note).
 
@@ -138,8 +140,27 @@ already-uploaded Light zip and `.sha256` sidecar from the **draft** release, the
 needs WebView2 121+ already installed; Linux opens in the system browser.
 Release artifacts are verified before attach: macOS runs Full `--self-check`, `--gui-check`, and the
 native launch smoke; Windows/Linux run `--gui-check` plus the Windows native-window and Linux
-browser-mode loopback smokes (`packaging/portable/guicheck.py`, `gui_launch_smoke.py`).
+browser-mode loopback smokes (`packaging/portable/guicheck.py`, `gui_launch_smoke.py`). The signed
+macOS zips and Light Windows/Linux zips also run the frozen Playwright GUI E2E (`scripts/portable_gui_e2e.py`)
+before attach, after moving macOS attach out of the secrets-bearing signing job into a non-secret job;
+published-release verification re-downloads and runs it on the public assets. `portable-spike.yml` runs the
+weekly (Wed 07:23 UTC), `v[0-9]*` tag, and explicit dispatch matrix; none of this runs on PRs or ordinary main
+pushes. A green release attach depends on the E2E report; a missing macOS pageerror allowance/failure is
+tracked in `TO_DO.md`.
 Public Full Windows waits for Phase 5 signing in [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md).
+
+**Microsoft Store (proposed):** an individual Microsoft Store developer account is registered. Store
+MSIX submission is free and Microsoft re-signs certified MSIX packages, removing the SmartScreen
+warning without a CA certificate; a Windows **Light**-first MSIX spike is proposed in
+[plans/WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md). Store does not replace direct
+GitHub zips, winget, or Phase 5 Authenticode for direct-download Windows zips (Light and Full).
+
+**Donations and tips (proposed):** a separate plan covers GitHub funding links, an optional
+in-app support link, and Store tip/donation options. The 2026-12-27 license review found no
+blocker (MIT app; permissive runtime dependencies; CC0 MPFB meshes; Material Symbols notices in
+all editions and Chromium notices in Full); Store policy 10.8.2 adds payment-provider/disclosure
+requirements for tips. See
+[plans/DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md).
 
 ## Related docs
 
@@ -147,6 +168,8 @@ Public Full Windows waits for Phase 5 signing in [plans/PORTABLE_APP_PLAN.md](pl
 |-----|------|
 | [PUBLISHING.md](../PUBLISHING.md) | PyPI Trusted Publishing detail |
 | [plans/archive/GUISKINDOSE_RENAME_PLAN.md](plans/archive/GUISKINDOSE_RENAME_PLAN.md) | In-repo package rename; first `guiskindose` version `1.0.0` |
+| [plans/WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) | Microsoft Store MSIX channel plan (Light-first) |
+| [plans/DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md) | GitHub funding links, optional in-app support, Store tips, and license/policy review |
 | [plans/archive/GUISKINDOSE_GITHUB_RENAME_PLAN.md](plans/archive/GUISKINDOSE_GITHUB_RENAME_PLAN.md) | GitHub fork → `GUISkinDose`, then SonarCloud, then live URLs |
 | [FORK_MAINTAINER_GUIDE.md](FORK_MAINTAINER_GUIDE.md) | Full maintainer release + monthly ops rhythm |
 | [PRIVACY_INCIDENT_RESPONSE.md](PRIVACY_INCIDENT_RESPONSE.md) | Privacy release / history audit checklist |

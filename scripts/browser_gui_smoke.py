@@ -19,25 +19,21 @@ a manual smoke: no workflow runs it, and it is not collected by pytest.
 from __future__ import annotations
 
 import argparse
-import re
+import sys
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-_SIEMENS_EXAMPLE = "siemens_axiom_artis.dcm"
-_TOKEN_RE = re.compile(r"([?&]token=)[^&\s]+")
-_TIMEOUT_MS = 30_000
-_CALCULATE_TIMEOUT_MS = 60_000
-_MENU_SETTLE_MS = 800
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
+from scripts import browser_gui_steps as _steps  # noqa: E402
 
-def _redact(text: str) -> str:
-    """Replace any ``token=`` query value (defense in depth; the URL is never printed)."""
-    return _TOKEN_RE.sub(r"\1<redacted>", text)
-
-
-def _console_error_label(message_type: str) -> str | None:
-    """Value-free label for a browser console message, or None when it is not an error."""
-    return f"console:{message_type}" if message_type == "error" else None
+_TIMEOUT_MS = _steps.TIMEOUT_MS
+_CALCULATE_TIMEOUT_MS = _steps.CALCULATE_TIMEOUT_MS
+_redact = _steps.redact_token
+_console_error_label = _steps.console_error_label
 
 
 def _launch_failure_message(exc: Exception) -> str:
@@ -73,55 +69,22 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def _initial_ui_visible(page: Any) -> bool:
     """True when the header and upload tab rendered."""
-    from playwright.sync_api import Error
-
-    try:
-        page.get_by_text("GUISkinDose").first.wait_for(timeout=_TIMEOUT_MS)
-        page.get_by_text("1 · Upload").first.wait_for(timeout=_TIMEOUT_MS)
-    except Error:
-        return False
-    return True
+    return bool(_steps.initial_ui_visible(page, timeout_ms=_TIMEOUT_MS))
 
 
 def _dismiss_onboarding(page: Any) -> None:
     """Dismiss the first-run dialog when it appears; absence is fine."""
-    from playwright.sync_api import Error
-
-    got_it = page.get_by_role("button", name="Got it").first
-    try:
-        got_it.wait_for(state="visible", timeout=5000)
-    except Error:
-        return
-    got_it.click()
-    page.wait_for_timeout(300)
+    _steps.dismiss_onboarding(page)
 
 
 def _load_example(page: Any) -> bool:
     """Open the bundled-example select and load the Siemens example."""
-    from playwright.sync_api import Error
-
-    try:
-        page.get_by_role("combobox", name="Bundled example").click()
-        # Quasar's menu transition makes the option visible before it is stable.
-        page.wait_for_timeout(_MENU_SETTLE_MS)
-        page.get_by_text(_SIEMENS_EXAMPLE, exact=True).click()
-        page.get_by_text(re.compile(r"^OK:")).first.wait_for(timeout=_TIMEOUT_MS)
-        page.get_by_text(re.compile(r"^[1-9]\d* EVENTS$")).first.wait_for(timeout=_TIMEOUT_MS)
-    except Error:
-        return False
-    return True
+    return bool(_steps.load_bundled_example(page, timeout_ms=_TIMEOUT_MS))
 
 
 def _calculate(page: Any) -> bool:
     """Click the first Run Calculation button and wait for a numeric PSD readout."""
-    from playwright.sync_api import Error
-
-    try:
-        page.get_by_role("button", name=re.compile("Run Calculation")).first.click()
-        page.get_by_text(re.compile(r"PSD: \d")).first.wait_for(timeout=_CALCULATE_TIMEOUT_MS)
-    except Error:
-        return False
-    return True
+    return bool(_steps.run_calculation(page, timeout_ms=_CALCULATE_TIMEOUT_MS))
 
 
 def _run_browser(port: int, token: str, *, calculate: bool, failures: list[str]) -> None:

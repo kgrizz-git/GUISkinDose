@@ -21,6 +21,12 @@ That keeps SemVer and contributor history organized.
 
 ### Added
 
+- **Public privacy policy** (2026-12-28) — added [PRIVACY.md](PRIVACY.md) covering local-only
+  processing, no telemetry/uploads, loopback-only GUI networking, default logging, future optional
+  Store/donation-link disclosures, and support/private-reporting contacts. Linked from
+  README/SUPPORT and recorded as the Partner Center privacy policy URL source in the
+  Store/donations plans.
+
 - **Headless GUI server seam** (2026-12-21) — `guiskindose.gui.app.run_gui()` accepts
   `open_browser=False` (the launch URL is still printed, but no browser is opened), and the new
   `guiskindose.gui.server.start_gui_server()` starts browser-mode NiceGUI in a worker thread and
@@ -28,6 +34,15 @@ That keeps SemVer and contributor history organized.
   `run_gui()` uses the same launch preparation. The portable app's hidden `--gui-check` mode uses
   it to fetch `/` and a bundled static asset with the token-bootstrapped session cookie and to
   reject unauthenticated requests; it is a verification mode, not a new user command.
+
+- **Frozen portable GUI E2E verification** (2026-12-23) — the portable app gains a hidden
+  `--gui-e2e-server <port>` mode with per-child token handoff, and `scripts/portable_gui_e2e.py`
+  drives the frozen Light/Full browser UI through example load, calculation, Results, and JSON
+  export on a weekly schedule, `v[0-9]*` tags, and release checks (never PR routine CI). It is
+  a verification mode, not a new user command; normal GUI authentication is unchanged. The driver
+  requires the launched process to own the listening port, stops only its own process tree, and
+  requires a clean exit where SIGTERM exists (Windows reports graceful shutdown as not exercised).
+  The psutil floor rises to 6.0 for `Process.net_connections`.
 
 ### Security
 
