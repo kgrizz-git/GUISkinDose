@@ -1,0 +1,103 @@
+# Manual Microsoft Store Phase 1 MSIX spike for the Windows Light edition.
+# Builds the frozen PyInstaller onedir, verifies it, then wraps it in an unsigned
+# full-trust MSIX with makeappx. The Store re-signs accepted MSIX packages.
+# Not run on routine PRs; dispatch manually from the branch or main.
+name: msix-spike
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msix-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-light-msix:
+    name: windows-light-msix
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      APP_DIR: tmp/portable/dist/GUISkinDose
+      GUISKINDOSE_PORTABLE_EDITION: light
+      SC_SUB: guiskindose-selfcheck
+      GC_SUB: guiskindose-guicheck
+      MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+      MSIX_IDENTITY_PUBLISHER: ${{ vars.MSIX_IDENTITY_PUBLISHER }}
+      MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.11.25"
+      - name: Require Store identity variables
+        run: |
+          foreach ($name in 'MSIX_IDENTITY_NAME', 'MSIX_IDENTITY_PUBLISHER', 'MSIX_PUBLISHER_DISPLAY_NAME') {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ([string]::IsNullOrWhiteSpace($value)) { throw "$name is not configured" }
+          }
+      - name: Install locked runtime + freeze toolchain
+        run: uv sync --locked --extra gui-native --group portable
+      - name: Freeze Light (PyInstaller onedir, windowed)
+        run: |
+          uv run --no-sync pyinstaller packaging/portable/guiskindose.spec --noconfirm `
+            --distpath tmp/portable/dist --workpath tmp/portable/work
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Frozen Light self-check
+        run: |
+          $exe = (Resolve-Path "$env:APP_DIR\GUISkinDose.exe").Path
+          $out = Join-Path $env:RUNNER_TEMP "msix-selfcheck"
+          $proc = Start-Process -FilePath $exe -ArgumentList '--self-check', "`"$out`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "self-check failed" }
+          $report = Get-Content (Join-Path $out "$env:SC_SUB/selfcheck_report.json") | ConvertFrom-Json
+          if (-not $report.passed -or -not $report.frozen) { throw "self-check did not pass frozen" }
+          if ($report.edition.edition -ne 'light' -or $report.edition.png_export_available) {
+            throw "edition checks failed for Light"
+          }
+      - name: Headless GUI check
+        run: |
+          $exe = (Resolve-Path "$env:APP_DIR\GUISkinDose.exe").Path
+          $out = Join-Path $env:RUNNER_TEMP "msix-guicheck"
+          $proc = Start-Process -FilePath $exe -ArgumentList '--gui-check', "`"$out`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "gui-check failed" }
+          $report = Get-Content (Join-Path $out "$env:GC_SUB/guicheck_report.json") | ConvertFrom-Json
+          if (-not $report.passed -or -not $report.frozen) { throw "gui-check did not pass frozen" }
+          $failed = @($report.checks.PSObject.Properties | Where-Object { -not $_.Value })
+          if ($failed.Count -ne 0) { throw "gui-check has failing checks" }
+      - name: Native GUI launch smoke
+        run: |
+          $exe = (Resolve-Path "$env:APP_DIR\GUISkinDose.exe").Path
+          $uv = (Get-Command uv).Source
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';'
+          & $uv run --no-sync python packaging/portable/gui_launch_smoke.py --exe $exe --mode native --min-processes 2 --require-log-lines
+      - name: Build unsigned MSIX
+        run: |
+          uv run --no-sync python packaging/msix/build_msix.py --app-dir "$env:APP_DIR" --out-dir tmp/msix
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $msix = @(Get-ChildItem tmp/msix/*.msix)
+          if ($msix.Count -ne 1) { throw "expected one MSIX package" }
+          $hash = (Get-FileHash $msix[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -NoNewline -Path "$($msix[0].FullName).sha256" -Value "$hash  $($msix[0].Name)"
+          Write-Output "MSIX: $($msix[0].Name) bytes=$($msix[0].Length) sha256=$hash"
+      - name: Upload MSIX spike artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: guiskindose-msix-light-windows-x64
+          path: |
+            tmp/msix/*.msix
+            tmp/msix/*.msix.sha256
+          retention-days: 7
+          if-no-files-found: error

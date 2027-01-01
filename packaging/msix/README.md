@@ -1,0 +1,53 @@
+# Microsoft Store MSIX spike (Windows Light)
+
+Phase 1 packaging scaffold for the Microsoft Store MSIX channel. See
+[`dev-docs/plans/WINDOWS_STORE_MSIX_PLAN.md`](../../dev-docs/plans/WINDOWS_STORE_MSIX_PLAN.md)
+for the plan, open questions, and validation checklist.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `AppxManifest.xml.template` | Full-trust packaged desktop manifest template (`runFullTrust`, `Windows.Desktop`, `packagedClassicApp`/`mediumIL`) |
+| `build_msix.py` | Stages the frozen PyInstaller onedir + manifest + logos under `tmp/msix/` and runs `makeappx pack` |
+| `generate_msix_icons.py` | Regenerates the MSIX logo PNGs from the shared icon SVG using Playwright |
+| `assets/*.png` | Committed, hash-pinned manifest logos (StoreLogo, Square44x44, Square71x71, Square150x150, Square310x310, Wide310x150) |
+
+## Identity
+
+The manifest is rendered from GitHub Actions repository variables, never hard-coded in source:
+
+- `MSIX_IDENTITY_NAME` (Partner Center `Package/Identity/Name`)
+- `MSIX_IDENTITY_PUBLISHER` (Partner Center `Package/Identity/Publisher`)
+- `MSIX_PUBLISHER_DISPLAY_NAME` (Partner Center `Package/Properties/PublisherDisplayName`)
+
+The package version comes from `pyproject.toml`; `X.Y.Z` maps to MSIX `X.Y.Z.0` (the fourth field must be `0`).
+
+## Build locally on Windows
+
+```powershell
+uv sync --locked --extra gui-native --group portable
+$env:GUISKINDOSE_PORTABLE_EDITION = "light"
+uv run --no-sync pyinstaller packaging/portable/guiskindose.spec --noconfirm `
+  --distpath tmp/portable/dist --workpath tmp/portable/work
+uv run --no-sync python packaging/msix/build_msix.py --app-dir tmp/portable/dist/GUISkinDose --out-dir tmp/msix
+```
+
+`makeappx.exe` comes from the Windows SDK; pass `--makeappx <path>` or set `MAKEAPPX` if it is not on
+`PATH`. The output is an **unsigned** `.msix` (Store submissions do not require a signing certificate;
+Microsoft re-signs after certification). Sideloading locally needs a trusted test certificate matching
+`Identity/@Publisher`.
+
+## Manual CI workflow
+
+[`.github/workflows/msix-spike.yml`](../../.github/workflows/msix-spike.yml) is `workflow_dispatch` only
+(not run on routine PRs). It freezes Windows Light, runs `--self-check`, `--gui-check`, and the native
+launch smoke, builds the `.msix`, writes a SHA-256 sidecar, and uploads a 7-day artifact.
+
+## Next validation steps (manual)
+
+1. Run WACK (`appcert.exe`) on a clean Windows 10/11 VM or an active user session; record Defender scan.
+2. Sideload-install with a test certificate and verify onboarding, example calculation, exports, phantom
+   pack install/download, preferences, run state, and log persistence/removal under MSIX redirection.
+3. Upload the `.msix` on the Partner Center **Packages** page and submit a private flight before public
+   release; use **Submission options → Publishing hold options** to avoid automatic publication.

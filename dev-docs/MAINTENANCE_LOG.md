@@ -8,6 +8,14 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **MSIX Store spike scaffold** (2027-01-01) — added `packaging/msix/` with the full-trust desktop
+  `AppxManifest.xml.template` (identity placeholders from CI variables, `runFullTrust`,
+  `packagedClassicApp`/`mediumIL`, `Windows.Desktop` 10.0.19041.0 floor), `build_msix.py` (version
+  `X.Y.Z` → `X.Y.Z.0`, staging under `tmp/msix/`, unsigned `makeappx pack`), committed manifest logo
+  PNGs + `generate_msix_icons.py` reusing the shared icon SVG, README, and manual
+  `.github/workflows/msix-spike.yml` (freeze Light, self-check/gui-check/native smoke, build,
+  artifact). Added `tests/unittests/test_msix_packaging.py`; updated the Store plan and TO_DO.
+  `makeappx`/WACK/clean-VM/flight validation remains open.
 - **Store listing logo assets** (2027-01-01) — added committed Microsoft Store listing PNGs under
   `packaging/store/` on a near-black navy background: centered icon-only 2160×2160 1:1 Store logo,
   1440×2160 portrait poster with top-aligned title + subtitle "Peak skin dose estimation / for

@@ -14,7 +14,7 @@ The admission gate verifies each full SHA-256 value in the JSON. The table shows
 human review practical. `⏳` is not approval; `✅` means the recorded reviewer manually cleared that exact
 file revision.
 
-**Assets tracked:** 187
+**Assets tracked:** 193
 
 | Asset | Type | Purpose | Manual review | Review checklist | SHA-256 prefix |
 | --- | --- | --- | --- | --- | --- |
@@ -205,3 +205,9 @@ file revision.
 | [`packaging/store/guiskindose_store_poster_1440x2160.png`](../packaging/store/guiskindose_store_poster_1440x2160.png) | Image | Microsoft Store listing portrait poster art with top-aligned title and two-line subtitle "Peak skin dose estimation / for research and QA" (1440x2160) | ✅ Approved — KG (2027-01-01) | — | `52be78af156a` |
 | [`packaging/store/guiskindose_store_app_tile_300x300.png`](../packaging/store/guiskindose_store_app_tile_300x300.png) | Image | Microsoft Store app tile icon (300x300 synthetic artwork on near-black navy background) | ✅ Approved — KG (2027-01-01) | — | `dd8af7f46ce2` |
 | [`packaging/store/guiskindose_store_superhero_3840x2160.png`](../packaging/store/guiskindose_store_superhero_3840x2160.png) | Image | Microsoft Store listing 16:9 Super hero art, text-free (3840x2160 synthetic artwork on near-black navy background) | ✅ Approved — KG (2027-01-01) | — | `aa1888b4c328` |
+| [`packaging/msix/assets/StoreLogo.png`](../packaging/msix/assets/StoreLogo.png) | Image | MSIX manifest StoreLogo (50x50 synthetic artwork) | ✅ Approved — KG (2027-01-01) | — | `ad9a5c60e4fa` |
+| [`packaging/msix/assets/Square44x44Logo.png`](../packaging/msix/assets/Square44x44Logo.png) | Image | MSIX manifest Square44x44Logo (44x44 synthetic artwork) | ✅ Approved — KG (2027-01-01) | — | `5f70b5e2091c` |
+| [`packaging/msix/assets/Square71x71Logo.png`](../packaging/msix/assets/Square71x71Logo.png) | Image | MSIX manifest Square71x71Logo (71x71 synthetic artwork) | ✅ Approved — KG (2027-01-01) | — | `2923096e9e1f` |
+| [`packaging/msix/assets/Square150x150Logo.png`](../packaging/msix/assets/Square150x150Logo.png) | Image | MSIX manifest Square150x150Logo (150x150 synthetic artwork) | ✅ Approved — KG (2027-01-01) | — | `585671b03485` |
+| [`packaging/msix/assets/Square310x310Logo.png`](../packaging/msix/assets/Square310x310Logo.png) | Image | MSIX manifest Square310x310Logo (310x310 synthetic artwork) | ✅ Approved — KG (2027-01-01) | — | `84e2b6a6cdb1` |
+| [`packaging/msix/assets/Wide310x150Logo.png`](../packaging/msix/assets/Wide310x150Logo.png) | Image | MSIX manifest Wide310x150Logo (310x150 synthetic artwork) | ✅ Approved — KG (2027-01-01) | — | `1f2d54c637d1` |

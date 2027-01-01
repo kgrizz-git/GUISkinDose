@@ -37,11 +37,12 @@ be archived.
 
 - [ ] **Frozen portable GUI E2E (in progress)** — interactive Playwright flow against built Light/Full apps, weekly and on release/tag validation:
   [PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md); implementation landed, Windows/Linux CI E2E and local macOS Full pass recorded; CI macOS arm64 + scheduled/tag/release evidence pending GitHub runner capacity.
-- [ ] **Microsoft Store MSIX (planning)** — individual Store developer account registered; evaluate
-  free MSIX Store distribution for Windows Light first and settle open questions in
-  [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md); Store does not replace GitHub
-  zips or Phase 5 Authenticode for direct-download Windows zips (Light and Full). macOS Developer
-  ID signing/notarization is already shipped.
+- [ ] **Microsoft Store MSIX (in progress)** — individual Store account/name reserved, identity values
+  in GitHub Actions variables, listing complete except Packages/Submission options, Store artwork and
+  Phase 1 MSIX packaging scaffold added; remaining WACK/clean-VM/flight validation in
+  [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md). Store does not replace GitHub zips
+  or Phase 5 Authenticode for direct-download Windows zips (Light and Full). macOS Developer ID
+  signing/notarization is already shipped.
 - [ ] **Donations and tips (planning)** — GitHub funding links, optional in-app support link, and
   Store tip/donation options; license review found no blockers (native/frozen artifact audit
   remains an open Phase 0 action); see [DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md).
