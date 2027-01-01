@@ -39,10 +39,10 @@ def user_config_dir(
     computation: no filesystem access.
     """
     env = os.environ if environ is None else environ
-    home_path = Path.home() if home is None else home
     host_platform = sys.platform if platform is None else platform
     if host_platform == "win32":
         local_appdata = _windows_local_appdata(env)
         if local_appdata is not None:
             return Path(local_appdata) / APP_DIR_NAME
+    home_path = Path.home() if home is None else home
     return home_path / HOME_CONFIG_DIR_NAME

@@ -34,3 +34,8 @@ def _isolate_new_gui_config_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
         "previous_config_path",
         lambda: tmp_path / "missing-previous-guiskindose" / "gui.json",
     )
+    monkeypatch.setattr(
+        window_prefs,
+        "config_path",
+        lambda: tmp_path / "missing-legacy-config" / "gui.json",
+    )

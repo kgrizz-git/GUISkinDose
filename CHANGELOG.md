@@ -48,10 +48,11 @@ That keeps SemVer and contributor history organized.
 
 - **Windows app-data location** (2027-01-01) — native window preferences and the default
   equipment-profile database path now live under `%LOCALAPPDATA%\GUISkinDose\` on Windows
-  (macOS and Linux stay at `~/.guiskindose/`). Existing Windows `~/.guiskindose/gui.json`
-  files are still read when the new file is absent, and `~/.mypyskindose/gui.json` remains a
-  read fallback; phantom mesh libraries were already under `%LOCALAPPDATA%\GUISkinDose\phantoms`.
-  This keeps Microsoft Store MSIX writes inside AppData redirection for clean uninstall.
+  when `LOCALAPPDATA` is set, falling back to `~/.guiskindose/` otherwise (macOS and Linux
+  stay at `~/.guiskindose/`). Existing `~/.guiskindose/gui.json` files are still read when
+  the new file is absent, and `~/.mypyskindose/gui.json` remains a read fallback; phantom
+  mesh libraries were already under `%LOCALAPPDATA%\GUISkinDose\phantoms`. This keeps
+  Microsoft Store MSIX writes inside AppData redirection for clean uninstall.
 
 ### Security
 

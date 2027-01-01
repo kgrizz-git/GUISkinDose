@@ -6,8 +6,6 @@ import json
 
 import pytest
 
-pytest.importorskip("nicegui")
-
 from guiskindose.gui import window_prefs
 from guiskindose.gui.window_prefs import (
     NativeWindowPrefs,
@@ -229,10 +227,53 @@ def test_config_path_under_home():
     assert config_path().parent.name == ".mypyskindose"
 
 
+def test_autouse_fixture_isolates_all_gui_config_paths(tmp_path):
+    paths = (
+        window_prefs.new_config_path(),
+        window_prefs.previous_config_path(),
+        window_prefs.config_path(),
+    )
+    assert all(path.is_relative_to(tmp_path) for path in paths)
+
+
 def test_new_config_path_uses_user_config_dir(tmp_path, monkeypatch):
     target_dir = tmp_path / "local" / "GUISkinDose"
     monkeypatch.setattr(window_prefs, "user_config_dir", lambda: target_dir)
     assert new_config_path() == target_dir / "gui.json"
+
+
+def test_load_gui_config_skips_corrupt_primary_for_valid_previous(tmp_path, monkeypatch):
+    primary = tmp_path / "appdata" / "gui.json"
+    previous = tmp_path / "home" / ".guiskindose" / "gui.json"
+    primary.parent.mkdir(parents=True)
+    previous.parent.mkdir(parents=True)
+    primary.write_text("{not json", encoding="utf-8")
+    previous.write_text('{"previous": true}', encoding="utf-8")
+    monkeypatch.setattr(window_prefs, "new_config_path", lambda: primary)
+    monkeypatch.setattr(window_prefs, "previous_config_path", lambda: previous)
+    monkeypatch.setattr(window_prefs, "config_path", lambda: tmp_path / "old" / "gui.json")
+
+    assert load_gui_config() == {"previous": True}
+    assert not primary.exists()
+    assert primary.with_suffix(".json.corrupt").read_text(encoding="utf-8") == "{not json"
+    assert previous.exists()
+
+
+def test_load_gui_config_skips_corrupt_previous_for_valid_legacy(tmp_path, monkeypatch):
+    previous = tmp_path / "home" / ".guiskindose" / "gui.json"
+    legacy = tmp_path / "old" / "gui.json"
+    previous.parent.mkdir(parents=True)
+    legacy.parent.mkdir(parents=True)
+    previous.write_text("[]", encoding="utf-8")
+    legacy.write_text('{"legacy": true}', encoding="utf-8")
+    monkeypatch.setattr(window_prefs, "new_config_path", lambda: tmp_path / "appdata" / "gui.json")
+    monkeypatch.setattr(window_prefs, "previous_config_path", lambda: previous)
+    monkeypatch.setattr(window_prefs, "config_path", lambda: legacy)
+
+    assert load_gui_config() == {"legacy": True}
+    assert not previous.exists()
+    assert previous.with_suffix(".json.corrupt").read_text(encoding="utf-8") == "[]"
+    assert legacy.exists()
 
 
 def test_load_gui_config_falls_back_to_previous_home_path(tmp_path, monkeypatch):

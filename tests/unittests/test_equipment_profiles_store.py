@@ -788,8 +788,12 @@ def test_default_store_path_uses_windows_localappdata(
 ) -> None:
     from guiskindose import app_paths
 
+    def fail_home() -> Path:
+        raise RuntimeError("home lookup should not be needed")
+
     monkeypatch.setattr(app_paths.sys, "platform", "win32")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: fail_home()))
     path = default_store_path()
 
     assert path == tmp_path / "local" / "GUISkinDose" / "equipment_profiles.sqlite3"

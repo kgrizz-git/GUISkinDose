@@ -115,22 +115,24 @@ def _backup_bad_gui_config(path: Path) -> None:
 
 
 def load_gui_config() -> dict[str, Any]:
-    """Load the raw GUI config dict, defaulting safely on missing/invalid files."""
-    paths = _config_read_paths()
-    target = next((path for path in paths if path.exists()), paths[0])
-    try:
-        data = json.loads(target.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}
-    except Exception as exc:
-        safe_error_event(logger, "gui_config_load", exc, level=logging.DEBUG)
-        _backup_bad_gui_config(target)
-        return {}
-    if not isinstance(data, dict):
-        logger.debug("gui_config_non_object")
-        _backup_bad_gui_config(target)
-        return {}
-    return data
+    """Load the raw GUI config dict, skipping missing or invalid fallback candidates."""
+    for target in _config_read_paths():
+        if not target.exists():
+            continue
+        try:
+            data = json.loads(target.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            continue
+        except Exception as exc:
+            safe_error_event(logger, "gui_config_load", exc, level=logging.DEBUG)
+            _backup_bad_gui_config(target)
+            continue
+        if not isinstance(data, dict):
+            logger.debug("gui_config_non_object")
+            _backup_bad_gui_config(target)
+            continue
+        return data
+    return {}
 
 
 def _parse_boolish(raw: Any) -> bool | None:
@@ -224,9 +226,10 @@ def show_demo_phantoms_enabled(*, start: Path | None = None) -> bool:
     4. Repo ``.env`` key ``MYPYSKINDOSE_SHOW_DEMO_PHANTOMS``
     5. Gitignored ``.guiskindose.local.json`` or ``.mypyskindose.local.json`` in the
        repo root (``{"show_demo_phantoms": true}``)
-    6. Current GUI config (``%LOCALAPPDATA%/GUISkinDose/gui.json`` on Windows,
-       ``~/.guiskindose/gui.json`` elsewhere), with legacy ``~/.guiskindose/gui.json``
-       and ``~/.mypyskindose/gui.json`` read fallbacks on Windows (``show_demo_phantoms``)
+    6. Current GUI config (``%LOCALAPPDATA%/GUISkinDose/gui.json`` on Windows when
+       ``LOCALAPPDATA`` is set, otherwise ``~/.guiskindose/gui.json``), with legacy
+       ``~/.guiskindose/gui.json`` and ``~/.mypyskindose/gui.json`` read fallbacks
+       (``show_demo_phantoms``)
 
     Missing / unrecognized values fall through. Default is ``False``.
     """
