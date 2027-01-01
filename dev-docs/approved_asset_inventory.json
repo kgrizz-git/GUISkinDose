@@ -2073,7 +2073,7 @@
   },
   {
    "path": "packaging/store/guiskindose_store_app_tile_300x300.png",
-   "sha256": "e3b3ddaac266745e5fc522958091f2a2906ddff1c0dcf1422c5637fd98e1b64b",
+   "sha256": "dd8af7f46ce2db5f37fe3257d9500f8e6db7da0d770449904e1a8885c18d3a61",
    "kind": "image",
    "purpose": "Microsoft Store app tile icon (300x300 synthetic artwork on near-black navy background)",
    "review": {
@@ -2084,7 +2084,7 @@
   },
   {
    "path": "packaging/store/guiskindose_store_superhero_3840x2160.png",
-   "sha256": "86d1fa0823998d586f5318c0949698fb3822533fb39c29b558014b98c2bb3316",
+   "sha256": "aa1888b4c328e2f9155f4e1092ab79fe17c0c855e9582deefd351f6add1a4069",
    "kind": "image",
    "purpose": "Microsoft Store listing 16:9 Super hero art, text-free (3840x2160 synthetic artwork on near-black navy background)",
    "review": {
