@@ -164,6 +164,39 @@ def test_build_package_invokes_makeappx_with_stage_and_output(
     assert "/p" in seen[0]
 
 
+def test_build_package_reports_sanitized_makeappx_failure(
+    build_msix: Any,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app_dir = tmp_path / "app"
+    app_dir.mkdir()
+    (app_dir / "GUISkinDose.exe").write_bytes(b"fake")
+    out_dir = tmp_path / "out"
+    fake_tool = tmp_path / "makeappx.exe"
+    fake_tool.write_bytes(b"fake")
+
+    def fail_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            command,
+            1,
+            stdout=f'MakeAppx : error: For file "{out_dir / "stage" / "bad.txt"}" - 0x8007007b',
+            stderr="",
+        )
+
+    monkeypatch.setattr(build_msix, "find_makeappx", lambda explicit=None: fake_tool)
+    monkeypatch.setattr(build_msix.subprocess, "run", fail_run)
+    with pytest.raises(RuntimeError, match=r"<stage>.*bad\.txt"):
+        build_msix.build_package(
+            app_dir=app_dir,
+            out_dir=out_dir,
+            identity_name="KevinGrizzard.GUISkinDose",
+            identity_publisher="CN=example",
+            publisher_display_name="Kevin Grizzard",
+            version="1.2.0",
+        )
+
+
 def test_msix_icon_specs_and_committed_assets(msix_icons: Any) -> None:
     art = msix_icons.build_art(msix_icons._load_store_generator())
     assert set(art) == set(ASSET_SIZES)

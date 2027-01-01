@@ -138,6 +138,24 @@ def stage_package(
     return stage
 
 
+def _makeappx_failure_detail(
+    completed: subprocess.CompletedProcess[str],
+    masks: tuple[tuple[Path, str], ...],
+) -> str:
+    combined = "\n".join(part for part in (completed.stdout, completed.stderr) if part)
+    lines = [line.strip() for line in combined.splitlines() if line.strip()]
+    sanitized: list[str] = []
+    for line in lines:
+        for path, label in masks:
+            raw = str(path)
+            slashed = raw.replace("\\", "/")
+            variants = {raw, slashed, f"\\\\?\\{raw}", f"\\\\?\\{slashed}"}
+            for variant in variants:
+                line = line.replace(variant, label)
+        sanitized.append(line)
+    return "\n".join(sanitized[-12:]) or "makeappx failed"
+
+
 def build_package(
     *,
     app_dir: Path,
@@ -166,8 +184,8 @@ def build_package(
     command = [str(tool), "pack", "/v", "/o", "/d", str(stage), "/p", str(output)]
     completed = subprocess.run(command, check=False, capture_output=True, text=True)
     if completed.returncode != 0:
-        detail = (completed.stderr or completed.stdout or "").strip().splitlines()[-1:] or ["makeappx failed"]
-        raise RuntimeError(f"makeappx pack failed (exit {completed.returncode}): {detail[0]}")
+        detail = _makeappx_failure_detail(completed, ((stage, "<stage>"), (out_dir, "<out>"), (ROOT, "<repo>")))
+        raise RuntimeError(f"makeappx pack failed (exit {completed.returncode}): {detail}")
     if not output.is_file():
         raise RuntimeError("makeappx pack did not produce the expected .msix file")
     return stage, output
