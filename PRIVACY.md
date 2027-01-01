@@ -68,9 +68,13 @@ The repository's funding configuration and its README and SUPPORT pages link to
 [GitHub Sponsors](https://github.com/sponsors/kgrizz-git). The app itself does not currently include
 an in-app support or donation control. Any donations or tips are optional and never unlock
 features or change calculation results. Opening the GitHub Sponsors page, from the repository or a
-future in-app link, happens only after you click it. GitHub receives information such as your IP
-address, payment details, and any profile information you choose to share under its own privacy
-policy; GUISkinDose does not receive your payment details.
+future in-app link, happens only after you click it. GitHub may collect your IP address and account
+or profile information under its [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+If you choose to sponsor, GitHub and its payment providers handle billing. The maintainer may
+receive sponsorship records from GitHub, such as your sponsor account, sponsorship amount or tier,
+and transaction history. Neither the app nor the maintainer receives your card number or other
+payment-method credentials through GitHub Sponsors. GUISkinDose does not send study data or
+payment information to the sponsorship service.
 
 ## Third-party components and links
 
