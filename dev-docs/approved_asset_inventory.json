@@ -2062,9 +2062,9 @@
   },
   {
    "path": "packaging/store/guiskindose_store_poster_1440x2160.png",
-   "sha256": "52be78af156a442149b567bf8d29b8461933be82a57d9081582f05a048e8dc93",
+   "sha256": "3ec109cbc643a266b69a7fc7ee31905508eb9e8d1a0ed6caf275ae24a268d4e2",
    "kind": "image",
-   "purpose": "Microsoft Store listing portrait poster art with top-aligned title and two-line subtitle \"Peak skin dose estimation / for research and QA\" (1440x2160)",
+   "purpose": "Microsoft Store listing portrait poster art with top-aligned title and two-line subtitle \"Peak skin dose estimation / for research and QA\" and shortened beam clearing the bottom third (1440x2160)",
    "review": {
     "status": "approved",
     "reviewer": "KG",

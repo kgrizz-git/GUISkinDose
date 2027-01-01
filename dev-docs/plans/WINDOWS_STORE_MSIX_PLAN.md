@@ -130,7 +130,7 @@ with **Light**:
 | 7 | Does the bundled Chromium child process inherit MSIX package identity/redirection well enough for Full PNG export? | **Open — only if Full goes to Store** | Run Full `--png-check` inside the packaged app once Full evaluation starts. |
 | 8 | Which `TargetDeviceFamily` / `MinVersion` matches our supported Windows floor and the WebView2 121+ floor? | **Open — decide in Phase 1** | Pick a concrete minimum (current candidate: Windows 10 1903/19041 or later) and test on a matching clean VM; keep `MaxVersionTested` current. |
 | 9 | Does Store review object to a research/QA dose-estimation tool as a medical/health app? | **Partially settled — no blanket ban found** | Keep listing copy non-clinical, state research/QA/educational intended use and "not FDA-cleared / not a medical device", include limitations and disclaimers, and get an early flight review; re-check current Store policy before submission. |
-| 10 | What PNG logo/asset set and generation pipeline satisfy MSIX manifest and Store listing requirements? PNG assets are required; generation from the committed SVG is open. | **Partially settled — Store listing artwork committed; manifest logo set open** | Store listing 1:1 Store logo (2160×2160 centered icon-only on near-black navy), portrait poster art (1440×2160, top title + subtitle "Peak skin dose estimation / for research and QA"), app tile icon (300×300), and text-free 16:9 Super hero art (3840×2160) are committed under `packaging/store/` with `generate_store_logos.py` and hash-pinned inventory entries; remaining: MSIX manifest logo sizes, screenshots, WACK dimension verification. |
+| 10 | What PNG logo/asset set and generation pipeline satisfy MSIX manifest and Store listing requirements? PNG assets are required; generation from the committed SVG is open. | **Partially settled — Store listing artwork committed; manifest logo set open** | Store listing 1:1 Store logo (2160×2160 centered icon-only on near-black navy), portrait poster art (1440×2160, top title + subtitle "Peak skin dose estimation / for research and QA" with shortened beam clearing the bottom third), app tile icon (300×300), and text-free 16:9 Super hero art (3840×2160, shortened beam) are committed under `packaging/store/` with `generate_store_logos.py` and hash-pinned inventory entries; remaining: MSIX manifest logo sizes, screenshots, WACK dimension verification. |
 
 ## Phases
 
@@ -204,7 +204,8 @@ with **Light**:
   (`MSIX_IDENTITY_NAME`, `MSIX_IDENTITY_PUBLISHER`, `MSIX_PUBLISHER_DISPLAY_NAME`; values not in
   source); Store listing artwork added under `packaging/store/` (centered icon-only 1:1 Store logo
   2160×2160, portrait poster 1440×2160 with title + subtitle "Peak skin dose estimation / for
-  research and QA" at the top, 300×300 app tile icon, and text-free 3840×2160 16:9 Super hero art)
+  research and QA" at the top and shortened beam clearing the bottom third, 300×300 app tile icon,
+  and text-free 3840×2160 16:9 Super hero art with shortened beam)
   on a near-black navy background with a Playwright generation script and hash-pinned
   approved-asset inventory entries. The shared SVG icon and ICO were refreshed to the same
   near-black navy background, brighter teal/indigo palette, and closed torso/table gap used in the

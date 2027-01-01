@@ -55,19 +55,29 @@ def test_shorten_beam_is_hero_only_and_guards_geometry(generator: Any) -> None:
         generator.shorten_beam(broken_scene)
 
 
-def test_art_specs_cover_expected_sizes_and_hero_override(generator: Any) -> None:
+def test_art_specs_cover_expected_sizes_and_short_beam_override(generator: Any) -> None:
     assert set(generator.ART) == set(EXPECTED_ASSETS)
     for name, (width, height) in EXPECTED_ASSETS.items():
         svg = generator.ART[name]
         assert f'width="{width}" height="{height}"' in svg
         assert f'viewBox="0 0 {width} {height}"' in svg
         assert 'fill="url(#bg)"' in svg
-        if "superhero" in name:
+        if name in {"guiskindose_store_poster_1440x2160", "guiskindose_store_superhero_3840x2160"}:
             assert "M33 47 L21 32" in svg
         else:
             assert "M33 57 L21 32" in svg
     assert "Peak skin dose estimation" in generator.ART["guiskindose_store_poster_1440x2160"]
     assert "Peak skin dose estimation" not in generator.ART["guiskindose_store_logo_2160x2160"]
+
+
+def test_short_beam_layouts_clear_bottom_third_and_tile_margin(generator: Any) -> None:
+    for scale, top in (
+        (generator.POSTER_SCALE, generator.POSTER_TOP),
+        (generator.HERO_SCALE, generator.HERO_TOP),
+    ):
+        assert top + (50.4 - 17) * scale <= 2160 * 2 / 3
+    assert abs((300 - 54 * generator.TILE_SCALE) / 2 - 39.3) <= 0.5
+    assert abs(generator.TILE_TOP + (43.4 * generator.TILE_SCALE) / 2 - 150) <= 0.5
 
 
 @pytest.mark.parametrize(("name", "size"), EXPECTED_ASSETS.items())
