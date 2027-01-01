@@ -157,8 +157,8 @@ with **Light**:
   SDK's `makeappx` and validate it (no app-code changes unless the spike proves one is required).
 - [x] Add a manifest template and packaging script under `packaging/msix/` with committed,
   hash-pinned PNG logo assets generated from the shared SVG, producing an unsigned `.msix` under
-  `tmp/`; [`.github/workflows/msix-spike.yml`](../../.github/workflows/msix-spike.yml) is a manual
-  `workflow_dispatch` build job.
+  `tmp/`; [`.github/workflows/msix-spike.yml`](../../.github/workflows/msix-spike.yml) is a
+  `workflow_dispatch` / `feat/msix-*` spike-branch build job (never routine PRs).
 - [ ] Validate with WACK, install on a clean Windows 10/11 VM (sideload via a trusted test
   certificate whose subject matches `Identity/@Publisher`), and confirm no UAC/admin prompt.
 - [ ] Run the app journey: first-run onboarding, load bundled example, calculate, Results view,
@@ -206,7 +206,8 @@ with **Light**:
 - **2027-01-01 (MSIX spike scaffold)** — Added `packaging/msix/` (`AppxManifest.xml.template`,
   `build_msix.py`, `generate_msix_icons.py`, committed manifest logo PNGs on the near-black navy
   icon background, README) and manual `.github/workflows/msix-spike.yml` (freeze Windows Light,
-  `--self-check`/`--gui-check`/native smoke, `makeappx pack`, 7-day artifact). Manifest targets
+  `--self-check`/`--gui-check`/native smoke, `makeappx pack`, 7-day artifact; also runs on
+  `feat/msix-*` / `msix/**` branch pushes). Manifest targets
   `Windows.Desktop` `MinVersion="10.0.19041.0"` / `MaxVersionTested="10.0.26100.0"`, `runFullTrust`,
   `packagedClassicApp`/`mediumIL`; output remains unsigned (Store re-signs). Added unit tests for
   manifest rendering, version mapping, staging, makeappx invocation, and logo dimensions. WACK,

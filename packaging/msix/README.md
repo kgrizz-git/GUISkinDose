@@ -40,9 +40,10 @@ Microsoft re-signs after certification). Sideloading locally needs a trusted tes
 
 ## Manual CI workflow
 
-[`.github/workflows/msix-spike.yml`](../../.github/workflows/msix-spike.yml) is `workflow_dispatch` only
-(not run on routine PRs). It freezes Windows Light, runs `--self-check`, `--gui-check`, and the native
-launch smoke, builds the `.msix`, writes a SHA-256 sidecar, and uploads a 7-day artifact.
+[`.github/workflows/msix-spike.yml`](../../.github/workflows/msix-spike.yml) is `workflow_dispatch`
+plus pushes to `feat/msix-*` / `msix/**` spike branches only (never routine PRs or `main` pushes). It
+freezes Windows Light, runs `--self-check`, `--gui-check`, and the native launch smoke, builds the
+`.msix`, writes a SHA-256 sidecar, and uploads a 7-day artifact.
 
 ## Next validation steps (manual)
 

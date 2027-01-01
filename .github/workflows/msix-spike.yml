@@ -6,6 +6,17 @@ name: msix-spike
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 'feat/msix-*'
+      - 'msix/**'
+    paths:
+      - '.github/workflows/msix-spike.yml'
+      - 'packaging/msix/**'
+      - 'packaging/portable/**'
+      - 'src/guiskindose/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
 
 permissions:
   contents: read
