@@ -169,5 +169,7 @@ can be missing (commonly with `pyenv` builds). It is not a pip package. To insta
 Verify with `python -c "import tkinter; print(tkinter.TkVersion)"`.
 
 Native window mode remembers the last window size, position, and maximized state in
-`~/.guiskindose/gui.json`. The first launch opens maximized. An existing
-`~/.mypyskindose/gui.json` is still read when the new file is absent.
+`%LOCALAPPDATA%\GUISkinDose\gui.json` on Windows or `~/.guiskindose/gui.json` on macOS and
+Linux. The first launch opens maximized. On Windows, an existing `~/.guiskindose/gui.json`
+is still read when the new file is absent; on any platform, an existing
+`~/.mypyskindose/gui.json` remains a read fallback. Changes are written to the current path.

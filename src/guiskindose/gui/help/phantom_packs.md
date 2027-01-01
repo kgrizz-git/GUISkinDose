@@ -32,5 +32,5 @@ Both exit after install; they do not run a dose calculation. The download uses t
 
 ## Where files live
 
-- **Preferences and equipment profiles:** `~/.guiskindose/` (window settings, profiles — not phantom STL files).
+- **Preferences and equipment profiles:** `%LOCALAPPDATA%\GUISkinDose\` on Windows; `~/.guiskindose/` on macOS and Linux (window settings, profiles — not phantom STL files). On Windows, existing `~/.guiskindose/` and older `~/.mypyskindose/` files are still read when the current file is absent; changes are written to `%LOCALAPPDATA%\GUISkinDose\`.
 - **Extra clinical meshes:** a per-OS phantom library folder (macOS Application Support, Windows Local AppData, Linux XDG data home). Removing extra meshes means deleting that phantom directory; reinstalling the app does not remove it.

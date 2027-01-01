@@ -775,11 +775,26 @@ def test_default_store_path_computes_without_touching_the_filesystem(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(Path, "home", classmethod(lambda _cls: tmp_path))
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
     path = default_store_path()
 
     assert path == tmp_path / ".guiskindose" / "equipment_profiles.sqlite3"
     assert not path.exists()
     assert not (tmp_path / ".guiskindose").exists()
+
+
+def test_default_store_path_uses_windows_localappdata(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from guiskindose import app_paths
+
+    monkeypatch.setattr(app_paths.sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    path = default_store_path()
+
+    assert path == tmp_path / "local" / "GUISkinDose" / "equipment_profiles.sqlite3"
+    assert not path.exists()
+    assert not (tmp_path / "local").exists()
 
 
 def test_initialize_creates_parents_but_paths_never_serialize(tmp_path: Path) -> None:

@@ -550,9 +550,10 @@ operation modules, the `store_schema.py` schema contract, and the `store_types.p
 application, GUI, CLI, normalization, or dose-path wiring reads it in this slice.
 
 **Identity and location.** The default path is computed purely as
-`Path.home() / ".guiskindose" / "equipment_profiles.sqlite3"` — the same configuration area as
-`gui/window_prefs.py` — with no `mkdir`, no read, and no platform branch; computing it never touches the
-filesystem. Initialization and access are explicit, and tests use `tmp_path` only.
+`app_paths.user_config_dir() / "equipment_profiles.sqlite3"` — `%LOCALAPPDATA%\GUISkinDose\` on
+Windows and `~/.guiskindose/` on macOS/Linux, the same configuration area as `gui/window_prefs.py` —
+with no `mkdir` and no read; computing it never touches the filesystem. Initialization and access are
+explicit, and tests use `tmp_path` only.
 
 **Schema and versions.** `store_schema_version` is `1`, written to both `PRAGMA user_version` and
 `store_meta.store_schema_version`; the canonical profile schema stays `1`. Tables (verified exactly —

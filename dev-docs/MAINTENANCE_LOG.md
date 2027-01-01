@@ -8,6 +8,15 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **Windows app-data paths for MSIX** (2027-01-01) — added `app_paths.user_config_dir()` so
+  Windows GUI preferences and the default equipment-profile store resolve under
+  `%LOCALAPPDATA%\GUISkinDose` (macOS/Linux remain `~/.guiskindose`), matching the phantom
+  library's Local AppData root and letting MSIX AppData redirection clean up on uninstall.
+  `gui/window_prefs.py` writes to the new path and reads `~/.guiskindose/gui.json` then
+  `~/.mypyskindose/gui.json` fallbacks; `equipment_profiles/profile_store.default_store_path()`
+  computes the new path without I/O. Added `tests/unittests/test_app_paths.py` and updated
+  window-prefs/profile tests, conftest isolation, user help, and docs. The phantom library
+  location is unchanged.
 - **Public privacy policy and Store placement** (2026-12-28) — added root [PRIVACY.md](../PRIVACY.md)
   (local-only processing, no telemetry/uploads, loopback GUI including native-mode local-user
   caveat, default-level logging, future optional external donation/support links, Store/MSIX

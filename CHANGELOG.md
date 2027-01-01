@@ -44,6 +44,15 @@ That keeps SemVer and contributor history organized.
   requires a clean exit where SIGTERM exists (Windows reports graceful shutdown as not exercised).
   The psutil floor rises to 6.0 for `Process.net_connections`.
 
+### Changed
+
+- **Windows app-data location** (2027-01-01) — native window preferences and the default
+  equipment-profile database path now live under `%LOCALAPPDATA%\GUISkinDose\` on Windows
+  (macOS and Linux stay at `~/.guiskindose/`). Existing Windows `~/.guiskindose/gui.json`
+  files are still read when the new file is absent, and `~/.mypyskindose/gui.json` remains a
+  read fallback; phantom mesh libraries were already under `%LOCALAPPDATA%\GUISkinDose\phantoms`.
+  This keeps Microsoft Store MSIX writes inside AppData redirection for clean uninstall.
+
 ### Security
 
 - **pypdf 7.2.0 and wcmatch 13.0.0** (2026-12-22) — raises the pypdf floor to 7.2.0 in the root

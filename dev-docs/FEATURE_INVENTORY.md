@@ -518,7 +518,7 @@ The `guiskindose` console script and `python -m guiskindose.main` dispatch throu
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Restore last size/position/maximized | Shipped | `~/.guiskindose/gui.json` (reads `~/.mypyskindose/gui.json` if the new file is absent); first run maximized with 75% centered normal bounds |
+| Restore last size/position/maximized | Shipped | `%LOCALAPPDATA%\GUISkinDose\gui.json` on Windows, `~/.guiskindose/gui.json` on macOS/Linux; reads `~/.guiskindose/gui.json` (Windows) and `~/.mypyskindose/gui.json` fallbacks when the current file is absent; first run maximized with 75% centered normal bounds |
 | Event-driven save | Shipped | Debounced commits on `resized`/`moved`; flush on native `closed` |
 
 Implementation: `gui/window_prefs.py`, wired in `gui/app.py` when `native=True`.

@@ -17,6 +17,7 @@ from guiskindose.gui.window_prefs import (
     geometry_looks_maximized,
     load_gui_config,
     load_native_window_prefs,
+    new_config_path,
     primary_screen,
     save_gui_config,
     save_native_window_prefs,
@@ -226,6 +227,41 @@ def test_default_normal_bounds_centered_seventy_five_percent():
 def test_config_path_under_home():
     assert config_path().name == "gui.json"
     assert config_path().parent.name == ".mypyskindose"
+
+
+def test_new_config_path_uses_user_config_dir(tmp_path, monkeypatch):
+    target_dir = tmp_path / "local" / "GUISkinDose"
+    monkeypatch.setattr(window_prefs, "user_config_dir", lambda: target_dir)
+    assert new_config_path() == target_dir / "gui.json"
+
+
+def test_load_gui_config_falls_back_to_previous_home_path(tmp_path, monkeypatch):
+    new_cfg = tmp_path / "appdata" / "gui.json"
+    previous_cfg = tmp_path / "home" / ".guiskindose" / "gui.json"
+    previous_cfg.parent.mkdir(parents=True)
+    previous_cfg.write_text('{"previous": true}', encoding="utf-8")
+    monkeypatch.setattr(window_prefs, "new_config_path", lambda: new_cfg)
+    monkeypatch.setattr(window_prefs, "previous_config_path", lambda: previous_cfg)
+    monkeypatch.setattr(window_prefs, "config_path", lambda: tmp_path / "old" / "gui.json")
+
+    assert load_gui_config() == {"previous": True}
+
+
+def test_save_gui_config_writes_new_path_after_previous_home_read(tmp_path, monkeypatch):
+    new_cfg = tmp_path / "appdata" / "gui.json"
+    previous_cfg = tmp_path / "home" / ".guiskindose" / "gui.json"
+    previous_cfg.parent.mkdir(parents=True)
+    previous_cfg.write_text('{"previous": true}', encoding="utf-8")
+    monkeypatch.setattr(window_prefs, "new_config_path", lambda: new_cfg)
+    monkeypatch.setattr(window_prefs, "previous_config_path", lambda: previous_cfg)
+    monkeypatch.setattr(window_prefs, "config_path", lambda: tmp_path / "old" / "gui.json")
+
+    data = load_gui_config()
+    data["saved"] = True
+    save_gui_config(data)
+
+    assert json.loads(new_cfg.read_text(encoding="utf-8")) == {"previous": True, "saved": True}
+    assert json.loads(previous_cfg.read_text(encoding="utf-8")) == {"previous": True}
 
 
 def test_load_gui_config_prefers_new_home_path_when_both_exist(tmp_path, monkeypatch):
