@@ -73,7 +73,7 @@ def text(
 
 
 def art(width: int, height: int, scale: float, top: float, labels: str = "", scene: str = SCENE) -> str:
-    """Scene bbox is x 5..59, y 17..60.4 in icon units; `top` is its canvas y."""
+    """Scene bbox is x 5..59, y 17..60.4 (y 17..50.4 with shortened hero beam); `top` is its canvas y."""
     tx, ty = width / 2 - 32 * scale, top - 17 * scale
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
