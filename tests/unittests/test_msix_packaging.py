@@ -3,18 +3,21 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD_SCRIPT = ROOT / "packaging" / "msix" / "build_msix.py"
 ICON_SCRIPT = ROOT / "packaging" / "msix" / "generate_msix_icons.py"
 ASSETS_DIR = ROOT / "packaging" / "msix" / "assets"
+WORKFLOW = ROOT / ".github" / "workflows" / "msix-spike.yml"
 ASSET_SIZES = {
     "StoreLogo.png": (50, 50),
     "Square44x44Logo.png": (44, 44),
@@ -194,6 +197,38 @@ def test_build_package_reports_sanitized_makeappx_failure(
             publisher_display_name="Kevin Grizzard",
             version="1.2.0",
         )
+
+
+def test_msix_workflow_installs_signed_copy_and_runs_installed_checks() -> None:
+    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    job = workflow["jobs"]["windows-light-msix"]
+    names = [step.get("name") for step in job["steps"]]
+    required_steps = (
+        "Build unsigned MSIX",
+        "Sign test copy and install MSIX",
+        "Installed MSIX self-check",
+        "Installed MSIX headless GUI check",
+        "Installed MSIX package-activation smoke",
+        "Installed MSIX AppData redirection probe",
+        "Installed MSIX frozen GUI E2E",
+        "Uninstall test MSIX and verify cleanup",
+        "Windows App Certification Kit (best-effort)",
+        "Upload installed-MSIX test reports",
+    )
+    for name in required_steps:
+        assert name in names
+    text = json.dumps(job, sort_keys=True)
+    assert "--extra dev --extra gui-native --group portable" in text
+    assert "Add-AppxPackage" in text
+    assert "Remove-AppxPackage" in text
+    assert "Invoke-CommandInDesktopPackage" in text
+    assert "scripts/portable_gui_e2e.py" in text
+    assert "PLAYWRIGHT_BROWSERS_PATH" in text
+    assert "GUISKINDOSE_E2E_TOKEN" not in text
+    uninstall = next(step for step in job["steps"] if step.get("name") == "Uninstall test MSIX and verify cleanup")
+    assert uninstall["if"] == "always()"
+    upload = next(step for step in job["steps"] if step.get("name") == "Upload installed-MSIX test reports")
+    assert upload["if"] == "always()"
 
 
 def test_msix_icon_specs_and_committed_assets(msix_icons: Any) -> None:

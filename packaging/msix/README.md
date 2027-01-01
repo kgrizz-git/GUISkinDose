@@ -48,12 +48,19 @@ for DOCX export; any stray `[Content_Types].xml` elsewhere is also skipped.
 [`.github/workflows/msix-spike.yml`](../../.github/workflows/msix-spike.yml) is `workflow_dispatch`
 plus pushes to `feat/msix-*` / `msix/**` spike branches only (never routine PRs or `main` pushes). It
 freezes Windows Light, runs `--self-check`, `--gui-check`, and the native launch smoke, builds the
-`.msix`, writes a SHA-256 sidecar, and uploads a 7-day artifact.
+unsigned `.msix`, writes a SHA-256 sidecar, and uploads a 7-day artifact. It then signs a test copy with
+a temporary self-signed certificate matching the Store publisher identity, installs it, runs the
+installed `--self-check`, `--gui-check`, package-activation smoke, an AppData write-redirection probe,
+and the frozen Playwright GUI E2E, then best-effort WACK and uninstall cleanup. Installed self-check,
+GUI-check, E2E, and WACK reports are uploaded as a 7-day artifact.
 
 ## Next validation steps (manual)
 
-1. Run WACK (`appcert.exe`) on a clean Windows 10/11 VM or an active user session; record Defender scan.
-2. Sideload-install with a test certificate and verify onboarding, example calculation, exports, phantom
-   pack install/download, preferences, run state, and log persistence/removal under MSIX redirection.
+1. Run WACK (`appcert.exe`) on a clean Windows 10/11 VM when it is unavailable or best-effort on the
+   runner; record a Defender scan.
+2. Complete the app journey under package activation: onboarding, example calculation, exports, phantom
+   pack install/download, equipment-profile store, preferences, and run state. Note that the phantom
+   library is under `%LOCALAPPDATA%\GUISkinDose\phantoms` (MSIX-redirected), while GUI preferences and
+   equipment profiles use `~/.guiskindose` (outside AppData, so not MSIX-redirected).
 3. Upload the `.msix` on the Partner Center **Packages** page and submit a private flight before public
    release; use **Submission options → Publishing hold options** to avoid automatic publication.

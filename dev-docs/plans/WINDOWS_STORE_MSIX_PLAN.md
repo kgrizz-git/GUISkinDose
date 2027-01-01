@@ -1,6 +1,6 @@
 # Microsoft Store MSIX plan — GUISkinDose
 
-_Status: In progress — individual Microsoft Store account/name reserved and listing mostly complete; Phase 1 MSIX spike scaffold landed (manifest, packager, manifest logos, manual workflow); package build/validation pending._
+_Status: In progress — individual Microsoft Store account/name reserved and listing mostly complete; Phase 1 MSIX spike scaffold landed (manifest, packager, manifest logos, manual workflow); unsigned package build validated and CI install/E2E validation running._
 _Created: 2026-12-27._
 _Follows: [PORTABLE_APP_PLAN.md](PORTABLE_APP_PLAN.md) § Future distribution channels; [RELEASES_AND_DISTRIBUTION.md](../RELEASES_AND_DISTRIBUTION.md)._
 _Research: [references/WINDOWS_CODE_SIGNING.md](../references/WINDOWS_CODE_SIGNING.md)._
@@ -69,8 +69,10 @@ with **Light**:
 - **Install layout:** MSIX installs under `WindowsApps` as a read-only package. New writes under
   `AppData\Local`, `Local\Microsoft`, `Roaming`, and `Roaming\Microsoft` are redirected to a private
   per-user, per-package location (`%LOCALAPPDATA%\Packages\<PackageFamilyName>\LocalCache\...`);
-  writes next to the executable fail. The app already writes nothing next to its executable, but the
-  exact redirection behavior still needs a Windows spike.
+  writes next to the executable fail. The app already writes nothing next to its executable. The
+  phantom library (`%LOCALAPPDATA%\GUISkinDose\phantoms`) falls under AppData redirection; GUI
+  preferences and the equipment-profile store (`~/.guiskindose`, outside AppData) are not redirected
+  and survive MSIX uninstall unless Windows changes that behavior or the app moves them under AppData.
 - **Submission path and automation:** reserve the app name and create the first submission
   (including the age-rating questionnaire) manually in Partner Center; automated MSIX updates use
   the **Microsoft Store Developer CLI** (`msstore`), which calls Partner Center APIs. The CLI needs a
@@ -126,7 +128,7 @@ with **Light**:
 | 3 | Is the Store listing Light-only at launch, or Light + Full? | **Proposed: Light first** | Confirm after questions 4-6; keep Full out of the first Store submission unless the spike resolves its risks. |
 | 4 | For Full inside MSIX, should we rely on Evergreen WebView2 with the existing check, or bundle the Fixed Version runtime? Fixed Version + packaged/UWP certification has community-reported WACK problems, and the package is read-only. | **Open — only matters if Full goes to Store** | Spike a Full MSIX with Evergreen first; only pursue bundled Fixed Version if a Store requirement or clean-VM matrix demands it. |
 | 5 | Does Store certification accept the bundled ungoogled-chromium in Full? Store policy 10.2.1 requires Chromium or Gecko and updates within two major versions for products that browse the web; GUISkinDose is not a browser product, so applicability is unclear. | **Partially settled — policy text known, applicability open** | Keep first submission Light-only; if Full is pursued, verify the current Chromium pin is within policy expectations and ask Store review in a flight submission. |
-| 6 | Do MSIX virtualization and read-only install behavior break the phantom library, phantom-pack downloads, equipment-profile store, preferences, run state, or logs? | **Open — must test** | In the Phase 1 spike, install a phantom pack, create a profile, and reopen the app; confirm data persists under the package local cache and uninstall removes it cleanly. Also verify a zip copy and an MSIX copy keep separate user data. |
+| 6 | Do MSIX virtualization and read-only install behavior break the phantom library, phantom-pack downloads, equipment-profile store, preferences, run state, or logs? | **Partially tested — manual app-data journey open** | CI installs the signed test package and verifies AppData writes redirect to `LocalCache` plus uninstall removal; the phantom library lives under `%LOCALAPPDATA%`, while preferences/profiles live under `~/.guiskindose` outside AppData. Still install a phantom pack, create a profile, reopen the app, and verify zip vs MSIX data separation on Windows. |
 | 7 | Does the bundled Chromium child process inherit MSIX package identity/redirection well enough for Full PNG export? | **Open — only if Full goes to Store** | Run Full `--png-check` inside the packaged app once Full evaluation starts. |
 | 8 | Which `TargetDeviceFamily` / `MinVersion` matches our supported Windows floor and the WebView2 121+ floor? | **Partially settled — manifest uses 19041 floor** | Manifest template targets `Windows.Desktop` `MinVersion="10.0.19041.0"` (Windows 10 2004) with `MaxVersionTested="10.0.26100.0"`; validate on matching clean VMs before publication. |
 | 9 | Does Store review object to a research/QA dose-estimation tool as a medical/health app? | **Partially settled — no blanket ban found** | Keep listing copy non-clinical, state research/QA/educational intended use and "not FDA-cleared / not a medical device", include limitations and disclaimers, and get an early flight review; re-check current Store policy before submission. |
@@ -153,19 +155,25 @@ with **Light**:
 
 ### Phase 1 — MSIX spike on Windows Light
 
-- [ ] Build a full-trust MSIX from the existing Windows Light PyInstaller onedir with the Windows
+- [x] Build a full-trust MSIX from the existing Windows Light PyInstaller onedir with the Windows
   SDK's `makeappx` and validate it (no app-code changes unless the spike proves one is required).
+  `msix-spike` run `53200753356` built `GUISkinDose-1.2.0-x64.msix` (125 MB, SHA-256
+  `40d8eeaca771146a77eb82d629252d1aac4ada70d0460b05efd47982d269514a`).
 - [x] Add a manifest template and packaging script under `packaging/msix/` with committed,
   hash-pinned PNG logo assets generated from the shared SVG, producing an unsigned `.msix` under
   `tmp/`; [`.github/workflows/msix-spike.yml`](../../.github/workflows/msix-spike.yml) is a
   `workflow_dispatch` / `feat/msix-*` spike-branch build job (never routine PRs).
 - [ ] Validate with WACK, install on a clean Windows 10/11 VM (sideload via a trusted test
-  certificate whose subject matches `Identity/@Publisher`), and confirm no UAC/admin prompt.
+  certificate whose subject matches `Identity/@Publisher`), and confirm no UAC/admin prompt. The CI
+  spike now signs a test copy, installs it on a hosted Windows runner, and runs best-effort WACK;
+  clean-VM confirmation remains manual.
 - [ ] Run the app journey: first-run onboarding, load bundled example, calculate, Results view,
-  HTML/JSON/CSV export; run frozen `--self-check`, `--gui-check`, native launch smoke, and the
-  frozen Playwright GUI E2E against the packaged executable if the entry path allows it.
-- [ ] Test data persistence and redirection: phantom-pack install/download, equipment-profile store,
-  preferences, run state, and logs under MSIX; confirm zip and MSIX copies keep separate data.
+  HTML/JSON/CSV export; CI runs frozen `--self-check`, `--gui-check`, native launch smoke, installed
+  copies of `--self-check`/`--gui-check`, package-activation smoke, and the frozen Playwright GUI E2E
+  against the installed MSIX executable; manual clean-VM onboarding/export confirmation remains.
+- [ ] Test data persistence and redirection: CI probes package-identity AppData writes to `LocalCache`
+  and uninstall cleanup; phantom-pack install/download, equipment-profile store, preferences, run
+  state, and zip-vs-MSIX data separation remain manual.
 - [ ] Run Defender scan and a private flight submission; record package size, certification
   findings, and any policy questions in the progress log.
 
@@ -203,6 +211,14 @@ with **Light**:
 
 ## Progress log
 
+- **2027-01-01 (MSIX install/E2E workflow)** — `msix-spike` run `53200753356` passed freeze,
+  frozen `--self-check`/`--gui-check`, native launch smoke, and `makeappx` on `7320ff4c`; its unsigned
+  `GUISkinDose-1.2.0-x64.msix` matches the recorded SHA-256. Extended
+  `.github/workflows/msix-spike.yml` to sign a test copy with a temporary certificate matching the
+  Store publisher, install it, run installed `--self-check`/`--gui-check`, package-activation smoke,
+  an `Invoke-CommandInDesktopPackage` AppData write-redirection probe, and the frozen Playwright GUI
+  E2E, followed by best-effort WACK and verified uninstall cleanup. Added a static workflow test and
+  updated the MSIX README; CI verification of the extended workflow is pending.
 - **2027-01-01 (MSIX spike scaffold)** — Added `packaging/msix/` (`AppxManifest.xml.template`,
   `build_msix.py`, `generate_msix_icons.py`, committed manifest logo PNGs on the near-black navy
   icon background, README) and manual `.github/workflows/msix-spike.yml` (freeze Windows Light,

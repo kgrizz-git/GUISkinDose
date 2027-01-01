@@ -8,6 +8,15 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **MSIX installed-package CI smoke** (2027-01-01) — extended `.github/workflows/msix-spike.yml` so
+  the Windows Light spike signs a test copy with a temporary certificate matching the Store publisher,
+  installs the signed MSIX, runs installed `--self-check`/`--gui-check`, package-activation smoke, an
+  `Invoke-CommandInDesktopPackage` AppData redirection probe, and the frozen Playwright GUI E2E, then
+  best-effort WACK and uninstall cleanup; reports are uploaded as a 7-day artifact. Added a static
+  workflow test in `tests/unittests/test_msix_packaging.py` and updated the MSIX README and Store
+  plan with the remaining clean-VM and app-data journey checks. Also recorded that the phantom library
+  is under MSIX-redirected `%LOCALAPPDATA%` while `~/.guiskindose` preferences/profiles are outside
+  AppData and therefore not virtualized.
 - **MSIX Store spike scaffold** (2027-01-01) — added `packaging/msix/` with the full-trust desktop
   `AppxManifest.xml.template` (identity placeholders from CI variables, `runFullTrust`,
   `packagedClassicApp`/`mediumIL`, `Windows.Desktop` 10.0.19041.0 floor), `build_msix.py` (version
