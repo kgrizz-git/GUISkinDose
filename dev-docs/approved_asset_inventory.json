@@ -1996,24 +1996,24 @@
   },
   {
    "path": "src/guiskindose/gui/static/guiskindose_icon.ico",
-   "sha256": "ccdf365e70811c8c8d58baa7956e182fae1ff6861999bce0e3da4d2f5c945ac4",
+   "sha256": "c3abaf0aef52eed37d348205218af62b8ecbba1314621527d93d5ef08ab953a7",
    "kind": "opaque_binary",
    "purpose": "App icon (multi-size ICO, synthetic artwork) for the native window and Windows taskbar",
    "review": {
     "status": "approved",
     "reviewer": "KG",
-    "reviewed_on": "2026-10-19"
+    "reviewed_on": "2027-01-01"
    }
   },
   {
    "path": "src/guiskindose/gui/static/guiskindose_icon.svg",
-   "sha256": "c1f60c94ee95e72ad05441fa693c3a1c00e54fc4b22184ef08a548904fba296d",
+   "sha256": "3ed27c07a54dd536b4d6ba678cb5879aea9d41155dc1c7e4fd9f4d13b2ca4671",
    "kind": "image",
    "purpose": "App icon (synthetic vector artwork) for the browser favicon and README header",
    "review": {
     "status": "approved",
     "reviewer": "KG",
-    "reviewed_on": "2026-10-19"
+    "reviewed_on": "2027-01-01"
    }
   },
   {
@@ -2047,6 +2047,50 @@
     "status": "approved",
     "reviewer": "KG",
     "reviewed_on": "2026-10-19"
+   }
+  },
+  {
+   "path": "packaging/store/guiskindose_store_logo_2160x2160.png",
+   "sha256": "b4835840212170dcac63bd632a8b4def8ca2a5ea9364b28b29d253325061326e",
+   "kind": "image",
+   "purpose": "Microsoft Store listing 1:1 Store logo: centered icon-only synthetic artwork on near-black navy background (2160x2160)",
+   "review": {
+    "status": "approved",
+    "reviewer": "KG",
+    "reviewed_on": "2027-01-01"
+   }
+  },
+  {
+   "path": "packaging/store/guiskindose_store_poster_1440x2160.png",
+   "sha256": "52be78af156a442149b567bf8d29b8461933be82a57d9081582f05a048e8dc93",
+   "kind": "image",
+   "purpose": "Microsoft Store listing portrait poster art with top-aligned title and two-line subtitle \"Peak skin dose estimation / for research and QA\" (1440x2160)",
+   "review": {
+    "status": "approved",
+    "reviewer": "KG",
+    "reviewed_on": "2027-01-01"
+   }
+  },
+  {
+   "path": "packaging/store/guiskindose_store_app_tile_300x300.png",
+   "sha256": "e3b3ddaac266745e5fc522958091f2a2906ddff1c0dcf1422c5637fd98e1b64b",
+   "kind": "image",
+   "purpose": "Microsoft Store app tile icon (300x300 synthetic artwork on near-black navy background)",
+   "review": {
+    "status": "approved",
+    "reviewer": "KG",
+    "reviewed_on": "2027-01-01"
+   }
+  },
+  {
+   "path": "packaging/store/guiskindose_store_superhero_3840x2160.png",
+   "sha256": "86d1fa0823998d586f5318c0949698fb3822533fb39c29b558014b98c2bb3316",
+   "kind": "image",
+   "purpose": "Microsoft Store listing 16:9 Super hero art, text-free (3840x2160 synthetic artwork on near-black navy background)",
+   "review": {
+    "status": "approved",
+    "reviewer": "KG",
+    "reviewed_on": "2027-01-01"
    }
   }
  ]

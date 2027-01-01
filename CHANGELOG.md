@@ -44,6 +44,12 @@ That keeps SemVer and contributor history organized.
   requires a clean exit where SIGTERM exists (Windows reports graceful shutdown as not exercised).
   The psutil floor rises to 6.0 for `Process.net_connections`.
 
+### Changed
+
+- **Refreshed app icon** (2027-01-01) — updated the app icon SVG/ICO with a darker navy
+  background, brighter teal/indigo palette, and closed torso/table gap; the Microsoft Store
+  listing artwork uses the same icon identity.
+
 ### Security
 
 - **pypdf 7.2.0 and wcmatch 13.0.0** (2026-12-22) — raises the pypdf floor to 7.2.0 in the root
