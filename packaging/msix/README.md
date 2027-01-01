@@ -38,6 +38,10 @@ uv run --no-sync python packaging/msix/build_msix.py --app-dir tmp/portable/dist
 Microsoft re-signs after certification). Sideloading locally needs a trusted test certificate matching
 `Identity/@Publisher`.
 
+Staging omits any payload named `[Content_Types].xml` (MakeAppx fails with `0x8007007b` on that reserved
+name); in particular python-docx's unused unpacked `docx/templates/default-docx-template/[Content_Types].xml`
+is skipped while `docx/templates/default.docx` is retained for DOCX export.
+
 ## Manual CI workflow
 
 [`.github/workflows/msix-spike.yml`](../../.github/workflows/msix-spike.yml) is `workflow_dispatch`

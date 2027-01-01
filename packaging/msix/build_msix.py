@@ -31,6 +31,16 @@ REQUIRED_ASSETS = (
     "Wide310x150Logo.png",
 )
 APP_EXE_NAME = "GUISkinDose.exe"
+RESERVED_MSIX_PAYLOAD_NAMES = frozenset({"[content_types].xml"})
+
+
+def _ignore_reserved_msix_payloads(_directory: str, names: list[str]) -> list[str]:
+    """MakeAppx rejects a payload file named ``[Content_Types].xml`` anywhere in the package.
+
+    python-docx ships an unpacked build template under ``docx/templates/default-docx-template``;
+    its ``[Content_Types].xml`` is unused at runtime (``Document()`` reads ``default.docx``).
+    """
+    return [name for name in names if name.lower() in RESERVED_MSIX_PAYLOAD_NAMES]
 
 
 def read_project_version(pyproject: Path = PYPROJECT_PATH) -> str:
@@ -121,7 +131,7 @@ def stage_package(
     package_app = stage / "GUISkinDose"
     package_assets = stage / "Assets"
     package_assets.mkdir(parents=True)
-    shutil.copytree(app_dir, package_app)
+    shutil.copytree(app_dir, package_app, ignore=_ignore_reserved_msix_payloads)
     for name in REQUIRED_ASSETS:
         shutil.copy2(assets_dir / name, package_assets / name)
     (stage / "AppxManifest.xml").write_text(manifest, encoding="utf-8")
@@ -146,6 +156,7 @@ def build_package(
         publisher_display_name=publisher_display_name,
         version=version,
     )
+    out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     stage = stage_package(app_dir=app_dir, out_dir=out_dir, manifest=manifest, assets_dir=assets_dir)
     if stage_only:
