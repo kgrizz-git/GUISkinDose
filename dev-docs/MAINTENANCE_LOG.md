@@ -8,6 +8,14 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **MSIX spike review hardening** (2027-01-01) — addressed the Mistral branch review:
+  `.github/workflows/msix-spike.yml` now treats WACK as a triaged required gate (known PyInstaller/runtime
+  warnings allowed, unexpected non-pass tests fail), uploads only value-free report JSON plus a path-free
+  `wack-summary.txt` instead of raw XML/full exports, derives the installed executable without storing an
+  absolute path in `GITHUB_ENV`, restores the AppModelUnlock registry value, and removes the temporary
+  signing certificate in an `always()` cleanup. `packaging/msix/build_msix.py` now skips `_rels/` directories
+  anywhere and preserves early MakeAppx error lines before truncating verbose output; tests cover both.
+  Updated the MSIX README, Store plan, and stale maintenance status.
 - **MSIX installed-package CI smoke** (2027-01-01) — extended `.github/workflows/msix-spike.yml` so
   the Windows Light spike signs a test copy with a temporary certificate matching the Store publisher,
   installs the signed MSIX, runs installed `--self-check`/`--gui-check`, package-activation smoke, an
@@ -27,7 +35,7 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
   (`[Content_Types].xml`, python-docx's unused unpacked `default-docx-template` with `_rels/*.rels`)
   to avoid MakeAppx `0x8007007b`; `default.docx` is retained. Added
   `tests/unittests/test_msix_packaging.py`; updated the Store plan and TO_DO.
-  `makeappx`/WACK/clean-VM/flight validation remains open.
+  `makeappx` has since built the package; clean-VM/flight validation remains open.
 - **Store listing logo assets** (2027-01-01) — added committed Microsoft Store listing PNGs under
   `packaging/store/` on a near-black navy background: centered icon-only 2160×2160 1:1 Store logo,
   1440×2160 portrait poster with top-aligned title + subtitle "Peak skin dose estimation / for
@@ -39,7 +47,7 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
   the Store art. Added `tests/unittests/test_store_logo_generator.py` covering SVG extraction,
   beam-override guards, art dimensions, and committed PNG sizes/mode. Recorded the Partner Center
   product identity variable names and asset progress in `WINDOWS_STORE_MSIX_PLAN.md`; MSIX manifest
-  logos remain open.
+  logos were added in the MSIX spike scaffold entry above.
 - **Public privacy policy and Store placement** (2026-12-28) — added root [PRIVACY.md](../PRIVACY.md)
   (local-only processing, no telemetry/uploads, loopback GUI including native-mode local-user
   caveat, default-level logging, future optional external donation/support links, Store/MSIX

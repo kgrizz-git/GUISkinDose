@@ -124,7 +124,7 @@ with **Light**:
 | # | Question | Status | How to settle |
 |---|----------|--------|---------------|
 | 1 | Is the individual developer identity verification complete, and what exact Partner Center app identity (`Name`, `Publisher`, `PublisherDisplayName`) should the manifest use? | **Settled — identity reserved** | Partner Center individual account approved and app name reserved; exact identity values stored in GitHub Actions repository variables `MSIX_IDENTITY_NAME`, `MSIX_IDENTITY_PUBLISHER`, `MSIX_PUBLISHER_DISPLAY_NAME` (not in source). |
-| 2 | Does a PyInstaller full-trust MSIX for Light pass WACK and Store certification, including Defender/AV scans? | **Open — Phase 1 spike + flight submission** | Build the MSIX, run WACK and a Defender scan on a clean VM, then submit to a private flight and record certification findings. |
+| 2 | Does a PyInstaller full-trust MSIX for Light pass WACK and Store certification, including Defender/AV scans? | **Partially validated — clean-VM/Defender/flight open** | CI built and installed the package and ran the installed journey; WACK returned `WARNING` with triaged optional/runtime findings (`Debug configuration`, `Archive files usage`, `Blocked executables`, `DPIAwarenessValidation`). Run Defender and a clean-VM check, then submit to a private flight and record certification findings. |
 | 3 | Is the Store listing Light-only at launch, or Light + Full? | **Proposed: Light first** | Confirm after questions 4-6; keep Full out of the first Store submission unless the spike resolves its risks. |
 | 4 | For Full inside MSIX, should we rely on Evergreen WebView2 with the existing check, or bundle the Fixed Version runtime? Fixed Version + packaged/UWP certification has community-reported WACK problems, and the package is read-only. | **Open — only matters if Full goes to Store** | Spike a Full MSIX with Evergreen first; only pursue bundled Fixed Version if a Store requirement or clean-VM matrix demands it. |
 | 5 | Does Store certification accept the bundled ungoogled-chromium in Full? Store policy 10.2.1 requires Chromium or Gecko and updates within two major versions for products that browse the web; GUISkinDose is not a browser product, so applicability is unclear. | **Partially settled — policy text known, applicability open** | Keep first submission Light-only; if Full is pursued, verify the current Chromium pin is within policy expectations and ask Store review in a flight submission. |
@@ -211,6 +211,15 @@ with **Light**:
 
 ## Progress log
 
+- **2027-01-01 (MSIX installed-package workflow validated)** — `msix-spike` run `53214096845` on
+  `94f4ab4c` passed freeze, signed test install, installed `--self-check`/`--gui-check`, package
+  activation, the AppData redirection probe, the frozen Playwright GUI E2E, and uninstall cleanup.
+  WACK returned `WARNING` with triaged non-pass tests `Debug configuration`, `Archive files usage`,
+  `Blocked executables`, and `DPIAwarenessValidation`; the workflow now treats WACK as a required
+  triaged gate (unexpected non-pass tests fail), uploads only value-free report JSON plus a path-free
+  summary, and cleans up the temporary signing certificate and registry trust setting. Addressed the
+  other Mistral review items (`_rels/` filtering anywhere, early MakeAppx error retention, stale log
+  status). Clean-VM/Defender/flight validation remains open.
 - **2027-01-01 (MSIX install/E2E workflow)** — `msix-spike` run `53200753356` passed freeze,
   frozen `--self-check`/`--gui-check`, native launch smoke, and `makeappx` on `7320ff4c`; its unsigned
   `GUISkinDose-1.2.0-x64.msix` matches the recorded SHA-256. Extended

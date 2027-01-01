@@ -32,24 +32,30 @@ REQUIRED_ASSETS = (
 )
 APP_EXE_NAME = "GUISkinDose.exe"
 RESERVED_MSIX_PAYLOAD_NAMES = frozenset({"[content_types].xml"})
+RESERVED_MSIX_RELS_DIR = "_rels"
 DEAD_DOCX_TEMPLATE_DIR = "default-docx-template"
 
 
 def _ignore_reserved_msix_payloads(directory: str, names: list[str]) -> list[str]:
     """Skip payloads that collide with OPC package metadata that MakeAppx manages.
 
-    MakeAppx rejects a payload file named ``[Content_Types].xml`` and OPC ``_rels/*.rels`` paths
-    anywhere in the package (0x8007007b). python-docx ships an unpacked build template under
-    ``docx/templates/default-docx-template``; it is unused at runtime because ``Document()`` reads
-    ``default.docx``.
+    MakeAppx rejects a payload file named ``[Content_Types].xml`` and OPC relationship parts
+    under ``_rels/`` anywhere in the package (0x8007007b). python-docx ships an unpacked build
+    template under ``docx/templates/default-docx-template``; it is unused at runtime because
+    ``Document()`` reads ``default.docx``.
     """
     current = Path(directory)
     dead_docx_template = current.name == "templates" and current.parent.name == "docx"
-    return [
-        name
-        for name in names
-        if name.lower() in RESERVED_MSIX_PAYLOAD_NAMES or (dead_docx_template and name == DEAD_DOCX_TEMPLATE_DIR)
-    ]
+    ignored: list[str] = []
+    for name in names:
+        lower = name.lower()
+        if (
+            lower in RESERVED_MSIX_PAYLOAD_NAMES
+            or lower == RESERVED_MSIX_RELS_DIR
+            or (dead_docx_template and name == DEAD_DOCX_TEMPLATE_DIR)
+        ):
+            ignored.append(name)
+    return ignored
 
 
 def read_project_version(pyproject: Path = PYPROJECT_PATH) -> str:
@@ -162,7 +168,13 @@ def _makeappx_failure_detail(
             for variant in variants:
                 line = line.replace(variant, label)
         sanitized.append(line)
-    return "\n".join(sanitized[-12:]) or "makeappx failed"
+    error_markers = ("error:", "error ", "failed", "0x")
+    error_lines = [line for line in sanitized if any(marker in line.lower() for marker in error_markers)][-4:]
+    selected: list[str] = []
+    for line in [*error_lines, *sanitized[-12:]]:
+        if line not in selected:
+            selected.append(line)
+    return "\n".join(selected[-16:]) or "makeappx failed"
 
 
 def build_package(

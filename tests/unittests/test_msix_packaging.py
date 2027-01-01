@@ -91,6 +91,10 @@ def test_stage_package_copies_app_and_logo_assets(build_msix: Any, tmp_path: Pat
     (docx_template / "[Content_Types].xml").write_text("<Types />", encoding="utf-8")
     (docx_template / "_rels" / ".rels").write_text("<Relationships />", encoding="utf-8")
     (docx_template.parent / "default.docx").write_bytes(b"docx")
+    other_pkg = app_dir / "_internal" / "other_pkg"
+    (other_pkg / "_rels").mkdir(parents=True)
+    (other_pkg / "_rels" / "other.rels").write_text("<Relationships />", encoding="utf-8")
+    (other_pkg / "normal.txt").write_text("keep", encoding="utf-8")
     out_dir = tmp_path / "msix"
     manifest = "<Package />"
 
@@ -102,6 +106,8 @@ def test_stage_package_copies_app_and_logo_assets(build_msix: Any, tmp_path: Pat
     assert (stage / "GUISkinDose" / "nested.txt").read_text(encoding="utf-8") == "payload"
     assert not (stage / "GUISkinDose" / "_internal" / "docx" / "templates" / "default-docx-template").exists()
     assert (stage / "GUISkinDose" / "_internal" / "docx" / "templates" / "default.docx").is_file()
+    assert not (stage / "GUISkinDose" / "_internal" / "other_pkg" / "_rels").exists()
+    assert (stage / "GUISkinDose" / "_internal" / "other_pkg" / "normal.txt").read_text(encoding="utf-8") == "keep"
     for name in ASSET_SIZES:
         assert (stage / "Assets" / name).is_file()
 
@@ -199,6 +205,43 @@ def test_build_package_reports_sanitized_makeappx_failure(
         )
 
 
+def test_build_package_keeps_early_makeappx_error_line(
+    build_msix: Any,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app_dir = tmp_path / "app"
+    app_dir.mkdir()
+    (app_dir / "GUISkinDose.exe").write_bytes(b"fake")
+    out_dir = tmp_path / "out"
+    fake_tool = tmp_path / "makeappx.exe"
+    fake_tool.write_bytes(b"fake")
+    verbose_tail = "\n".join(f"verbose line {index}" for index in range(20))
+
+    def fail_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            command,
+            1,
+            stdout=f'MakeAppx : error: For file "{out_dir / "stage" / "bad.txt"}" - 0x8007007b\n{verbose_tail}',
+            stderr="",
+        )
+
+    monkeypatch.setattr(build_msix, "find_makeappx", lambda explicit=None: fake_tool)
+    monkeypatch.setattr(build_msix.subprocess, "run", fail_run)
+    with pytest.raises(RuntimeError) as excinfo:
+        build_msix.build_package(
+            app_dir=app_dir,
+            out_dir=out_dir,
+            identity_name="KevinGrizzard.GUISkinDose",
+            identity_publisher="CN=example",
+            publisher_display_name="Kevin Grizzard",
+            version="1.2.0",
+        )
+    detail = str(excinfo.value)
+    assert "bad.txt" in detail
+    assert "0x8007007b" in detail
+
+
 def test_msix_workflow_installs_signed_copy_and_runs_installed_checks() -> None:
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     job = workflow["jobs"]["windows-light-msix"]
@@ -212,7 +255,8 @@ def test_msix_workflow_installs_signed_copy_and_runs_installed_checks() -> None:
         "Installed MSIX AppData redirection probe",
         "Installed MSIX frozen GUI E2E",
         "Uninstall test MSIX and verify cleanup",
-        "Windows App Certification Kit (best-effort)",
+        "Windows App Certification Kit (triaged gate)",
+        "Cleanup MSIX and trust settings after WACK",
         "Upload installed-MSIX test reports",
     )
     for name in required_steps:
@@ -225,6 +269,11 @@ def test_msix_workflow_installs_signed_copy_and_runs_installed_checks() -> None:
     assert "scripts/portable_gui_e2e.py" in text
     assert "PLAYWRIGHT_BROWSERS_PATH" in text
     assert "GUISKINDOSE_E2E_TOKEN" not in text
+    assert "continue-on-error" not in text
+    assert "MSIX_INSTALLED_EXE" not in text
+    assert "MSIX_CERT_THUMBPRINT" in text
+    assert "Remove-ItemProperty" in text
+    assert "wack-summary.txt" in text
     uninstall = next(step for step in job["steps"] if step.get("name") == "Uninstall test MSIX and verify cleanup")
     assert uninstall["if"] == "always()"
     upload = next(step for step in job["steps"] if step.get("name") == "Upload installed-MSIX test reports")

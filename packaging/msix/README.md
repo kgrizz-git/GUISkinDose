@@ -39,9 +39,9 @@ Microsoft re-signs after certification). Sideloading locally needs a trusted tes
 `Identity/@Publisher`.
 
 Staging omits payloads that collide with OPC package metadata (MakeAppx fails with `0x8007007b` on
-`[Content_Types].xml` and `_rels/*.rels` paths). In particular python-docx's unused unpacked
+`[Content_Types].xml` and `_rels/` relationship parts anywhere). In particular python-docx's unused unpacked
 `docx/templates/default-docx-template/` tree is skipped while `docx/templates/default.docx` is retained
-for DOCX export; any stray `[Content_Types].xml` elsewhere is also skipped.
+for DOCX export; any `[Content_Types].xml` or `_rels/` directory elsewhere is also skipped.
 
 ## Manual CI workflow
 
@@ -51,8 +51,9 @@ freezes Windows Light, runs `--self-check`, `--gui-check`, and the native launch
 unsigned `.msix`, writes a SHA-256 sidecar, and uploads a 7-day artifact. It then signs a test copy with
 a temporary self-signed certificate matching the Store publisher identity, installs it, runs the
 installed `--self-check`, `--gui-check`, package-activation smoke, an AppData write-redirection probe,
-and the frozen Playwright GUI E2E, then best-effort WACK and uninstall cleanup. Installed self-check,
-GUI-check, E2E, and WACK reports are uploaded as a 7-day artifact.
+and the frozen Playwright GUI E2E, followed by WACK with a triaged gate for known PyInstaller/runtime
+warnings and uninstall/trust-setting cleanup. Only value-free report JSON files and a path-free WACK
+summary are uploaded (no full exports or raw WACK XML).
 
 ## Next validation steps (manual)
 
