@@ -8,6 +8,12 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **GitHub Sponsors funding links (Phase 1)** (2027-01-01) — GitHub Sponsors account approved;
+  added `.github/FUNDING.yml` (`github: kgrizz-git`) plus optional-support links in README/SUPPORT
+  and updated PRIVACY.md donation/provider wording (last updated 2027-01-01). Updated the donations
+  plan, TO_DO, releases hub, and docs index. No in-app support UI, Store tip product, external
+  platform, or placeholder link added; repository Sponsorships-setting and Sponsor-button
+  verification remain a maintainer UI check after merge.
 - **Public privacy policy and Store placement** (2026-12-28) — added root [PRIVACY.md](../PRIVACY.md)
   (local-only processing, no telemetry/uploads, loopback GUI including native-mode local-user
   caveat, default-level logging, future optional external donation/support links, Store/MSIX

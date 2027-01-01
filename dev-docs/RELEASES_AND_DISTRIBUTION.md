@@ -14,7 +14,7 @@ This page is the map. Detailed how-tos stay in the linked sources of truth.
 | **Source / editable install** | Developer path; users install from PyPI | [README.md](../README.md), [AGENTS.md](../AGENTS.md) |
 | **Portable GUI executable** (PyInstaller / `nicegui-pack`) | Partially shipped — signed Light/Full **macOS** zips via `portable-macos-release.yml` (e.g. [v1.1.2](https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.1.2)); unsigned **Light Windows/Linux** via draft-then-publish `portable-windows-linux-release.yml` ([v1.2.0](https://github.com/kgrizz-git/GUISkinDose/releases/tag/v1.2.0) first); spikes in `portable-spike.yml` | [plans/PORTABLE_APP_PLAN.md](plans/PORTABLE_APP_PLAN.md) |
 | **Microsoft Store MSIX** (proposed) | Individual Store developer account registered; Light-first MSIX spike proposed; Microsoft re-signs MSIX after certification | [plans/WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md) |
-| **Donations / tips** (proposed) | GitHub funding links, optional in-app support link, and Store tip evaluation; license review found no blockers | [plans/DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md) |
+| **Donations / tips** (Phase 1 shipped; in-app/Store proposed) | GitHub Sponsors funding links via `.github/FUNDING.yml` (approved account); no in-app support link or Store tips yet; license review found no blockers | [plans/DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md) |
 
 **Non-goals:** a single binary for all OSes; committing built executables to git; wrapping the stack for the JVM (call CLI/API from Java instead — see the portable-exec note).
 
@@ -155,12 +155,14 @@ warning without a CA certificate; a Windows **Light**-first MSIX spike is propos
 [plans/WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md). Store does not replace direct
 GitHub zips, winget, or Phase 5 Authenticode for direct-download Windows zips (Light and Full).
 
-**Donations and tips (proposed):** a separate plan covers GitHub funding links, an optional
-in-app support link, and Store tip/donation options. The 2026-12-27 license review found no
-blocker (MIT app; permissive runtime dependencies; CC0 MPFB meshes; Material Symbols notices in
-all editions and Chromium notices in Full); Store policy 10.8.2 adds payment-provider/disclosure
-requirements for tips. See
-[plans/DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md).
+**Donations and tips (Phase 1 shipped):** the repository's `.github/FUNDING.yml` points to the
+approved [GitHub Sponsors](https://github.com/sponsors/kgrizz-git) account, with optional-support
+sections in README and SUPPORT and a matching PRIVACY.md disclosure. Donations remain optional and
+never unlock features. An optional in-app support link and Store tip/donation options remain
+proposed in [plans/DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md). The 2026-12-27
+license review found no blocker (MIT app; permissive runtime dependencies; CC0 MPFB meshes;
+Material Symbols notices in all editions and Chromium notices in Full); Store policy 10.8.2 adds
+payment-provider/disclosure requirements for tips.
 
 ## Related docs
 
