@@ -23,8 +23,10 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
   shared icon SVG, a short README, and hash-pinned inventory entries in
   `dev-docs/approved_asset_inventory.json` / `.md`. Refreshed the shared SVG icon and ICO to the
   same near-black navy background, brighter teal/indigo palette, and closed torso/table gap used by
-  the Store art. Recorded the Partner Center product identity variable names and asset progress in
-  `WINDOWS_STORE_MSIX_PLAN.md`; MSIX manifest logos remain open.
+  the Store art. Added `tests/unittests/test_store_logo_generator.py` covering SVG extraction,
+  beam-override guards, art dimensions, and committed PNG sizes/mode. Recorded the Partner Center
+  product identity variable names and asset progress in `WINDOWS_STORE_MSIX_PLAN.md`; MSIX manifest
+  logos remain open.
 - **Public privacy policy and Store placement** (2026-12-28) — added root [PRIVACY.md](../PRIVACY.md)
   (local-only processing, no telemetry/uploads, loopback GUI including native-mode local-user
   caveat, default-level logging, future optional external donation/support links, Store/MSIX
