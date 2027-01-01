@@ -11,8 +11,9 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 - **Store listing logo assets** (2027-01-01) — added committed Microsoft Store listing PNGs under
   `packaging/store/` on a near-black navy background: centered icon-only 2160×2160 1:1 Store logo,
   1440×2160 portrait poster with top-aligned title + subtitle "Peak skin dose estimation / for
-  research and QA", 300×300 app tile icon, and text-free 3840×2160 16:9 Super hero art, plus a
-  Playwright `generate_store_logos.py`, a short README, and hash-pinned inventory entries in
+  research and QA", 300×300 app tile icon, and text-free 3840×2160 16:9 Super hero art (beam shortened to
+  clear the Store's bottom-third gradient), plus a Playwright `generate_store_logos.py` that reads the
+  shared icon SVG, a short README, and hash-pinned inventory entries in
   `dev-docs/approved_asset_inventory.json` / `.md`. Refreshed the shared SVG icon and ICO to the
   same near-black navy background, brighter teal/indigo palette, and closed torso/table gap used by
   the Store art. Recorded the Partner Center product identity variable names and asset progress in
