@@ -14,9 +14,10 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
   `X.Y.Z` → `X.Y.Z.0`, staging under `tmp/msix/`, unsigned `makeappx pack`), committed manifest logo
   PNGs + `generate_msix_icons.py` reusing the shared icon SVG, README, and manual
   `.github/workflows/msix-spike.yml` (freeze Light, self-check/gui-check/native smoke, build,
-  artifact; push trigger on `feat/msix-*` / `msix/**`). Staging skips payloads named
-  `[Content_Types].xml` (python-docx's unused unpacked template copy) to avoid MakeAppx
-  `0x8007007b`. Added `tests/unittests/test_msix_packaging.py`; updated the Store plan and TO_DO.
+  artifact; push trigger on `feat/msix-*` / `msix/**`). Staging skips OPC-reserved payload paths
+  (`[Content_Types].xml`, python-docx's unused unpacked `default-docx-template` with `_rels/*.rels`)
+  to avoid MakeAppx `0x8007007b`; `default.docx` is retained. Added
+  `tests/unittests/test_msix_packaging.py`; updated the Store plan and TO_DO.
   `makeappx`/WACK/clean-VM/flight validation remains open.
 - **Store listing logo assets** (2027-01-01) — added committed Microsoft Store listing PNGs under
   `packaging/store/` on a near-black navy background: centered icon-only 2160×2160 1:1 Store logo,

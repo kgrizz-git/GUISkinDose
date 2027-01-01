@@ -32,15 +32,24 @@ REQUIRED_ASSETS = (
 )
 APP_EXE_NAME = "GUISkinDose.exe"
 RESERVED_MSIX_PAYLOAD_NAMES = frozenset({"[content_types].xml"})
+DEAD_DOCX_TEMPLATE_DIR = "default-docx-template"
 
 
-def _ignore_reserved_msix_payloads(_directory: str, names: list[str]) -> list[str]:
-    """MakeAppx rejects a payload file named ``[Content_Types].xml`` anywhere in the package.
+def _ignore_reserved_msix_payloads(directory: str, names: list[str]) -> list[str]:
+    """Skip payloads that collide with OPC package metadata that MakeAppx manages.
 
-    python-docx ships an unpacked build template under ``docx/templates/default-docx-template``;
-    its ``[Content_Types].xml`` is unused at runtime (``Document()`` reads ``default.docx``).
+    MakeAppx rejects a payload file named ``[Content_Types].xml`` and OPC ``_rels/*.rels`` paths
+    anywhere in the package (0x8007007b). python-docx ships an unpacked build template under
+    ``docx/templates/default-docx-template``; it is unused at runtime because ``Document()`` reads
+    ``default.docx``.
     """
-    return [name for name in names if name.lower() in RESERVED_MSIX_PAYLOAD_NAMES]
+    current = Path(directory)
+    dead_docx_template = current.name == "templates" and current.parent.name == "docx"
+    return [
+        name
+        for name in names
+        if name.lower() in RESERVED_MSIX_PAYLOAD_NAMES or (dead_docx_template and name == DEAD_DOCX_TEMPLATE_DIR)
+    ]
 
 
 def read_project_version(pyproject: Path = PYPROJECT_PATH) -> str:

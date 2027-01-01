@@ -84,8 +84,9 @@ def test_stage_package_copies_app_and_logo_assets(build_msix: Any, tmp_path: Pat
     (app_dir / "GUISkinDose.exe").write_bytes(b"fake exe")
     (app_dir / "nested.txt").write_text("payload", encoding="utf-8")
     docx_template = app_dir / "_internal" / "docx" / "templates" / "default-docx-template"
-    docx_template.mkdir(parents=True)
+    (docx_template / "_rels").mkdir(parents=True)
     (docx_template / "[Content_Types].xml").write_text("<Types />", encoding="utf-8")
+    (docx_template / "_rels" / ".rels").write_text("<Relationships />", encoding="utf-8")
     (docx_template.parent / "default.docx").write_bytes(b"docx")
     out_dir = tmp_path / "msix"
     manifest = "<Package />"
@@ -96,9 +97,7 @@ def test_stage_package_copies_app_and_logo_assets(build_msix: Any, tmp_path: Pat
     assert (stage / "AppxManifest.xml").read_text(encoding="utf-8") == manifest
     assert (stage / "GUISkinDose" / "GUISkinDose.exe").read_bytes() == b"fake exe"
     assert (stage / "GUISkinDose" / "nested.txt").read_text(encoding="utf-8") == "payload"
-    assert not (
-        stage / "GUISkinDose" / "_internal" / "docx" / "templates" / "default-docx-template" / "[Content_Types].xml"
-    ).exists()
+    assert not (stage / "GUISkinDose" / "_internal" / "docx" / "templates" / "default-docx-template").exists()
     assert (stage / "GUISkinDose" / "_internal" / "docx" / "templates" / "default.docx").is_file()
     for name in ASSET_SIZES:
         assert (stage / "Assets" / name).is_file()
