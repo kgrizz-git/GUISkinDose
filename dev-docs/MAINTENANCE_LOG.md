@@ -8,6 +8,34 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **MSIX spike review hardening** (2027-01-01) — addressed the Mistral branch review:
+  `.github/workflows/msix-spike.yml` now treats WACK as a triaged required gate (known PyInstaller/runtime
+  warnings allowed, unexpected non-pass tests fail), uploads only value-free report JSON plus a path-free
+  `wack-summary.txt` instead of raw XML/full exports, derives the installed executable without storing an
+  absolute path in `GITHUB_ENV`, restores the AppModelUnlock registry value, and removes the temporary
+  signing certificate in an `always()` cleanup. `packaging/msix/build_msix.py` now skips `_rels/` directories
+  anywhere and preserves early MakeAppx error lines before truncating verbose output; tests cover both.
+  Updated the MSIX README, Store plan, and stale maintenance status.
+- **MSIX installed-package CI smoke** (2027-01-01) — extended `.github/workflows/msix-spike.yml` so
+  the Windows Light spike signs a test copy with a temporary certificate matching the Store publisher,
+  installs the signed MSIX, runs installed `--self-check`/`--gui-check`, package-activation smoke, an
+  `Invoke-CommandInDesktopPackage` AppData redirection probe, and the frozen Playwright GUI E2E, then
+  WACK and uninstall cleanup; reports are uploaded as a 7-day artifact. Added a static
+  workflow test in `tests/unittests/test_msix_packaging.py` and updated the MSIX README and Store
+  plan with the remaining clean-VM and app-data journey checks. Also recorded that the phantom library
+  is under MSIX-redirected `%LOCALAPPDATA%` while `~/.guiskindose` preferences/profiles are outside
+  AppData and therefore not virtualized.
+- **MSIX Store spike scaffold** (2027-01-01) — added `packaging/msix/` with the full-trust desktop
+  `AppxManifest.xml.template` (identity placeholders from CI variables, `runFullTrust`,
+  `packagedClassicApp`/`mediumIL`, `Windows.Desktop` 10.0.19041.0 floor), `build_msix.py` (version
+  `X.Y.Z` → `X.Y.Z.0`, staging under `tmp/msix/`, unsigned `makeappx pack`), committed manifest logo
+  PNGs + `generate_msix_icons.py` reusing the shared icon SVG, README, and manual
+  `.github/workflows/msix-spike.yml` (freeze Light, self-check/gui-check/native smoke, build,
+  artifact; push trigger on `feat/msix-*` / `msix/**`). Staging skips OPC-reserved payload paths
+  (`[Content_Types].xml`, python-docx's unused unpacked `default-docx-template` with `_rels/*.rels`)
+  to avoid MakeAppx `0x8007007b`; `default.docx` is retained. Added
+  `tests/unittests/test_msix_packaging.py`; updated the Store plan and TO_DO.
+  `makeappx` has since built the package; clean-VM/flight validation remains open.
 - **GitHub Sponsors funding links (Phase 1)** (2027-01-01) — GitHub Sponsors account approved;
   uses the existing account-level [FUNDING.yml](https://github.com/kgrizz-git/.github/blob/main/FUNDING.yml)
   (`github: kgrizz-git`); the maintainer confirmed the repository's Sponsorships setting and
@@ -27,7 +55,7 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
   the Store art. Added `tests/unittests/test_store_logo_generator.py` covering SVG extraction,
   beam-override guards, art dimensions, and committed PNG sizes/mode. Recorded the Partner Center
   product identity variable names and asset progress in `WINDOWS_STORE_MSIX_PLAN.md`; MSIX manifest
-  logos remain open.
+  logos were added in the MSIX spike scaffold entry above.
 - **Public privacy policy and Store placement** (2026-12-28) — added root [PRIVACY.md](../PRIVACY.md)
   (local-only processing, no telemetry/uploads, loopback GUI including native-mode local-user
   caveat, default-level logging, future optional external donation/support links, Store/MSIX

@@ -2092,6 +2092,72 @@
     "reviewer": "KG",
     "reviewed_on": "2027-01-01"
    }
+  },
+  {
+   "path": "packaging/msix/assets/StoreLogo.png",
+   "sha256": "ad9a5c60e4fa21578e57b20499aefd05b8ab2c464e0ad806736d3bd37541f35a",
+   "kind": "image",
+   "purpose": "MSIX manifest StoreLogo (50x50 synthetic artwork)",
+   "review": {
+    "status": "approved",
+    "reviewer": "KG",
+    "reviewed_on": "2027-01-01"
+   }
+  },
+  {
+   "path": "packaging/msix/assets/Square44x44Logo.png",
+   "sha256": "5f70b5e2091c0f8d217884edca32357883dce44c867a95af246242353a72045b",
+   "kind": "image",
+   "purpose": "MSIX manifest Square44x44Logo (44x44 synthetic artwork)",
+   "review": {
+    "status": "approved",
+    "reviewer": "KG",
+    "reviewed_on": "2027-01-01"
+   }
+  },
+  {
+   "path": "packaging/msix/assets/Square71x71Logo.png",
+   "sha256": "2923096e9e1fa669a967a4891cab68ae9d4965dc6ee2da18f6f22aa9c3f2ed0e",
+   "kind": "image",
+   "purpose": "MSIX manifest Square71x71Logo (71x71 synthetic artwork)",
+   "review": {
+    "status": "approved",
+    "reviewer": "KG",
+    "reviewed_on": "2027-01-01"
+   }
+  },
+  {
+   "path": "packaging/msix/assets/Square150x150Logo.png",
+   "sha256": "585671b0348597c7df9fa173bac7de2da3f63a226f40c9f03bcf8903291d2f18",
+   "kind": "image",
+   "purpose": "MSIX manifest Square150x150Logo (150x150 synthetic artwork)",
+   "review": {
+    "status": "approved",
+    "reviewer": "KG",
+    "reviewed_on": "2027-01-01"
+   }
+  },
+  {
+   "path": "packaging/msix/assets/Square310x310Logo.png",
+   "sha256": "84e2b6a6cdb1de9f09bcd81f08d26ea869a486e24c886bf74b213e8febe047c2",
+   "kind": "image",
+   "purpose": "MSIX manifest Square310x310Logo (310x310 synthetic artwork)",
+   "review": {
+    "status": "approved",
+    "reviewer": "KG",
+    "reviewed_on": "2027-01-01"
+   }
+  },
+  {
+   "path": "packaging/msix/assets/Wide310x150Logo.png",
+   "sha256": "1f2d54c637d1d33b94cc9927135a570078b74c25e097a194dbb70f65de596143",
+   "kind": "image",
+   "purpose": "MSIX manifest Wide310x150Logo (310x150 synthetic artwork)",
+   "review": {
+    "status": "approved",
+    "reviewer": "KG",
+    "reviewed_on": "2027-01-01"
+   }
   }
  ]
 }

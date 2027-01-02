@@ -1,0 +1,370 @@
+# Manual Microsoft Store Phase 1 MSIX spike for the Windows Light edition.
+# Builds the frozen PyInstaller onedir, wraps it in an unsigned full-trust MSIX,
+# then signs a test copy, installs it, and exercises the installed package:
+# installed self-check/GUI check, package activation, AppData redirection probe,
+# frozen Playwright GUI E2E, best-effort WACK, and uninstall cleanup.
+# The Store re-signs accepted MSIX packages; the artifact stays unsigned.
+name: msix-spike
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'feat/msix-*'
+      - 'msix/**'
+    paths:
+      - '.github/workflows/msix-spike.yml'
+      - 'packaging/msix/**'
+      - 'packaging/portable/**'
+      - 'scripts/portable_gui_e2e.py'
+      - 'scripts/browser_gui_steps.py'
+      - 'src/guiskindose/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msix-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-light-msix:
+    name: windows-light-msix
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      APP_DIR: tmp/portable/dist/GUISkinDose
+      GUISKINDOSE_PORTABLE_EDITION: light
+      SC_SUB: guiskindose-selfcheck
+      GC_SUB: guiskindose-guicheck
+      MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+      MSIX_IDENTITY_PUBLISHER: ${{ vars.MSIX_IDENTITY_PUBLISHER }}
+      MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.11.25"
+      - name: Require Store identity variables
+        run: |
+          foreach ($name in 'MSIX_IDENTITY_NAME', 'MSIX_IDENTITY_PUBLISHER', 'MSIX_PUBLISHER_DISPLAY_NAME') {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ([string]::IsNullOrWhiteSpace($value)) { throw "$name is not configured" }
+          }
+      - name: Install locked runtime + freeze/E2E toolchain
+        run: uv sync --locked --extra dev --extra gui-native --group portable
+      - name: Cache Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ms-playwright
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ hashFiles('uv.lock') }}
+      - name: Install Playwright Chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        run: uv run --no-sync python -m playwright install chromium
+      - name: Freeze Light (PyInstaller onedir, windowed)
+        run: |
+          uv run --no-sync pyinstaller packaging/portable/guiskindose.spec --noconfirm `
+            --distpath tmp/portable/dist --workpath tmp/portable/work
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Frozen Light self-check
+        run: |
+          $exe = (Resolve-Path "$env:APP_DIR\GUISkinDose.exe").Path
+          $out = Join-Path $env:RUNNER_TEMP "msix-selfcheck"
+          $proc = Start-Process -FilePath $exe -ArgumentList '--self-check', "`"$out`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "self-check failed" }
+          $report = Get-Content (Join-Path $out "$env:SC_SUB/selfcheck_report.json") | ConvertFrom-Json
+          if (-not $report.passed -or -not $report.frozen) { throw "self-check did not pass frozen" }
+          if ($report.edition.edition -ne 'light' -or $report.edition.png_export_available) {
+            throw "edition checks failed for Light"
+          }
+      - name: Headless GUI check
+        run: |
+          $exe = (Resolve-Path "$env:APP_DIR\GUISkinDose.exe").Path
+          $out = Join-Path $env:RUNNER_TEMP "msix-guicheck"
+          $proc = Start-Process -FilePath $exe -ArgumentList '--gui-check', "`"$out`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "gui-check failed" }
+          $report = Get-Content (Join-Path $out "$env:GC_SUB/guicheck_report.json") | ConvertFrom-Json
+          if (-not $report.passed -or -not $report.frozen) { throw "gui-check did not pass frozen" }
+          $failed = @($report.checks.PSObject.Properties | Where-Object { -not $_.Value })
+          if ($failed.Count -ne 0) { throw "gui-check has failing checks" }
+      - name: Native GUI launch smoke
+        run: |
+          $exe = (Resolve-Path "$env:APP_DIR\GUISkinDose.exe").Path
+          $uv = (Get-Command uv).Source
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';'
+          & $uv run --no-sync python packaging/portable/gui_launch_smoke.py --exe $exe --mode native --min-processes 2 --require-log-lines
+      - name: Build unsigned MSIX
+        run: |
+          uv run --no-sync python packaging/msix/build_msix.py --app-dir "$env:APP_DIR" --out-dir tmp/msix
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $msix = @(Get-ChildItem tmp/msix/*.msix)
+          if ($msix.Count -ne 1) { throw "expected one MSIX package" }
+          $hash = (Get-FileHash $msix[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -NoNewline -Path "$($msix[0].FullName).sha256" -Value "$hash  $($msix[0].Name)"
+          Write-Output "MSIX: $($msix[0].Name) bytes=$($msix[0].Length) sha256=$hash"
+      - name: Upload unsigned MSIX spike artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: guiskindose-msix-light-windows-x64
+          path: |
+            tmp/msix/*.msix
+            tmp/msix/*.msix.sha256
+          retention-days: 7
+          if-no-files-found: error
+      - name: Sign test copy and install MSIX
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $testDir = Join-Path (Resolve-Path tmp/msix).Path 'install-test'
+          New-Item -ItemType Directory -Force $testDir | Out-Null
+          $original = @(Get-ChildItem tmp/msix/*.msix)[0].FullName
+          $signed = Join-Path $testDir ([IO.Path]::GetFileName($original))
+          Copy-Item $original $signed -Force
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe not found' }
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $env:MSIX_IDENTITY_PUBLISHER `
+            -KeyUsage DigitalSignature -FriendlyName 'GUISkinDose MSIX CI' `
+            -CertStoreLocation 'Cert:\CurrentUser\My' `
+            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          "MSIX_CERT_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $cer = Join-Path $testDir 'test-signing.cer'
+          Export-Certificate -Cert $cert -FilePath $cer | Out-Null
+          Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
+          & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint /s My $signed
+          if ($LASTEXITCODE -ne 0) { throw "signtool failed (exit $LASTEXITCODE)" }
+          $unlock = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          $keyExisted = Test-Path $unlock
+          $previous = $null
+          if ($keyExisted) {
+            $existing = Get-ItemProperty -Path $unlock -Name AllowAllTrustedApps -ErrorAction SilentlyContinue
+            if ($null -ne $existing) { $previous = $existing.AllowAllTrustedApps }
+          }
+          "MSIX_TRUST_KEY_CREATED=$([int](-not $keyExisted))" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MSIX_TRUST_PREV_EXISTED=$([int]($null -ne $previous))" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if ($null -ne $previous) {
+            "MSIX_TRUST_PREV_VALUE=$previous" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+          New-Item -Path $unlock -Force | Out-Null
+          Set-ItemProperty -Path $unlock -Name AllowAllTrustedApps -Value 1 -Type DWord
+          Add-AppxPackage -Path $signed -ErrorAction Stop
+          $pkg = Get-AppxPackage -Name $env:MSIX_IDENTITY_NAME | Select-Object -First 1
+          if (-not $pkg) { throw 'MSIX package was not installed' }
+          if ($pkg.Publisher -ne $env:MSIX_IDENTITY_PUBLISHER) { throw 'installed publisher mismatch' }
+          $install = $pkg.InstallLocation
+          if ($install -notlike '*\WindowsApps\*') { throw 'package did not install under WindowsApps' }
+          $installedExe = Join-Path $install 'GUISkinDose\GUISkinDose.exe'
+          if (-not (Test-Path $installedExe)) { throw 'installed executable missing' }
+          "MSIX_PFN=$($pkg.PackageFamilyName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Output 'Installed MSIX test package'
+      - name: Installed MSIX self-check
+        run: |
+          $pkg = Get-AppxPackage -Name $env:MSIX_IDENTITY_NAME | Select-Object -First 1
+          if (-not $pkg) { throw 'installed MSIX package not found' }
+          $exe = Join-Path $pkg.InstallLocation 'GUISkinDose\GUISkinDose.exe'
+          if (-not (Test-Path $exe)) { throw 'installed executable missing' }
+          $out = Join-Path $env:RUNNER_TEMP 'msix-installed-selfcheck'
+          $proc = Start-Process -FilePath $exe -ArgumentList '--self-check', "`"$out`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw 'installed self-check failed' }
+          $report = Get-Content (Join-Path $out "$env:SC_SUB/selfcheck_report.json") | ConvertFrom-Json
+          if (-not $report.passed -or -not $report.frozen) { throw 'installed self-check did not pass frozen' }
+          if ($report.edition.edition -ne 'light' -or $report.edition.png_export_available) {
+            throw 'installed edition checks failed for Light'
+          }
+      - name: Installed MSIX headless GUI check
+        run: |
+          $pkg = Get-AppxPackage -Name $env:MSIX_IDENTITY_NAME | Select-Object -First 1
+          if (-not $pkg) { throw 'installed MSIX package not found' }
+          $exe = Join-Path $pkg.InstallLocation 'GUISkinDose\GUISkinDose.exe'
+          if (-not (Test-Path $exe)) { throw 'installed executable missing' }
+          $out = Join-Path $env:RUNNER_TEMP 'msix-installed-guicheck'
+          $proc = Start-Process -FilePath $exe -ArgumentList '--gui-check', "`"$out`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw 'installed gui-check failed' }
+          $report = Get-Content (Join-Path $out "$env:GC_SUB/guicheck_report.json") | ConvertFrom-Json
+          if (-not $report.passed -or -not $report.frozen) { throw 'installed gui-check did not pass frozen' }
+          $failed = @($report.checks.PSObject.Properties | Where-Object { -not $_.Value })
+          if ($failed.Count -ne 0) { throw 'installed gui-check has failing checks' }
+      - name: Installed MSIX package-activation smoke
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pfn = $env:MSIX_PFN
+          if (-not $pfn) { throw 'MSIX_PFN was not recorded' }
+          Start-Process -FilePath 'explorer.exe' -ArgumentList "shell:AppsFolder\$pfn!GUISkinDose"
+          $deadline = (Get-Date).AddSeconds(60)
+          $proc = $null
+          while ((Get-Date) -lt $deadline) {
+            $proc = Get-Process -Name GUISkinDose -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($proc) { break }
+            Start-Sleep -Seconds 1
+          }
+          if (-not $proc) { throw 'installed app did not start through package activation' }
+          Start-Sleep -Seconds 5
+          if ($proc.HasExited) { throw 'installed app exited during package-activation smoke' }
+          $container = Join-Path $env:LOCALAPPDATA "Packages\$pfn"
+          if (-not (Test-Path $container)) { throw 'MSIX package data container was not created' }
+          Write-Output 'Activated installed app process through package activation'
+          & taskkill.exe /PID $proc.Id /T /F | Out-Null
+      - name: Installed MSIX AppData redirection probe
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pfn = $env:MSIX_PFN
+          if (-not $pfn) { throw 'MSIX_PFN was not recorded' }
+          $probeDir = Join-Path $env:RUNNER_TEMP 'msix-redirect-probe'
+          New-Item -ItemType Directory -Force $probeDir | Out-Null
+          $script = Join-Path $probeDir 'write-probe.ps1'
+          @(
+            '$ErrorActionPreference = ''Stop''',
+            '$root = Join-Path $env:LOCALAPPDATA ''GUISkinDose\msix-redirect-probe''',
+            'New-Item -ItemType Directory -Force -Path $root | Out-Null',
+            'Set-Content -NoNewline -Path (Join-Path $root ''probe.txt'') -Value ''ok'''
+          ) | Set-Content -Path $script -Encoding ASCII
+          Invoke-CommandInDesktopPackage -PackageFamilyName $pfn -AppId 'GUISkinDose' `
+            -Command 'powershell.exe' -Args "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
+          $virtual = Join-Path $env:LOCALAPPDATA 'GUISkinDose\msix-redirect-probe\probe.txt'
+          $physical = Join-Path $env:LOCALAPPDATA "Packages\$pfn\LocalCache\Local\GUISkinDose\msix-redirect-probe\probe.txt"
+          $deadline = (Get-Date).AddSeconds(60)
+          while ((Get-Date) -lt $deadline) {
+            if (Test-Path $physical) { break }
+            Start-Sleep -Milliseconds 500
+          }
+          if (-not (Test-Path $physical)) { throw 'MSIX AppData write was not redirected to package LocalCache' }
+          if (Test-Path $virtual) { throw 'MSIX AppData write landed outside package LocalCache' }
+          if (((Get-Content -Raw $physical).Trim()) -ne 'ok') { throw 'MSIX AppData redirection probe content mismatch' }
+          Write-Output 'PASS: MSIX AppData writes redirected to package LocalCache'
+      - name: Installed MSIX frozen GUI E2E
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ms-playwright
+        run: |
+          $pkg = Get-AppxPackage -Name $env:MSIX_IDENTITY_NAME | Select-Object -First 1
+          if (-not $pkg) { throw 'installed MSIX package not found' }
+          $exe = Join-Path $pkg.InstallLocation 'GUISkinDose\GUISkinDose.exe'
+          if (-not (Test-Path $exe)) { throw 'installed executable missing for E2E' }
+          uv run --no-sync python scripts/portable_gui_e2e.py --exe $exe --edition light --out gui-e2e-report
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Uninstall test MSIX and verify cleanup
+        if: always()
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pkg = Get-AppxPackage -Name $env:MSIX_IDENTITY_NAME -ErrorAction SilentlyContinue
+          if ($pkg) { Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction Stop }
+          Start-Sleep -Seconds 2
+          if (Get-AppxPackage -Name $env:MSIX_IDENTITY_NAME -ErrorAction SilentlyContinue) {
+            throw 'test MSIX is still installed after uninstall'
+          }
+          if ($env:MSIX_PFN) {
+            $container = Join-Path $env:LOCALAPPDATA "Packages\$env:MSIX_PFN"
+            if (Test-Path $container) { throw 'MSIX package data container remains after uninstall' }
+            Write-Output 'PASS: MSIX package data container removed by uninstall'
+          }
+      - name: Windows App Certification Kit (triaged gate)
+        timeout-minutes: 20
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $appcert = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe' -ErrorAction SilentlyContinue
+          if (-not $appcert) { Write-Warning 'appcert.exe not present on runner'; exit 0 }
+          New-Item -ItemType Directory -Force tmp/wack | Out-Null
+          $msix = @(Get-ChildItem tmp/msix/install-test/*.msix)[0].FullName
+          $report = Join-Path (Resolve-Path tmp/wack).Path 'wack-report.xml'
+          & $appcert.FullName reset | Out-Null
+          & $appcert.FullName test -appxpackagepath $msix -reportoutputpath $report | Out-Null
+          if (-not (Test-Path $report)) { throw 'WACK wrote no report' }
+          [xml]$xml = Get-Content $report -Raw
+          $result = $xml.DocumentElement.GetAttribute('OVERALL_RESULT')
+          if ([string]::IsNullOrWhiteSpace($result)) { $result = $xml.REPORT.OVERALL_RESULT }
+          $knownWarnings = @('Debug configuration', 'Archive files usage', 'Blocked executables', 'DPIAwarenessValidation')
+          $nonPass = @()
+          foreach ($test in @($xml.SelectNodes('//TEST'))) {
+            $node = $test.SelectSingleNode('RESULT')
+            $value = if ($null -ne $node) { $node.InnerText.Trim() } else { '' }
+            if ($value -and $value -ne 'PASS') {
+              $nonPass += "$($test.GetAttribute('NAME')):$value"
+            }
+          }
+          $unexpected = @($nonPass | Where-Object { ($_ -split ':', 2)[0] -notin $knownWarnings })
+          $known = @($nonPass | Where-Object { ($_ -split ':', 2)[0] -in $knownWarnings })
+          $summary = @(
+            "overall=$result",
+            "nonpass_count=$($nonPass.Count)",
+            "known_warning_count=$($known.Count)",
+            "unexpected_count=$($unexpected.Count)",
+            "nonpass_tests=$($nonPass -join ',')"
+          )
+          Set-Content -Path (Join-Path (Resolve-Path tmp/wack).Path 'wack-summary.txt') -Value $summary -Encoding ASCII
+          Remove-Item -Force $report -ErrorAction SilentlyContinue
+          Write-Output "WACK result: $result (nonpass=$($nonPass.Count), unexpected=$($unexpected.Count))"
+          if ($result -notin @('PASS', 'WARNING')) { throw 'WACK returned a failing overall result' }
+          if ($unexpected.Count -ne 0) { throw "WACK reported unexpected non-pass tests: $($unexpected -join ', ')" }
+          if ($result -eq 'WARNING') { Write-Warning 'WACK warnings triaged as known optional/runtime checks' }
+      - name: Cleanup MSIX and trust settings after WACK
+        if: always()
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pkg = Get-AppxPackage -Name $env:MSIX_IDENTITY_NAME -ErrorAction SilentlyContinue
+          if ($pkg) { Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction Stop }
+          if ($env:MSIX_CERT_THUMBPRINT) {
+            Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($env:MSIX_CERT_THUMBPRINT)" -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath "Cert:\LocalMachine\TrustedPeople\$($env:MSIX_CERT_THUMBPRINT)" -Force -ErrorAction SilentlyContinue
+          }
+          $unlock = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          if ($env:MSIX_TRUST_KEY_CREATED -eq '1') {
+            if (Test-Path $unlock) {
+              Remove-ItemProperty -Path $unlock -Name AllowAllTrustedApps -ErrorAction SilentlyContinue
+              $remaining = @(Get-ChildItem -Path $unlock -ErrorAction SilentlyContinue)
+              if ($remaining.Count -eq 0) { Remove-Item -Path $unlock -Force -ErrorAction SilentlyContinue }
+            }
+          } elseif ($env:MSIX_TRUST_PREV_EXISTED -eq '1') {
+            Set-ItemProperty -Path $unlock -Name AllowAllTrustedApps -Value ([int]$env:MSIX_TRUST_PREV_VALUE) -Type DWord
+          } else {
+            Remove-ItemProperty -Path $unlock -Name AllowAllTrustedApps -ErrorAction SilentlyContinue
+          }
+          Write-Output 'Cleaned up test package and trust settings'
+      - name: Collect installed-MSIX reports
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force tmp/msix-reports | Out-Null
+          $files = @(
+            @("$env:RUNNER_TEMP\msix-selfcheck\$env:SC_SUB\selfcheck_report.json", 'preinstall-selfcheck\selfcheck_report.json'),
+            @("$env:RUNNER_TEMP\msix-guicheck\$env:GC_SUB\guicheck_report.json", 'preinstall-guicheck\guicheck_report.json'),
+            @("$env:RUNNER_TEMP\msix-installed-selfcheck\$env:SC_SUB\selfcheck_report.json", 'installed-selfcheck\selfcheck_report.json'),
+            @("$env:RUNNER_TEMP\msix-installed-guicheck\$env:GC_SUB\guicheck_report.json", 'installed-guicheck\guicheck_report.json')
+          )
+          foreach ($pair in $files) {
+            if (Test-Path $pair[0]) {
+              $dest = Join-Path 'tmp/msix-reports' $pair[1]
+              New-Item -ItemType Directory -Force (Split-Path -Parent $dest) | Out-Null
+              Copy-Item -Force $pair[0] $dest
+            }
+          }
+      - name: Upload installed-MSIX test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: guiskindose-msix-light-windows-x64-reports
+          path: |
+            gui-e2e-report/
+            tmp/wack/wack-summary.txt
+            tmp/msix-reports/
+          retention-days: 7
+          if-no-files-found: warn
