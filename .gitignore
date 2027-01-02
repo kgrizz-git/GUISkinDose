@@ -37,6 +37,10 @@ _test_gui_import.py
 *.png
 !docs/**/*.png
 !wiki/**/*.png
+!packaging/store/guiskindose_store_logo_2160x2160.png
+!packaging/store/guiskindose_store_poster_1440x2160.png
+!packaging/store/guiskindose_store_app_tile_300x300.png
+!packaging/store/guiskindose_store_superhero_3840x2160.png
 __pycache__/
 **/__pycache__/
 .ipynb_checkpoints

@@ -15,6 +15,19 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
   donation/provider wording (last updated 2027-01-01). Kept private reporting guidance under
   "Where to ask" in SUPPORT. Updated the donations plan, TO_DO, releases hub, and docs index.
   No in-app support UI, Store tip product, external platform, or placeholder link added.
+- **Store listing logo assets** (2027-01-01) — added committed Microsoft Store listing PNGs under
+  `packaging/store/` on a near-black navy background: centered icon-only 2160×2160 1:1 Store logo,
+  1440×2160 portrait poster with top-aligned title + subtitle "Peak skin dose estimation / for
+  research and QA", 300×300 app tile icon, and text-free 3840×2160 16:9 Super hero art (poster and
+  Super hero beam shortened to clear the Store's bottom-third overlay zone), plus a Playwright
+  `generate_store_logos.py` that reads the
+  shared icon SVG, a short README, and hash-pinned inventory entries in
+  `dev-docs/approved_asset_inventory.json` / `.md`. Refreshed the shared SVG icon and ICO to the
+  same near-black navy background, brighter teal/indigo palette, and closed torso/table gap used by
+  the Store art. Added `tests/unittests/test_store_logo_generator.py` covering SVG extraction,
+  beam-override guards, art dimensions, and committed PNG sizes/mode. Recorded the Partner Center
+  product identity variable names and asset progress in `WINDOWS_STORE_MSIX_PLAN.md`; MSIX manifest
+  logos remain open.
 - **Public privacy policy and Store placement** (2026-12-28) — added root [PRIVACY.md](../PRIVACY.md)
   (local-only processing, no telemetry/uploads, loopback GUI including native-mode local-user
   caveat, default-level logging, future optional external donation/support links, Store/MSIX
