@@ -226,6 +226,15 @@ getting-started notebook. To build it locally, run `pip install -e ".[docs]"` an
 `python -m sphinx -b html docs/source docs/build/html`, then open
 `docs/build/html/index.html`.
 
+## Support the project
+
+GUISkinDose is free and remains fully functional without donations. If you find it useful,
+optional financial support is available through
+[GitHub Sponsors](https://github.com/sponsors/kgrizz-git). Sponsorship never unlocks features or
+changes calculation results and does not buy priority support; see
+[SUPPORT.md](https://github.com/kgrizz-git/GUISkinDose/blob/main/SUPPORT.md) and
+[PRIVACY.md](https://github.com/kgrizz-git/GUISkinDose/blob/main/PRIVACY.md).
+
 ## Notes for this fork
 
 - Independently maintained fork of [PySkinDose](https://github.com/rvbCMTS/PySkinDose); MIT license and upstream copyright preserved.
