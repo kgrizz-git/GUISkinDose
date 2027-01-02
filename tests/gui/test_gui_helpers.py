@@ -43,10 +43,19 @@ def test_get_mesh_baseline_extents_caches_successful_read(monkeypatch: pytest.Mo
 
     # The Results tab may still render a placeholder on an IO worker. Exercise
     # a real STL read in the same process while the helper's loader is mocked.
-    real_mesh = stl_mesh.Mesh(np.zeros(1, dtype=stl_mesh.Mesh.dtype))
-    real_mesh.vectors[0] = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]
     preview_path = tmp_path / "preview.stl"
-    real_mesh.save(str(preview_path))
+    preview_path.write_text(
+        "solid synthetic\n"
+        "facet normal 0 0 1\n"
+        "outer loop\n"
+        "vertex 0 0 0\n"
+        "vertex 1 0 0\n"
+        "vertex 0 1 0\n"
+        "endloop\n"
+        "endfacet\n"
+        "endsolid synthetic\n",
+        encoding="ascii",
+    )
 
     # Patch the helper's imported module binding, not the shared numpy-stl
     # class that Phantom._load_human_mesh uses on a background worker.
@@ -58,7 +67,7 @@ def test_get_mesh_baseline_extents_caches_successful_read(monkeypatch: pytest.Mo
     assert calls == 1
     preview_mesh = stl_mesh.Mesh.from_file(str(preview_path))
     assert preview_mesh.normals.shape == (1, 3)
-    np.testing.assert_allclose(preview_mesh.vectors, real_mesh.vectors)
+    np.testing.assert_allclose(preview_mesh.vectors, [[[0, 0, 0], [1, 0, 0], [0, 1, 0]]])
     assert calls == 1
 
 
