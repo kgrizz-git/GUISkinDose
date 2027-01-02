@@ -11,18 +11,40 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 - **GUI mesh-cache test isolation** (2027-01-01) — narrowed the fake STL reader to
   `gui.helpers` so a concurrent Results-tab placeholder render cannot receive the fake mesh or
   increment the cache test's read counter. Added a deterministic real STL read while the fake is
-  installed, retaining the one-read assertion; it fails with the former shared-class patch.
+  installed, retaining a single one-read assertion after the real read; it fails with the former
+  shared-class patch.
   No production rendering or preference behavior changed.
 - **Windows app-data paths for MSIX** (2027-01-01) — added `app_paths.user_config_dir()` so
   Windows GUI preferences and the default equipment-profile store resolve under
   `%LOCALAPPDATA%\GUISkinDose` (macOS/Linux remain `~/.guiskindose`), matching the phantom
   library's Local AppData root and letting MSIX AppData redirection clean up on uninstall.
   `gui/window_prefs.py` writes to the new path and reads `~/.guiskindose/gui.json` then
-  `~/.mypyskindose/gui.json` fallbacks, skipping and backing up invalid candidates before trying
-  the next; `equipment_profiles/profile_store.default_store_path()` computes the new path without
+  `~/.mypyskindose/gui.json` fallbacks, skipping invalid files and backing up only the current
+  preferences file. This preserves older files and their existing backups outside MSIX-managed
+  storage. `equipment_profiles/profile_store.default_store_path()` computes the new path without
   I/O. Added `tests/unittests/test_app_paths.py` and updated window-prefs/profile tests, unit and
   GUI conftest path isolation, Windows non-GUI test coverage, user help, and docs. The phantom
   library location is unchanged.
+- **GitHub Sponsors funding links (Phase 1)** (2027-01-01) — GitHub Sponsors account approved;
+  uses the existing account-level [FUNDING.yml](https://github.com/kgrizz-git/.github/blob/main/FUNDING.yml)
+  (`github: kgrizz-git`); the maintainer confirmed the repository's Sponsorships setting and
+  Sponsor button. Added optional-support links in README/SUPPORT and updated PRIVACY.md
+  donation/provider wording (last updated 2027-01-01). Kept private reporting guidance under
+  "Where to ask" in SUPPORT. Updated the donations plan, TO_DO, releases hub, and docs index.
+  No in-app support UI, Store tip product, external platform, or placeholder link added.
+- **Store listing logo assets** (2027-01-01) — added committed Microsoft Store listing PNGs under
+  `packaging/store/` on a near-black navy background: centered icon-only 2160×2160 1:1 Store logo,
+  1440×2160 portrait poster with top-aligned title + subtitle "Peak skin dose estimation / for
+  research and QA", 300×300 app tile icon, and text-free 3840×2160 16:9 Super hero art (poster and
+  Super hero beam shortened to clear the Store's bottom-third overlay zone), plus a Playwright
+  `generate_store_logos.py` that reads the
+  shared icon SVG, a short README, and hash-pinned inventory entries in
+  `dev-docs/approved_asset_inventory.json` / `.md`. Refreshed the shared SVG icon and ICO to the
+  same near-black navy background, brighter teal/indigo palette, and closed torso/table gap used by
+  the Store art. Added `tests/unittests/test_store_logo_generator.py` covering SVG extraction,
+  beam-override guards, art dimensions, and committed PNG sizes/mode. Recorded the Partner Center
+  product identity variable names and asset progress in `WINDOWS_STORE_MSIX_PLAN.md`; MSIX manifest
+  logos remain open.
 - **Public privacy policy and Store placement** (2026-12-28) — added root [PRIVACY.md](../PRIVACY.md)
   (local-only processing, no telemetry/uploads, loopback GUI including native-mode local-user
   caveat, default-level logging, future optional external donation/support links, Store/MSIX

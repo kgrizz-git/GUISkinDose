@@ -3,7 +3,8 @@
 Loads and saves normal (restored) window size/position and maximized state to
 ``%LOCALAPPDATA%\\GUISkinDose\\gui.json`` on Windows and ``~/.guiskindose/gui.json``
 elsewhere. Reads fall back to ``~/.guiskindose/gui.json`` on Windows and
-``~/.mypyskindose/gui.json`` when the current path is absent. Repo-local JSON prefers
+``~/.mypyskindose/gui.json`` when the current file is missing or invalid. Legacy
+fallbacks are read-only; only the current file may be backed up. Repo-local JSON prefers
 ``.guiskindose.local.json`` then ``.mypyskindose.local.json``. This module intentionally
 does not import pywebview so unit tests can run without the ``gui-native`` extra.
 
@@ -115,8 +116,8 @@ def _backup_bad_gui_config(path: Path) -> None:
 
 
 def load_gui_config() -> dict[str, Any]:
-    """Load the raw GUI config dict, skipping missing or invalid fallback candidates."""
-    for target in _config_read_paths():
+    """Load preferences, preserving legacy files outside the current config directory."""
+    for index, target in enumerate(_config_read_paths()):
         if not target.exists():
             continue
         try:
@@ -125,11 +126,15 @@ def load_gui_config() -> dict[str, Any]:
             continue
         except Exception as exc:
             safe_error_event(logger, "gui_config_load", exc, level=logging.DEBUG)
-            _backup_bad_gui_config(target)
+            # Older candidates can be outside the MSIX-managed data directory.
+            # Never rename them or overwrite their backups during a read.
+            if index == 0:
+                _backup_bad_gui_config(target)
             continue
         if not isinstance(data, dict):
             logger.debug("gui_config_non_object")
-            _backup_bad_gui_config(target)
+            if index == 0:
+                _backup_bad_gui_config(target)
             continue
         return data
     return {}
@@ -373,7 +378,11 @@ def default_normal_bounds(screens: list[ScreenBounds]) -> NativeWindowPrefs:
     x = screen.x + (screen.width - width) // 2
     y = screen.y + (screen.height - height) // 2
     return NativeWindowPrefs(
-        maximized=False, width=width, height=height, x=int(x), y=int(y),
+        maximized=False,
+        width=width,
+        height=height,
+        x=int(x),
+        y=int(y),
     )
 
 

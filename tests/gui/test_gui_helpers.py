@@ -64,7 +64,6 @@ def test_get_mesh_baseline_extents_caches_successful_read(monkeypatch: pytest.Mo
     assert helpers.get_mesh_baseline_extents("sample") == (12.0, 9.0, 12.0)
     assert helpers.get_mesh_baseline_torso_width("sample") == pytest.approx(5.0)
     assert helpers.get_mesh_baseline_extents("sample") == (12.0, 9.0, 12.0)
-    assert calls == 1
     preview_mesh = stl_mesh.Mesh.from_file(str(preview_path))
     assert preview_mesh.normals.shape == (1, 3)
     np.testing.assert_allclose(preview_mesh.vectors, [[[0, 0, 0], [1, 0, 0], [0, 1, 0]]])

@@ -21,6 +21,12 @@ That keeps SemVer and contributor history organized.
 
 ### Added
 
+- **GitHub Sponsors funding links** (2027-01-01) — use the existing account-level funding configuration and add short
+  optional-support sections in [README.md](README.md) and [SUPPORT.md](SUPPORT.md) pointing to
+  [GitHub Sponsors](https://github.com/sponsors/kgrizz-git), with a matching donation-provider
+  disclosure in [PRIVACY.md](PRIVACY.md). The app remains free and fully functional without
+  donations; no in-app support control or Store tip is included yet.
+
 - **Public privacy policy** (2026-12-28) — added [PRIVACY.md](PRIVACY.md) covering local-only
   processing, no telemetry/uploads, loopback-only GUI networking, default logging, future optional
   Store/donation-link disclosures, and support/private-reporting contacts. Linked from
@@ -49,10 +55,15 @@ That keeps SemVer and contributor history organized.
 - **Windows app-data location** (2027-01-01) — native window preferences and the default
   equipment-profile database path now live under `%LOCALAPPDATA%\GUISkinDose\` on Windows
   when `LOCALAPPDATA` is set, falling back to `~/.guiskindose/` otherwise (macOS and Linux
-  stay at `~/.guiskindose/`). Existing `~/.guiskindose/gui.json` files are still read when
-  the new file is absent, and `~/.mypyskindose/gui.json` remains a read fallback; phantom
-  mesh libraries were already under `%LOCALAPPDATA%\GUISkinDose\phantoms`. This keeps
+  stay at `~/.guiskindose/`). When the current preferences file is missing or invalid,
+  older `~/.guiskindose/gui.json` and `~/.mypyskindose/gui.json` are read-only fallbacks;
+  only invalid current preferences are backed up. Phantom mesh libraries were already under
+  `%LOCALAPPDATA%\GUISkinDose\phantoms`. This keeps
   Microsoft Store MSIX writes inside AppData redirection for clean uninstall.
+
+- **Refreshed app icon** (2027-01-01) — updated the app icon SVG/ICO with a darker navy
+  background, brighter teal/indigo palette, and closed torso/table gap; the Microsoft Store
+  listing artwork uses the same icon identity.
 
 ### Security
 

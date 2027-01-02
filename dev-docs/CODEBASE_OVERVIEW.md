@@ -66,7 +66,8 @@ GUISkinDose is organized in layers so settings, dose physics, and presentation s
 **Native GUI window state:** `gui/app.py` and `gui/window_prefs.py` persist native-window geometry in
 `%LOCALAPPDATA%\GUISkinDose\gui.json` on Windows when `LOCALAPPDATA` is set, otherwise
 `~/.guiskindose/gui.json` (also used on macOS/Linux), falling back to `~/.guiskindose/gui.json` or
-`~/.mypyskindose/gui.json` when the current file is absent (see `app_paths.py`).
+`~/.mypyskindose/gui.json` when the current file is absent or invalid (see `app_paths.py`).
+Fallbacks are read-only; only the invalid current file is backed up.
 On macOS, native startup intentionally normalizes a saved
 `"maximized": true` state into a safe titled window sized to the screen's visible desktop area,
 then persists `maximized=False`; Windows/Linux continue to replay the native maximized flag.
