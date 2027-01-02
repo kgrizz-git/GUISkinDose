@@ -18,9 +18,9 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
   the API key from the scanner environment. Exit 3 remains blocking even without a JSON report.
   Added regression tests and verified real synthetic file, SQLite, network, API-key and logging
   witnesses still block. Updated scanner inventory to 5.5.0; the prior 3.3.0 lacks the required
-  explicit local/risk options. Follow-up: set `HOUNDDOG_DISABLE_AUTOUPDATE=1` on scan subprocess
-  env and clarify the unsupported-version message to point at 5.5.0 plus
-  `dev-docs/references/LOCAL_PII_MODELS.md`.
+  explicit local/risk options. Follow-up: set `HOUNDDOG_DISABLE_AUTOUPDATE=1` on subprocess env,
+  refuse any HoundDog version other than exactly 5.5.0 (version probe before scan), and align
+  docs/inventory wording with the exact pin.
 
 - **GitHub Sponsors funding links (Phase 1)** (2027-01-01) — GitHub Sponsors account approved;
   uses the existing account-level [FUNDING.yml](https://github.com/kgrizz-git/.github/blob/main/FUNDING.yml)

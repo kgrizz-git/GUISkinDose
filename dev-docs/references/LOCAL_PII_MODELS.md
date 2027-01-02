@@ -100,10 +100,12 @@ fingerprints, certain and explicitly non-risky/non-ignored flags. All other flow
 scanner-classified informational flows) require triage; synthetic contact-data file, SQLite,
 network, API-key file, and logging examples were verified to block. Any source/fingerprint
 change requires reviewing the exception again. The scanner's own all-severity risk exit is also blocking.
-Use a standalone release supporting `--local`, `--no-error-reports`, `--no-git` and
-`--fail-severity-threshold info` (5.5.0 verified; the earlier 3.3.0 trial lacks these options).
-The wrapper removes `HOUNDDOG_API_KEY` from its child environment and disables cloud and
-error-report traffic explicitly rather than relying on defaults.
+Install **exactly** 5.5.0 (the reviewed release; older or newer versions are rejected before
+any scan). The wrapper invokes `--local`, `--no-error-reports`, `--no-git`, and
+`--fail-severity-threshold info` on that binary only (the earlier 3.3.0 trial lacks these
+options). It removes `HOUNDDOG_API_KEY` from its child environment, sets
+`HOUNDDOG_DISABLE_AUTOUPDATE=1`, and disables cloud and error-report traffic explicitly
+rather than relying on defaults.
 
 **Policy status: local-only until further notice.** A cloud account, GitHub App, CI job, managed scan, automated PR
 comment, report upload, or optional AI analysis is prohibited unless a maintainer explicitly changes this documented
@@ -111,8 +113,9 @@ policy after a separate data-processing review.
 
 For the initial local trial:
 
-1. Download a specific HoundDog release directly from its official releases page; do not use a floating pipe-to-shell
-   installer in the evaluation record.
+1. Download HoundDog **5.5.0** directly from its official GitHub release tag; verify the binary
+   against the release SHA256SUMS. Do not use a floating pipe-to-shell installer or
+   `hounddog update` in the evaluation record.
 2. Run the standalone binary locally with no `HOUNDDOG_API_KEY`. Do not install the GitHub App or enable Cloud,
    managed scans, automated PR configuration, optional AI analysis, or report upload.
 3. Send generated reports only to an ignored local directory. Inspect whether reports contain source excerpts, paths,

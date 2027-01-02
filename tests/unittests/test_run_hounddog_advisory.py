@@ -11,6 +11,30 @@ import pytest
 from scripts import run_hounddog_advisory
 
 
+def _hounddog_subprocess_mock(
+    *,
+    version_stdout: str = "hounddog version 5.5.0\n",
+    version_returncode: int = 0,
+    scan_run=None,
+):
+    """Build a fake subprocess.run that probes version then optionally runs a scan."""
+    probes: list[tuple[list[str], dict]] = []
+    scans: list[tuple[list[str], dict]] = []
+
+    def fake_run(command, **kwargs):
+        if len(command) >= 2 and command[1] == "--version":
+            probes.append((list(command), kwargs))
+            return SimpleNamespace(returncode=version_returncode, stdout=version_stdout, stderr="")
+        scans.append((list(command), kwargs))
+        if scan_run is not None:
+            return scan_run(command, **kwargs)
+        report_path = Path(command[command.index("--output-path") + 1])
+        report_path.write_text(json.dumps({"format_version": 1, "dataflows": []}), encoding="utf-8")
+        return SimpleNamespace(returncode=0)
+
+    return fake_run, probes, scans
+
+
 def test_missing_hounddog_is_not_clean_when_receipt_requires_it(monkeypatch) -> None:
     monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: None)
 
@@ -32,11 +56,12 @@ def test_missing_scan_root_keeps_required_mode_fail_closed(monkeypatch, tmp_path
 def test_completed_scan_with_findings_requires_triage(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
 
-    def fake_run(command, **_kwargs):
+    def scan_run(command, **_kwargs):
         report_path = Path(command[command.index("--output-path") + 1])
         report_path.write_text(json.dumps({"format_version": 1, "dataflows": [{}]}), encoding="utf-8")
         return SimpleNamespace(returncode=0)
 
+    fake_run, _probes, _scans = _hounddog_subprocess_mock(scan_run=scan_run)
     monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fake_run)
 
     assert run_hounddog_advisory.main(["--scan-root", str(tmp_path)]) == 1
@@ -45,18 +70,79 @@ def test_completed_scan_with_findings_requires_triage(monkeypatch, tmp_path: Pat
 def test_nonzero_scanner_exit_is_not_clean_in_required_mode(monkeypatch, tmp_path: Path, capsys) -> None:
     monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
 
-    def fake_run(command, **_kwargs):
+    def scan_run(command, **_kwargs):
         report_path = Path(command[command.index("--output-path") + 1])
         report_path.write_text(json.dumps({"dataflows": []}), encoding="utf-8")
         return SimpleNamespace(returncode=4)
 
+    fake_run, _probes, scans = _hounddog_subprocess_mock(scan_run=scan_run)
     monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fake_run)
 
     assert run_hounddog_advisory.main(["--require-installed", "--scan-root", str(tmp_path)]) == 2
+    assert len(scans) == 1
     captured = capsys.readouterr()
-    assert "5.5.0" in captured.out
-    assert "LOCAL_PII_MODELS.md" in captured.out
+    assert "exit_code=4" in captured.out
+
+
+@pytest.mark.parametrize("version", ["3.3.0", "5.4.0", "5.5.1", "6.0.0"])
+def test_non_reviewed_version_refuses_scan_in_required_mode(monkeypatch, tmp_path: Path, capsys, version: str) -> None:
+    monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
+    fake_run, probes, scans = _hounddog_subprocess_mock(version_stdout=f"hounddog {version}\n")
+    monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fake_run)
+
+    assert run_hounddog_advisory.main(["--require-installed", "--scan-root", str(tmp_path)]) == 2
+    assert len(probes) == 1
+    assert scans == []
+    captured = capsys.readouterr()
+    assert f"found {version}" in captured.out
+    assert "required HoundDog 5.5.0" in captured.out
     assert "SHA256SUMS" in captured.out
+    assert "LOCAL_PII_MODELS.md" in captured.out
+
+
+@pytest.mark.parametrize("version", ["5.5.1", "3.3.0"])
+def test_non_reviewed_version_is_nonblocking_in_advisory_mode(monkeypatch, tmp_path: Path, version: str) -> None:
+    monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
+    fake_run, _probes, scans = _hounddog_subprocess_mock(version_stdout=f"{version}\n")
+    monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fake_run)
+
+    assert run_hounddog_advisory.main(["--scan-root", str(tmp_path)]) == 0
+    assert scans == []
+
+
+def test_garbage_version_output_refuses_scan(monkeypatch, tmp_path: Path, capsys) -> None:
+    monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
+    fake_run, _probes, scans = _hounddog_subprocess_mock(version_stdout="hounddog\n")
+    monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fake_run)
+
+    assert run_hounddog_advisory.main(["--require-installed", "--scan-root", str(tmp_path)]) == 2
+    assert scans == []
+    assert "unparseable version output" in capsys.readouterr().out
+
+
+def test_exact_version_probes_once_then_scans(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
+    fake_run, probes, scans = _hounddog_subprocess_mock()
+    monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fake_run)
+
+    assert run_hounddog_advisory.main(["--require-installed", "--scan-root", str(tmp_path)]) == 0
+    assert len(probes) == 1
+    assert probes[0][0] == ["hounddog", "--version"]
+    assert len(scans) == 1
+    assert scans[0][0][1:4] == ["--local", "--no-error-reports", "scan"]
+
+
+@pytest.mark.parametrize(
+    ("stdout", "stderr", "expected"),
+    [
+        ("hounddog version 5.5.0\n", "", "5.5.0"),
+        ("5.5.0", "", "5.5.0"),
+        ("3.3.0\n5.5.0\n", "", None),
+        ("no semver here", "", None),
+    ],
+)
+def test_parse_hounddog_version_output(stdout, stderr, expected) -> None:
+    assert run_hounddog_advisory._parse_hounddog_version_output(stdout, stderr) == expected
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -100,11 +186,12 @@ def _copy_reviewed_source(tmp_path):
 def _run_with_flows(monkeypatch, tmp_path, flows):
     monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
 
-    def fake_run(command, **_kwargs):
+    def scan_run(command, **_kwargs):
         report_path = Path(command[command.index("--output-path") + 1])
         report_path.write_text(json.dumps({"format_version": 1, "dataflows": flows}), encoding="utf-8")
         return SimpleNamespace(returncode=0)
 
+    fake_run, _probes, _scans = _hounddog_subprocess_mock(scan_run=scan_run)
     monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fake_run)
     return run_hounddog_advisory.main(["--require-installed", "--scan-root", str(tmp_path)])
 
@@ -275,9 +362,12 @@ def test_invalid_or_unsupported_report_cannot_pass_required_scan(payload):
 
 def test_explicit_risk_exit_is_blocking_even_without_report_in_manual_mode(monkeypatch, tmp_path):
     monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
-    monkeypatch.setattr(
-        run_hounddog_advisory.subprocess, "run", lambda *_args, **_kwargs: SimpleNamespace(returncode=3)
-    )
+
+    def scan_run(command, **_kwargs):
+        return SimpleNamespace(returncode=3)
+
+    fake_run, _probes, _scans = _hounddog_subprocess_mock(scan_run=scan_run)
+    monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fake_run)
     assert run_hounddog_advisory.main(["--scan-root", str(tmp_path)]) == 1
     assert run_hounddog_advisory.main(["--require-installed", "--scan-root", str(tmp_path)]) == 1
 
@@ -286,7 +376,7 @@ def test_scan_enforces_local_mode_and_all_risks_without_inheriting_api_key(monke
     monkeypatch.setenv("HOUNDDOG_API_KEY", "synthetic-test-value")
     monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
 
-    def fake_run(command, **kwargs):
+    def scan_run(command, **kwargs):
         assert "--local" in command
         assert "--no-error-reports" in command
         assert "--no-git" in command
@@ -296,6 +386,13 @@ def test_scan_enforces_local_mode_and_all_risks_without_inheriting_api_key(monke
         report_path = Path(command[command.index("--output-path") + 1])
         report_path.write_text(json.dumps({"format_version": 1, "dataflows": []}), encoding="utf-8")
         return SimpleNamespace(returncode=0)
+
+    def fake_run(command, **kwargs):
+        if len(command) >= 2 and command[1] == "--version":
+            assert "HOUNDDOG_API_KEY" not in kwargs["env"]
+            assert kwargs["env"].get("HOUNDDOG_DISABLE_AUTOUPDATE") == "1"
+            return SimpleNamespace(returncode=0, stdout="5.5.0\n", stderr="")
+        return scan_run(command, **kwargs)
 
     monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fake_run)
     assert run_hounddog_advisory.main(["--require-installed", "--scan-root", str(tmp_path)]) == 0

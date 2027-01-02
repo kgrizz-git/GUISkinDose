@@ -22,6 +22,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -56,15 +57,61 @@ def _not_run(reason: str, *, require_installed: bool) -> int:
     return 2 if require_installed else 0
 
 
-def _scan_report(binary: str, scan_root: Path) -> tuple[int, object]:
-    """Run the local binary and return its exit status with parsed private report."""
-    # Explicitly disable cloud settings, uploads, and crash reporting. JSON stays
-    # in a private ephemeral directory because it can contain code context.
+_REVIEWED_HOUNDDOG_VERSION = "5.5.0"
+_VERSION_TRIPLET = re.compile(r"\b(\d+\.\d+\.\d+)\b")
+
+
+def _hounddog_child_env() -> dict[str, str]:
+    """Child environment for any HoundDog subprocess: no API key, no self-update."""
     environment = os.environ.copy()
     environment.pop("HOUNDDOG_API_KEY", None)
     # Defence-in-depth: docs say --local and manually downloaded binaries never self-update,
     # but pin reviewed 5.5.0 even if that changes or the CLI was installed via the install script.
     environment["HOUNDDOG_DISABLE_AUTOUPDATE"] = "1"
+    return environment
+
+
+def _parse_hounddog_version_output(stdout: str, stderr: str) -> str | None:
+    """Return the sole semantic version triplet in probe output, or None when ambiguous."""
+    combined = f"{stdout}\n{stderr}"
+    matches = _VERSION_TRIPLET.findall(combined)
+    if not matches:
+        return None
+    unique = set(matches)
+    if len(unique) != 1:
+        return None
+    return matches[0]
+
+
+def _version_pin_reason(installed_label: str) -> str:
+    return (
+        f"required HoundDog {_REVIEWED_HOUNDDOG_VERSION} but found {installed_label}; "
+        f"install exactly {_REVIEWED_HOUNDDOG_VERSION}: download the standalone binary from the "
+        f"official GitHub release tag {_REVIEWED_HOUNDDOG_VERSION}, verify against the release "
+        "SHA256SUMS, keep HOUNDDOG_API_KEY unset "
+        "(see dev-docs/references/LOCAL_PII_MODELS.md)"
+    )
+
+
+def _probe_installed_version(binary: str) -> str | None:
+    """Run ``hounddog --version`` and parse a single exact version, or None if unparseable."""
+    completed = subprocess.run(
+        [binary, "--version"],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=_hounddog_child_env(),
+    )
+    if completed.returncode != 0 or not (completed.stdout or completed.stderr):
+        return None
+    return _parse_hounddog_version_output(completed.stdout, completed.stderr)
+
+
+def _scan_report(binary: str, scan_root: Path) -> tuple[int, object]:
+    """Run the local binary and return its exit status with parsed private report."""
+    # Explicitly disable cloud settings, uploads, and crash reporting. JSON stays
+    # in a private ephemeral directory because it can contain code context.
+    environment = _hounddog_child_env()
     with tempfile.TemporaryDirectory(prefix="guiskindose-hounddog-") as temp_dir:
         report_path = Path(temp_dir) / "report.json"
         command = [
@@ -99,8 +146,6 @@ def _explicitly_non_risky(entry: object) -> bool:
         and entry.get("is_ignored") is False
     )
 
-
-_REVIEWED_HOUNDDOG_VERSION = "5.5.0"
 
 # Reviewed against HoundDog 5.5.0 (format 1). This is deliberately one
 # exact auth flow, not an allowance for scanner-classified "safe" sinks.
@@ -178,13 +223,7 @@ def _report_outcome(returncode: int, payload: object, *, scan_root: Path, requir
         print("ADVISORY: HoundDog reported a risky dataflow; triage is required.")
         return 1
     if returncode != 0:
-        return _not_run(
-            f"exit_code={returncode}; upgrade to HoundDog {_REVIEWED_HOUNDDOG_VERSION}: "
-            "download the standalone binary from the official GitHub release and verify it against "
-            "the release SHA256SUMS; keep HOUNDDOG_API_KEY unset "
-            "(see dev-docs/references/LOCAL_PII_MODELS.md)",
-            require_installed=require_installed,
-        )
+        return _not_run(f"exit_code={returncode}", require_installed=require_installed)
     if not isinstance(payload, dict):
         return _not_run("invalid_result", require_installed=require_installed)
     if type(payload.get("format_version")) is not int or payload["format_version"] != 1:
@@ -219,6 +258,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     scan_root = args.scan_root.resolve()
     if not scan_root.is_dir():
         return _not_run("scan_root_unavailable", require_installed=args.require_installed)
+
+    installed = _probe_installed_version(binary)
+    if installed is None:
+        return _not_run(
+            _version_pin_reason("unparseable version output"),
+            require_installed=args.require_installed,
+        )
+    if installed != _REVIEWED_HOUNDDOG_VERSION:
+        return _not_run(_version_pin_reason(installed), require_installed=args.require_installed)
+
     print("ADVISORY: HoundDog local dataflow scan started.", flush=True)
     try:
         returncode, payload = _scan_report(binary, scan_root)

@@ -41,7 +41,7 @@
       "name": "HoundDog Privacy Code Scanner",
       "status": "active",
       "version": "5.5.0",
-      "version_source": "Reviewed local standalone release 5.5.0; official asset checksum verified; receipt hashes version output",
+      "version_source": "Exactly 5.5.0 enforced by scripts/run_hounddog_advisory.py; official asset checksum verified; receipt hashes version output",
       "execution": "local only",
       "role": "Sensitive-value dataflow into logging, files, APIs, and storage",
       "output_policy": "Raw JSON is private and ephemeral; only counts/status are printed",
