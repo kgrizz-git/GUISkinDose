@@ -8,6 +8,16 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **HoundDog local admission result classification** (2027-01-01) — tested standalone
+  HoundDog 5.5.0 (verified official release checksum). Its JSON includes non-risky informational
+  flows, e.g. the existing GitHub API authentication operation; the old wrapper counted all flows
+  as risky. Require report format 1, recognize only explicitly non-risky, certain, non-ignored
+  informational flows and elements, and fail for unknown/incomplete/risky results. Use explicit
+  local-only, no-error-reporting, no-Git and all-risk severity options; strip the API key from the
+  scanner environment. Exit 3 remains blocking even if no JSON report is produced. Added tests
+  for this schema and a real synthetic logging witness. The older 3.3.0 trial binary lacks the
+  required explicit local/risk options; upgrade to the tested release.
+
 - **GitHub Sponsors funding links (Phase 1)** (2027-01-01) — GitHub Sponsors account approved;
   uses the existing account-level [FUNDING.yml](https://github.com/kgrizz-git/.github/blob/main/FUNDING.yml)
   (`github: kgrizz-git`); the maintainer confirmed the repository's Sponsorships setting and

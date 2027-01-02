@@ -91,6 +91,16 @@ were removed. That confirms the generic engine works and also confirms its curre
 GUISkinDose's DICOM/provenance vocabulary. Keep it as a required local second opinion for logging/write/ingestion
 changes, with project Semgrep as the blocking source-specific control.
 
+The 2027-01-01 verification used standalone [HoundDog 5.5.0](https://github.com/hounddogai/hounddog/releases/tag/5.5.0)
+with the official release checksum. The JSON includes a legitimate informational, explicitly
+non-risky GitHub API authentication flow as well as risky flows. The wrapper now requires report
+format 1 and complete, certain, non-ignored non-risk flags at both the flow and element level;
+everything else requires triage. The scanner's own all-severity risk exit is also blocking.
+Use a standalone release supporting `--local`, `--no-error-reports`, `--no-git` and
+`--fail-severity-threshold info` (5.5.0 verified; the earlier 3.3.0 trial lacks these options).
+The wrapper removes `HOUNDDOG_API_KEY` from its child environment and disables cloud and
+error-report traffic explicitly rather than relying on defaults.
+
 **Policy status: local-only until further notice.** A cloud account, GitHub App, CI job, managed scan, automated PR
 comment, report upload, or optional AI analysis is prohibited unless a maintainer explicitly changes this documented
 policy after a separate data-processing review.
