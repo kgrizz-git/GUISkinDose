@@ -58,7 +58,7 @@ def _not_run(reason: str, *, require_installed: bool) -> int:
 
 
 _REVIEWED_HOUNDDOG_VERSION = "5.5.0"
-_VERSION_TRIPLET = re.compile(r"\b(\d+\.\d+\.\d+)\b")
+_VERSION_TOKEN = re.compile(r"(?<![\w.+-])([0-9]+\.[0-9]+\.[0-9]+)(?![\w.+-])")
 
 
 def _hounddog_child_env() -> dict[str, str]:
@@ -74,7 +74,7 @@ def _hounddog_child_env() -> dict[str, str]:
 def _parse_hounddog_version_output(stdout: str, stderr: str) -> str | None:
     """Return the sole semantic version triplet in probe output, or None when ambiguous."""
     combined = f"{stdout}\n{stderr}"
-    matches = _VERSION_TRIPLET.findall(combined)
+    matches = _VERSION_TOKEN.findall(combined)
     if not matches:
         return None
     unique = set(matches)
@@ -259,7 +259,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not scan_root.is_dir():
         return _not_run("scan_root_unavailable", require_installed=args.require_installed)
 
-    installed = _probe_installed_version(binary)
+    try:
+        installed = _probe_installed_version(binary)
+    except OSError as exc:
+        return _not_run(type(exc).__name__, require_installed=args.require_installed)
     if installed is None:
         return _not_run(
             _version_pin_reason("unparseable version output"),

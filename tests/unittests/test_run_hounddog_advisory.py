@@ -139,10 +139,40 @@ def test_exact_version_probes_once_then_scans(monkeypatch, tmp_path: Path) -> No
         ("5.5.0", "", "5.5.0"),
         ("3.3.0\n5.5.0\n", "", None),
         ("no semver here", "", None),
+        ("5.5.0-rc1\n", "", None),
+        ("5.5.0.1\n", "", None),
+        ("5.5.0+build.1\n", "", None),
+        ("v5.5.0\n", "", None),
     ],
 )
 def test_parse_hounddog_version_output(stdout, stderr, expected) -> None:
     assert run_hounddog_advisory._parse_hounddog_version_output(stdout, stderr) == expected
+
+
+@pytest.mark.parametrize("version_output", ["5.5.0-rc1\n", "5.5.0.1\n", "5.5.0+build.1\n"])
+def test_version_suffix_refuses_scan(monkeypatch, tmp_path: Path, capsys, version_output: str) -> None:
+    monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
+    fake_run, _probes, scans = _hounddog_subprocess_mock(version_stdout=version_output)
+    monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fake_run)
+
+    assert run_hounddog_advisory.main(["--require-installed", "--scan-root", str(tmp_path)]) == 2
+    assert scans == []
+    assert "unparseable version output" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("extra_args", "expected"), [(["--require-installed"], 2), ([], 0)])
+def test_version_probe_launch_failure_is_not_run(monkeypatch, tmp_path: Path, capsys, extra_args, expected) -> None:
+    monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
+
+    def fail_launch(*_args, **_kwargs):
+        raise OSError("exec format error")
+
+    monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fail_launch)
+
+    assert run_hounddog_advisory.main([*extra_args, "--scan-root", str(tmp_path)]) == expected
+    captured = capsys.readouterr()
+    assert "NOT RUN (OSError)" in captured.out
+    assert "Traceback" not in captured.err
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -322,7 +352,7 @@ def test_risky_uncertain_ignored_or_unclassified_flow_requires_triage(overrides)
     assert (
         run_hounddog_advisory._report_outcome(
             0,
-            {"format_version": 1, "dataflows": [_informational_flow(), flow]},
+            {"format_version": 1, "dataflows": [flow]},
             scan_root=REPO_ROOT,
             require_installed=True,
         )
