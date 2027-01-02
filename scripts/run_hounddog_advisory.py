@@ -22,7 +22,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -58,7 +57,6 @@ def _not_run(reason: str, *, require_installed: bool) -> int:
 
 
 _REVIEWED_HOUNDDOG_VERSION = "5.5.0"
-_VERSION_TOKEN = re.compile(r"(?<![\w.+-])([0-9]+\.[0-9]+\.[0-9]+)(?![\w.+-])")
 
 
 def hounddog_child_env() -> dict[str, str]:
@@ -71,10 +69,16 @@ def hounddog_child_env() -> dict[str, str]:
     return environment
 
 
+def _is_version_triplet(token: str) -> bool:
+    """Return True for a bare ``X.Y.Z`` token with ASCII digits only."""
+    parts = token.split(".")
+    return len(parts) == 3 and all(part.isascii() and part.isdigit() for part in parts)
+
+
 def _parse_hounddog_version_output(stdout: str, stderr: str) -> str | None:
-    """Return the sole semantic version triplet in probe output, or None when ambiguous."""
+    """Return the sole complete semantic version triplet, or None when ambiguous."""
     combined = f"{stdout}\n{stderr}"
-    matches = _VERSION_TOKEN.findall(combined)
+    matches = [token.strip("()[]{},;:") for token in combined.split() if _is_version_triplet(token.strip("()[]{},;:"))]
     if not matches:
         return None
     unique = set(matches)
