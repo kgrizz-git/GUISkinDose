@@ -7,7 +7,7 @@ static-analysis environment (`dev` + `gui` extras):
 uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices
 ```
 
-Regenerate with `uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices` (last updated: 2026-12-30).
+Regenerate with `uv run --extra dev --extra gui --locked python scripts/check_licenses.py --write-notices` (last updated: 2027-01-02).
 
 Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIANCE.md`](LICENSE_COMPLIANCE.md).
 
@@ -35,7 +35,7 @@ Project license: MIT — see [`LICENSE`](../LICENSE). Policy: [`LICENSE_COMPLIAN
 | coverage | 7.15.2 | Apache-2.0 | https://github.com/coveragepy/coveragepy |
 | cyclonedx-python-lib | 11.8.0 | Apache-2.0 | Bug Tracker, https://github.com/CycloneDX/cyclonedx-python-lib/issues |
 | defusedxml | 0.7.1 | PSF-2.0 | https://github.com/tiran/defusedxml |
-| diff_cover | 11.0.4 | Apache-2.0 | Homepage, https://github.com/Bachmann1234/diff-cover |
+| diff_cover | 12.0.0 | Apache-2.0 | Homepage, https://github.com/Bachmann1234/diff-cover |
 | distlib | 0.4.4 | PSF-2.0 | https://github.com/pypa/distlib |
 | docutils | 0.22.4 | BSD-3-Clause, GPL-2.0-or-later | Changelog, https://docutils.sourceforge.io/HISTORY.html |
 | et_xmlfile | 2.0.0 | MIT | https://foss.heptapod.net/openpyxl/et_xmlfile |
