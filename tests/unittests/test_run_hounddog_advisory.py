@@ -192,10 +192,20 @@ def test_reviewed_flow_requires_exact_element_identity(monkeypatch, tmp_path, fi
     assert _run_with_flows(monkeypatch, tmp_path, [flow]) == 1
 
 
-def test_reviewed_flow_accepts_windows_line_endings(monkeypatch, tmp_path):
+@pytest.mark.parametrize("line_ending", [b"\n", b"\r\n"], ids=["lf", "crlf"])
+def test_reviewed_flow_accepts_checkout_line_endings(monkeypatch, tmp_path, line_ending):
     source = _copy_reviewed_source(tmp_path)
-    source.write_bytes(source.read_bytes().replace(b"\n", b"\r\n"))
+    # Normalize first: Git may already have checked out the source as CRLF.
+    content = source.read_bytes().replace(b"\r\n", b"\n")
+    source.write_bytes(content.replace(b"\n", line_ending))
     assert _run_with_flows(monkeypatch, tmp_path, [_informational_flow()]) == 0
+
+
+def test_reviewed_flow_rejects_double_carriage_returns(monkeypatch, tmp_path):
+    source = _copy_reviewed_source(tmp_path)
+    content = source.read_bytes().replace(b"\r\n", b"\n")
+    source.write_bytes(content.replace(b"\n", b"\r\r\n"))
+    assert _run_with_flows(monkeypatch, tmp_path, [_informational_flow()]) == 1
 
 
 @pytest.mark.parametrize(
