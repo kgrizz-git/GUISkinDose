@@ -21,7 +21,7 @@ That keeps SemVer and contributor history organized.
 
 ### Fixed
 
-- **SID / IRP inverse-square dose error** (2026-01-02) — `check_new_geometry()` now
+- **SID / IRP inverse-square dose error** (2027-01-02) — `check_new_geometry()` now
   treats source-distance changes (`DSI` / `DSD` / `DSIRP`) as new geometry, and
   `calculate_k_isq()` uses the current event's `DSIRP` as `dref` instead of always
   reading row 0. An SID-only change between events no longer reuses the prior

@@ -1,6 +1,6 @@
 """Regression: SID / DSIRP changes must recompute geometry and per-event k_isq.
 
-Critical bug hunt 2026-01-02: ``check_new_geometry`` omitted source distances, so an
+Critical bug hunt 2027-01-02: ``check_new_geometry`` omitted source distances, so an
 SID-only change reused the prior hits/``k_isq``. Independently,
 ``perform_calculations_for_new_geometries`` passed ``DSIRP[0]`` into
 ``calculate_k_isq`` even when later events had a different SID, silently wrong-scaling
