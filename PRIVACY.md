@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 2026-12-28_
+_Last updated: 2027-01-01_
 
 This Privacy Policy explains how GUISkinDose handles information. GUISkinDose is an
 independently maintained fork of [PySkinDose](https://github.com/rvbCMTS/PySkinDose), distributed as
@@ -64,12 +64,18 @@ through GUISkinDose. Store package data is kept in the per-user package location
 
 ## Donations and optional support
 
-No funding or donation links are configured in the app at this time. If a future version includes
-a support or donation link, any donations or tips would be optional and would never unlock
-features or change calculation results; the link would open the third-party funding page only
-after you click it. That provider would receive information such as your IP address, payment
-details, and any profile information you choose to share under its own privacy policy;
-GUISkinDose would not receive your payment details.
+The repository's Sponsor button (using the maintainer's account-level funding configuration)
+and its README and SUPPORT pages link to
+[GitHub Sponsors](https://github.com/sponsors/kgrizz-git). The app itself does not currently include
+an in-app support or donation control. Any donations or tips are optional and never unlock
+features or change calculation results. Opening the GitHub Sponsors page, from the repository or a
+future in-app link, happens only after you click it. GitHub may collect your IP address and account
+or profile information under its [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+If you choose to sponsor, GitHub and its payment providers handle billing. The maintainer may
+receive sponsorship records from GitHub, such as your sponsor account, sponsorship amount or tier,
+and transaction history. Neither the app nor the maintainer receives your card number or other
+payment-method credentials through GitHub Sponsors. GUISkinDose does not send study data or
+payment information to the sponsorship service.
 
 ## Third-party components and links
 
