@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
+from scripts import privacy_admission
 from scripts.privacy_admission import (
     ScannerRule,
     command_check,
@@ -19,6 +22,7 @@ from scripts.privacy_admission import (
     phi_filename_findings,
     receipt_path,
     required_rules,
+    tool_version_digest,
     verify_receipt,
 )
 
@@ -198,6 +202,21 @@ def test_repository_policy_name_tokens_scan_directory_components() -> None:
     policy = json.loads((root / "dev-docs/privacy_admission_policy.json").read_text(encoding="utf-8"))
 
     assert phi_filename_findings(policy, ["patients/anna_garcia/scan.dcm"]) == ["patients/anna_garcia/scan.dcm"]
+
+
+def test_hounddog_tool_version_digest_uses_hardened_environment(monkeypatch) -> None:
+    monkeypatch.setenv("HOUNDDOG_API_KEY", "synthetic-test-value")
+    monkeypatch.setattr(privacy_admission.shutil, "which", lambda _name: "hounddog")
+
+    def fake_run(command, **kwargs):
+        assert command == ["hounddog", "--version"]
+        assert "HOUNDDOG_API_KEY" not in kwargs["env"]
+        assert kwargs["env"].get("HOUNDDOG_DISABLE_AUTOUPDATE") == "1"
+        return SimpleNamespace(returncode=0, stdout=b"5.5.0\n", stderr=b"")
+
+    monkeypatch.setattr(privacy_admission.subprocess, "run", fake_run)
+
+    assert tool_version_digest("hounddog") == hashlib.sha256(b"5.5.0\n").hexdigest()
 
 
 def test_route_requires_matching_extension_prefix_and_diff_signal() -> None:

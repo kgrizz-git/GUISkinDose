@@ -61,7 +61,7 @@ _REVIEWED_HOUNDDOG_VERSION = "5.5.0"
 _VERSION_TOKEN = re.compile(r"(?<![\w.+-])([0-9]+\.[0-9]+\.[0-9]+)(?![\w.+-])")
 
 
-def _hounddog_child_env() -> dict[str, str]:
+def hounddog_child_env() -> dict[str, str]:
     """Child environment for any HoundDog subprocess: no API key, no self-update."""
     environment = os.environ.copy()
     environment.pop("HOUNDDOG_API_KEY", None)
@@ -100,7 +100,7 @@ def _probe_installed_version(binary: str) -> str | None:
         check=False,
         capture_output=True,
         text=True,
-        env=_hounddog_child_env(),
+        env=hounddog_child_env(),
     )
     if completed.returncode != 0 or not (completed.stdout or completed.stderr):
         return None
@@ -111,7 +111,7 @@ def _scan_report(binary: str, scan_root: Path) -> tuple[int, object]:
     """Run the local binary and return its exit status with parsed private report."""
     # Explicitly disable cloud settings, uploads, and crash reporting. JSON stays
     # in a private ephemeral directory because it can contain code context.
-    environment = _hounddog_child_env()
+    environment = hounddog_child_env()
     with tempfile.TemporaryDirectory(prefix="guiskindose-hounddog-") as temp_dir:
         report_path = Path(temp_dir) / "report.json"
         command = [
