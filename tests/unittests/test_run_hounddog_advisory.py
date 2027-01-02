@@ -42,7 +42,7 @@ def test_completed_scan_with_findings_requires_triage(monkeypatch, tmp_path: Pat
     assert run_hounddog_advisory.main(["--scan-root", str(tmp_path)]) == 1
 
 
-def test_nonzero_scanner_exit_is_not_clean_in_required_mode(monkeypatch, tmp_path: Path) -> None:
+def test_nonzero_scanner_exit_is_not_clean_in_required_mode(monkeypatch, tmp_path: Path, capsys) -> None:
     monkeypatch.setattr(run_hounddog_advisory.shutil, "which", lambda _name: "hounddog")
 
     def fake_run(command, **_kwargs):
@@ -53,6 +53,10 @@ def test_nonzero_scanner_exit_is_not_clean_in_required_mode(monkeypatch, tmp_pat
     monkeypatch.setattr(run_hounddog_advisory.subprocess, "run", fake_run)
 
     assert run_hounddog_advisory.main(["--require-installed", "--scan-root", str(tmp_path)]) == 2
+    captured = capsys.readouterr()
+    assert "5.5.0" in captured.out
+    assert "LOCAL_PII_MODELS.md" in captured.out
+    assert "SHA256SUMS" in captured.out
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -288,6 +292,7 @@ def test_scan_enforces_local_mode_and_all_risks_without_inheriting_api_key(monke
         assert "--no-git" in command
         assert command[command.index("--fail-severity-threshold") + 1] == "info"
         assert "HOUNDDOG_API_KEY" not in kwargs["env"]
+        assert kwargs["env"].get("HOUNDDOG_DISABLE_AUTOUPDATE") == "1"
         report_path = Path(command[command.index("--output-path") + 1])
         report_path.write_text(json.dumps({"format_version": 1, "dataflows": []}), encoding="utf-8")
         return SimpleNamespace(returncode=0)

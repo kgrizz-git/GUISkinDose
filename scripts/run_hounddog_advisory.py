@@ -62,6 +62,9 @@ def _scan_report(binary: str, scan_root: Path) -> tuple[int, object]:
     # in a private ephemeral directory because it can contain code context.
     environment = os.environ.copy()
     environment.pop("HOUNDDOG_API_KEY", None)
+    # Defence-in-depth: docs say --local and manually downloaded binaries never self-update,
+    # but pin reviewed 5.5.0 even if that changes or the CLI was installed via the install script.
+    environment["HOUNDDOG_DISABLE_AUTOUPDATE"] = "1"
     with tempfile.TemporaryDirectory(prefix="guiskindose-hounddog-") as temp_dir:
         report_path = Path(temp_dir) / "report.json"
         command = [
@@ -96,6 +99,8 @@ def _explicitly_non_risky(entry: object) -> bool:
         and entry.get("is_ignored") is False
     )
 
+
+_REVIEWED_HOUNDDOG_VERSION = "5.5.0"
 
 # Reviewed against HoundDog 5.5.0 (format 1). This is deliberately one
 # exact auth flow, not an allowance for scanner-classified "safe" sinks.
@@ -174,7 +179,10 @@ def _report_outcome(returncode: int, payload: object, *, scan_root: Path, requir
         return 1
     if returncode != 0:
         return _not_run(
-            f"exit_code={returncode}; verify standalone CLI supports local flags (5.5.0 tested)",
+            f"exit_code={returncode}; upgrade to HoundDog {_REVIEWED_HOUNDDOG_VERSION}: "
+            "download the standalone binary from the official GitHub release and verify it against "
+            "the release SHA256SUMS; keep HOUNDDOG_API_KEY unset "
+            "(see dev-docs/references/LOCAL_PII_MODELS.md)",
             require_installed=require_installed,
         )
     if not isinstance(payload, dict):
