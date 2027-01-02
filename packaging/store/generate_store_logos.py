@@ -26,8 +26,9 @@ GLOW = (
     '<stop offset=".55" stop-color="#0D9488" stop-opacity=".06"/>'
     '<stop offset="1" stop-color="#0D9488" stop-opacity="0"/></radialGradient>'
 )
-# Super hero override: raise the beam source from y=57 to y=47 (icon units) so the
-# whole scene clears the bottom third, where the Store may apply a gradient.
+# Short-beam override for the Super hero and poster art: raise the beam source from
+# y=57 to y=47 (icon units) so the whole scene clears the bottom third, where the
+# Store may apply text/gradient overlays. The 1:1 logo and app tile keep the full beam.
 SHORT_BEAM = (("M33 57 L21 32", "M33 47 L21 32"), ('cy="57"', 'cy="47"'))
 
 
@@ -89,11 +90,17 @@ POSTER_SUBTITLE = text(720, 388, 64, 500, SUBTITLE_COLOR, "Peak skin dose estima
     720, 478, 64, 500, SUBTITLE_COLOR, "for research and QA"
 )
 
+POSTER_SCALE, POSTER_TOP = 24.8, 580
+HERO_SCALE, HERO_TOP = 38, 150
+TILE_SCALE, TILE_TOP = 4.1, 61.03
+
 ART = {
-    "guiskindose_store_poster_1440x2160": art(1440, 2160, 24.8, 760, POSTER_TITLE + POSTER_SUBTITLE),
+    "guiskindose_store_poster_1440x2160": art(
+        1440, 2160, POSTER_SCALE, POSTER_TOP, POSTER_TITLE + POSTER_SUBTITLE, scene=shorten_beam(SCENE)
+    ),
     "guiskindose_store_logo_2160x2160": art(2160, 2160, 30, 430),
-    "guiskindose_store_app_tile_300x300": art(300, 300, 4.1, 61.03),
-    "guiskindose_store_superhero_3840x2160": art(3840, 2160, 38, 150, scene=shorten_beam(SCENE)),
+    "guiskindose_store_app_tile_300x300": art(300, 300, TILE_SCALE, TILE_TOP),
+    "guiskindose_store_superhero_3840x2160": art(3840, 2160, HERO_SCALE, HERO_TOP, scene=shorten_beam(SCENE)),
 }
 
 

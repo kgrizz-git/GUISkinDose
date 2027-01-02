@@ -20,7 +20,7 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
   the Windows Light spike signs a test copy with a temporary certificate matching the Store publisher,
   installs the signed MSIX, runs installed `--self-check`/`--gui-check`, package-activation smoke, an
   `Invoke-CommandInDesktopPackage` AppData redirection probe, and the frozen Playwright GUI E2E, then
-  best-effort WACK and uninstall cleanup; reports are uploaded as a 7-day artifact. Added a static
+  WACK and uninstall cleanup; reports are uploaded as a 7-day artifact. Added a static
   workflow test in `tests/unittests/test_msix_packaging.py` and updated the MSIX README and Store
   plan with the remaining clean-VM and app-data journey checks. Also recorded that the phantom library
   is under MSIX-redirected `%LOCALAPPDATA%` while `~/.guiskindose` preferences/profiles are outside
@@ -36,11 +36,19 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
   to avoid MakeAppx `0x8007007b`; `default.docx` is retained. Added
   `tests/unittests/test_msix_packaging.py`; updated the Store plan and TO_DO.
   `makeappx` has since built the package; clean-VM/flight validation remains open.
+- **GitHub Sponsors funding links (Phase 1)** (2027-01-01) — GitHub Sponsors account approved;
+  uses the existing account-level [FUNDING.yml](https://github.com/kgrizz-git/.github/blob/main/FUNDING.yml)
+  (`github: kgrizz-git`); the maintainer confirmed the repository's Sponsorships setting and
+  Sponsor button. Added optional-support links in README/SUPPORT and updated PRIVACY.md
+  donation/provider wording (last updated 2027-01-01). Kept private reporting guidance under
+  "Where to ask" in SUPPORT. Updated the donations plan, TO_DO, releases hub, and docs index.
+  No in-app support UI, Store tip product, external platform, or placeholder link added.
 - **Store listing logo assets** (2027-01-01) — added committed Microsoft Store listing PNGs under
   `packaging/store/` on a near-black navy background: centered icon-only 2160×2160 1:1 Store logo,
   1440×2160 portrait poster with top-aligned title + subtitle "Peak skin dose estimation / for
-  research and QA", 300×300 app tile icon, and text-free 3840×2160 16:9 Super hero art (beam shortened to
-  clear the Store's bottom-third gradient), plus a Playwright `generate_store_logos.py` that reads the
+  research and QA", 300×300 app tile icon, and text-free 3840×2160 16:9 Super hero art (poster and
+  Super hero beam shortened to clear the Store's bottom-third overlay zone), plus a Playwright
+  `generate_store_logos.py` that reads the
   shared icon SVG, a short README, and hash-pinned inventory entries in
   `dev-docs/approved_asset_inventory.json` / `.md`. Refreshed the shared SVG icon and ICO to the
   same near-black navy background, brighter teal/indigo palette, and closed torso/table gap used by

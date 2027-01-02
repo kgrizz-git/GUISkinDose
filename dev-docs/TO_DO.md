@@ -39,13 +39,15 @@ be archived.
   [PORTABLE_GUI_E2E_PLAN.md](plans/PORTABLE_GUI_E2E_PLAN.md); implementation landed, Windows/Linux CI E2E and local macOS Full pass recorded; CI macOS arm64 + scheduled/tag/release evidence pending GitHub runner capacity.
 - [ ] **Microsoft Store MSIX (in progress)** — individual Store account/name reserved, identity values
   in GitHub Actions variables, listing complete except Packages/Submission options, Store artwork and
-  Phase 1 MSIX packaging scaffold added; remaining WACK/clean-VM/flight validation in
+  Phase 1 MSIX packaging scaffold added with CI-installed validation passing; remaining clear
+  WACK/clean-VM/flight validation in
   [WINDOWS_STORE_MSIX_PLAN.md](plans/WINDOWS_STORE_MSIX_PLAN.md). Store does not replace GitHub zips
   or Phase 5 Authenticode for direct-download Windows zips (Light and Full). macOS Developer ID
   signing/notarization is already shipped.
-- [ ] **Donations and tips (planning)** — GitHub funding links, optional in-app support link, and
-  Store tip/donation options; license review found no blockers (native/frozen artifact audit
-  remains an open Phase 0 action); see [DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md).
+- [ ] **Donations and tips (in progress)** — GitHub Sponsors approved and Phase 1 repository funding
+  links added (inherited funding configuration, README/SUPPORT, PRIVACY disclosure). Sponsorships
+  setting and Sponsor button confirmed by maintainer. Remaining: optional in-app support link,
+  Store tip/donation options, and the native/frozen license audit; see [DONATIONS_AND_TIPS_PLAN.md](plans/DONATIONS_AND_TIPS_PLAN.md).
 - [ ] **Correction-data modernization roadmap** — umbrella and current-state reference:
   [CORRECTION_DATA_AND_SUPPORT_TRANSMISSION_PLAN.md](plans/CORRECTION_DATA_AND_SUPPORT_TRANSMISSION_PLAN.md).
   Plan 1 (correction safety and tube identity) is archived; the packaging/runtime

@@ -21,6 +21,12 @@ That keeps SemVer and contributor history organized.
 
 ### Added
 
+- **GitHub Sponsors funding links** (2027-01-01) — use the existing account-level funding configuration and add short
+  optional-support sections in [README.md](README.md) and [SUPPORT.md](SUPPORT.md) pointing to
+  [GitHub Sponsors](https://github.com/sponsors/kgrizz-git), with a matching donation-provider
+  disclosure in [PRIVACY.md](PRIVACY.md). The app remains free and fully functional without
+  donations; no in-app support control or Store tip is included yet.
+
 - **Public privacy policy** (2026-12-28) — added [PRIVACY.md](PRIVACY.md) covering local-only
   processing, no telemetry/uploads, loopback-only GUI networking, default logging, future optional
   Store/donation-link disclosures, and support/private-reporting contacts. Linked from
