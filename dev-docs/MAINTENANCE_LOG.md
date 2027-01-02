@@ -8,6 +8,11 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **GUI mesh-cache test isolation** (2027-01-01) — narrowed the fake STL reader to
+  `gui.helpers` so a concurrent Results-tab placeholder render cannot receive the fake mesh or
+  increment the cache test's read counter. Added a deterministic real STL read while the fake is
+  installed, retaining the one-read assertion; it fails with the former shared-class patch.
+  No production rendering or preference behavior changed.
 - **Windows app-data paths for MSIX** (2027-01-01) — added `app_paths.user_config_dir()` so
   Windows GUI preferences and the default equipment-profile store resolve under
   `%LOCALAPPDATA%\GUISkinDose` (macOS/Linux remain `~/.guiskindose`), matching the phantom
