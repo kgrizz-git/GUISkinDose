@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -80,6 +81,47 @@ def test_load_gui_config_backup_failure_still_returns_empty_dict(tmp_path, monke
 
     assert load_gui_config() == {}
     assert path.exists()
+
+
+def test_load_gui_config_unreadable_primary_exists_falls_back(tmp_path, monkeypatch):
+    primary = tmp_path / "appdata" / "gui.json"
+    previous = tmp_path / "home" / ".guiskindose" / "gui.json"
+    previous.parent.mkdir(parents=True)
+    previous.write_text('{"previous": true}', encoding="utf-8")
+    original_exists = Path.exists
+
+    def fake_exists(path: Path) -> bool:
+        if path == primary:
+            raise PermissionError("access denied")
+        return original_exists(path)
+
+    monkeypatch.setattr(Path, "exists", fake_exists)
+    monkeypatch.setattr(window_prefs, "new_config_path", lambda: primary)
+    monkeypatch.setattr(window_prefs, "previous_config_path", lambda: previous)
+    monkeypatch.setattr(window_prefs, "config_path", lambda: tmp_path / "legacy" / "gui.json")
+
+    assert load_gui_config() == {"previous": True}
+
+
+def test_load_gui_config_backup_exists_failure_is_best_effort(tmp_path, monkeypatch):
+    path = tmp_path / "gui.json"
+    path.write_text("{not json", encoding="utf-8")
+    original_exists = Path.exists
+    calls = 0
+
+    def fake_exists(candidate: Path) -> bool:
+        nonlocal calls
+        if candidate == path:
+            calls += 1
+            if calls == 2:
+                raise PermissionError("access denied")
+        return original_exists(candidate)
+
+    monkeypatch.setattr(Path, "exists", fake_exists)
+    monkeypatch.setattr(window_prefs, "new_config_path", lambda: path)
+
+    assert load_gui_config() == {}
+    assert original_exists(path)
 
 
 def test_save_gui_config_round_trip_preserves_arbitrary_keys(tmp_path, monkeypatch):

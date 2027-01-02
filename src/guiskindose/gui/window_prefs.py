@@ -106,37 +106,47 @@ def _config_read_paths() -> tuple[Path, ...]:
 
 def _backup_bad_gui_config(path: Path) -> None:
     """Best-effort backup for invalid config files."""
-    if not path.exists():
-        return
-    target = path.with_suffix(".json.corrupt")
     try:
-        path.replace(target)
+        if not path.exists():
+            return
+        path.replace(path.with_suffix(".json.corrupt"))
     except Exception as exc:
         safe_error_event(logger, "gui_config_backup", exc, level=logging.DEBUG)
+
+
+def _load_gui_config_candidate(target: Path, *, allow_backup: bool) -> dict[str, Any] | None:
+    """Return one candidate's config dict, or ``None`` when it is missing or unusable."""
+    try:
+        if not target.exists():
+            return None
+    except OSError as exc:
+        safe_error_event(logger, "gui_config_exists", exc, level=logging.DEBUG)
+        return None
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except Exception as exc:
+        safe_error_event(logger, "gui_config_load", exc, level=logging.DEBUG)
+        # Older candidates can be outside the MSIX-managed data directory.
+        # Never rename them or overwrite their backups during a read.
+        if allow_backup:
+            _backup_bad_gui_config(target)
+        return None
+    if not isinstance(data, dict):
+        logger.debug("gui_config_non_object")
+        if allow_backup:
+            _backup_bad_gui_config(target)
+        return None
+    return data
 
 
 def load_gui_config() -> dict[str, Any]:
     """Load preferences, preserving legacy files outside the current config directory."""
     for index, target in enumerate(_config_read_paths()):
-        if not target.exists():
-            continue
-        try:
-            data = json.loads(target.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            continue
-        except Exception as exc:
-            safe_error_event(logger, "gui_config_load", exc, level=logging.DEBUG)
-            # Older candidates can be outside the MSIX-managed data directory.
-            # Never rename them or overwrite their backups during a read.
-            if index == 0:
-                _backup_bad_gui_config(target)
-            continue
-        if not isinstance(data, dict):
-            logger.debug("gui_config_non_object")
-            if index == 0:
-                _backup_bad_gui_config(target)
-            continue
-        return data
+        data = _load_gui_config_candidate(target, allow_backup=index == 0)
+        if data is not None:
+            return data
     return {}
 
 
