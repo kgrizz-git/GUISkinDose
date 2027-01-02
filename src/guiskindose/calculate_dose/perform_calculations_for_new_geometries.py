@@ -168,10 +168,12 @@ def perform_calculations_for_new_geometries(
         )
 
         logger.debug("Calculating inverse-square law fluence correction")
+        # dref must be this event's source-to-IRP distance. Index [0] would reuse
+        # the first event's DSIRP after an SID change and silently wrong-scale k_isq.
         k_isq = calculate_k_isq(
             source=beam.r[0, :],
             cells=patient.r[hits],
-            dref=normalized_data[c.DATA_DS_IRP][0],
+            dref=normalized_data[c.DATA_DS_IRP][event],
         )
     else:
         # Avoid carrying table_hits / field_area / k_isq forward from a prior event

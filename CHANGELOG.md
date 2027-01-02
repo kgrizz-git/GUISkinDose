@@ -19,6 +19,15 @@ That keeps SemVer and contributor history organized.
 
 ## [Unreleased]
 
+### Fixed
+
+- **SID / IRP inverse-square dose error** (2026-01-02) — `check_new_geometry()` now
+  treats source-distance changes (`DSI` / `DSD` / `DSIRP`) as new geometry, and
+  `calculate_k_isq()` uses the current event's `DSIRP` as `dref` instead of always
+  reading row 0. An SID-only change between events no longer reuses the prior
+  hits/`k_isq`, and a later event with a different SID no longer scales IRP kerma
+  with the first event's reference distance.
+
 ### Added
 
 - **Public privacy policy** (2026-12-28) — added [PRIVACY.md](PRIVACY.md) covering local-only

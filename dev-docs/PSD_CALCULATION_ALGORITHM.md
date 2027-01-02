@@ -144,8 +144,9 @@ Resolved once per exam, in this order (`calculate_dose`):
    filtration via the corrections DB. Off-grid queries interpolate; out-of-range
    queries clamp (never extrapolate), warning per event (`grid_interp.py`).
 3. **Geometry-change flags** — `geom_calc.check_new_geometry()` compares
-   `Tx/Ty/Tz`, `FS_lat/FS_long`, `Ap1–3`, `At1–3` row-to-row; `True` means the
-   beam, hits, field areas, and `k_isq` must be recomputed for that event.
+   `Tx/Ty/Tz`, `FS_lat/FS_long`, `Ap1–3`, `At1–3`, and source distances
+   `DSI/DSD/DSIRP` row-to-row; `True` means the beam, hits, field areas, and
+   `k_isq` must be recomputed for that event (an SID-only change still counts).
 4. **Backscatter splines** — `corrections.calculate_k_bs()` builds one
    `CubicSpline` per event (Benmakhlouf et al., tabulated field side
    5/10/20/25/35 cm).
@@ -192,7 +193,7 @@ Resolved once per exam, in this order (`calculate_dose`):
 3. If any hits: `check_table_hits()` flags which hit paths intersect table/pad;
    `scale_field_area()` computes per-hit-cell field area at the skin;
    `calculate_k_isq()` corrects IRP air kerma to skin distance per hit cell
-   (`dref` = source-to-IRP distance).
+   (`dref` = this event's `DSIRP`, i.e. source-to-IRP distance).
 4. If geometry is unchanged since the previous event, the previous `hits`,
    `table_hits`, `field_area`, and `k_isq` arrays are **reused** verbatim
    (geometry-change reuse). A new-geometry event with no hits resets those
