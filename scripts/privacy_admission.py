@@ -24,11 +24,12 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Literal, Sequence
 
 if __package__:
-    from . import phi_scan_tool, privacy_scan_tool
+    from . import phi_scan_tool, privacy_scan_tool, run_hounddog_advisory
 else:  # pragma: no cover - direct script execution (hooks, CI)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import phi_scan_tool
     import privacy_scan_tool
+    import run_hounddog_advisory
 
 POLICY_PATH = Path("dev-docs/privacy_admission_policy.json")
 Mode = Literal["staged", "range", "all"]
@@ -315,7 +316,8 @@ def tool_version_digest(scanner_id: str) -> str:
         return hashlib.sha256(scanner_id.encode("utf-8")).hexdigest()
     if shutil.which(command[0]) is None:
         raise RuntimeError(f"{scanner_id}_tool_missing")
-    completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+    environment = run_hounddog_advisory.hounddog_child_env() if scanner_id == "hounddog" else None
+    completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False, env=environment)
     if completed.returncode not in (0, 2) or not completed.stdout:
         raise RuntimeError(f"{scanner_id}_version_unavailable")
     return hashlib.sha256(completed.stdout[:4096]).hexdigest()

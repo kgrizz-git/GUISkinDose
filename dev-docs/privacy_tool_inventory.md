@@ -10,7 +10,7 @@ Last reviewed: 2026-09-29
 | [phi-scan](https://github.com/phiscanhq/phi-scan) | active | 0.7.0 | local and GitHub Actions | Secondary CSV/TSV PHI heuristic scan | Quiet, value-suppressed, no uploaded report |
 | [Microsoft Presidio Analyzer](https://github.com/microsoft/presidio) | active | 2.2.366 | local and GitHub Actions | Structured identifier and targeted OCR-text analysis | Matched values suppressed; no report upload |
 | [spaCy en_core_web_sm](https://github.com/explosion/spacy-models) | active | 3.8.0 | local and GitHub Actions | Local Presidio NLP recognizer model | Runs in-process; model output is reduced by the Presidio wrapper |
-| [HoundDog Privacy Code Scanner](https://github.com/hounddogai/hounddog) | active | 3.3.0 | local only | Sensitive-value dataflow into logging, files, APIs, and storage | Raw JSON is private and ephemeral; only counts/status are printed |
+| [HoundDog Privacy Code Scanner](https://github.com/hounddogai/hounddog) | active | 5.5.0 | local only | Sensitive-value dataflow into logging, files, APIs, and storage | Raw JSON is private and ephemeral; only counts/status are printed |
 | [dicom-phi-scan](https://github.com/elijahrockers/dicom-phi-scan) | active | 0.1.0 | local only | DICOM header and pixel-PHI secondary scan | Raw report is private and ephemeral; only counts/status are printed |
 | [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) | active | 5.5.2 | local only | OCR of changed images and privately rendered document pages | OCR text exists only in process/private temporary storage |
 | [Poppler pdftoppm](https://poppler.freedesktop.org/) | active | 26.07.0 | local only | Rasterize bounded PDF pages for local OCR | Rendered pages stay in private temporary storage and are deleted |
