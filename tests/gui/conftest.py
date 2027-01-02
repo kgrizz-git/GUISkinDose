@@ -128,6 +128,28 @@ def _isolate_loopback_security(monkeypatch):
     configure_loopback_security(None)
 
 
+@pytest.fixture(autouse=True)
+def _isolate_gui_config_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep GUI tests from reading or backing up real user GUI config files."""
+    from guiskindose.gui import window_prefs
+
+    monkeypatch.setattr(
+        window_prefs,
+        "new_config_path",
+        lambda: tmp_path / "missing-guiskindose" / "gui.json",
+    )
+    monkeypatch.setattr(
+        window_prefs,
+        "previous_config_path",
+        lambda: tmp_path / "missing-previous-guiskindose" / "gui.json",
+    )
+    monkeypatch.setattr(
+        window_prefs,
+        "config_path",
+        lambda: tmp_path / "missing-legacy-config" / "gui.json",
+    )
+
+
 @pytest.fixture
 async def user(caplog: pytest.LogCaptureFixture, request: pytest.FixtureRequest):
     """Same simulation as NiceGUI's fixture, after dropping allowlisted call-phase ERRORs.

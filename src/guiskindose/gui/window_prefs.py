@@ -1,10 +1,12 @@
 """Native window geometry preferences for ``--native`` GUI mode.
 
 Loads and saves normal (restored) window size/position and maximized state to
-``~/.guiskindose/gui.json``. Reads fall back to ``~/.mypyskindose/gui.json``
-when the new path is absent. Repo-local JSON prefers ``.guiskindose.local.json``
-then ``.mypyskindose.local.json``. This module intentionally does not import
-pywebview so unit tests can run without the ``gui-native`` extra.
+``%LOCALAPPDATA%\\GUISkinDose\\gui.json`` on Windows and ``~/.guiskindose/gui.json``
+elsewhere. Reads fall back to ``~/.guiskindose/gui.json`` on Windows and
+``~/.mypyskindose/gui.json`` when the current file is missing or invalid. Legacy
+fallbacks are read-only; only the current file may be backed up. Repo-local JSON prefers
+``.guiskindose.local.json`` then ``.mypyskindose.local.json``. This module intentionally
+does not import pywebview so unit tests can run without the ``gui-native`` extra.
 
 Demo / non-clinical mesh visibility (``show_demo_phantoms``) can also be enabled
 via process env, a repo ``.env``, or a gitignored repo-local JSON — see
@@ -21,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from guiskindose.app_paths import user_config_dir
 from guiskindose.privacy import safe_error_event
 
 logger = logging.getLogger(__name__)
@@ -39,6 +42,7 @@ SHOW_DEMO_PHANTOMS_ENV = "MYPYSKINDOSE_SHOW_DEMO_PHANTOMS"
 SHOW_DEMO_PHANTOMS_ENV_NEW = "GUISKINDOSE_SHOW_DEMO_PHANTOMS"
 REPO_LOCAL_GUI_CONFIG_NAME = ".mypyskindose.local.json"
 REPO_LOCAL_GUI_CONFIG_NAME_NEW = ".guiskindose.local.json"
+GUI_CONFIG_FILENAME = "gui.json"
 
 
 @dataclass
@@ -77,43 +81,73 @@ class NativeWindowPrefs:
 
 def config_path() -> Path:
     """Read fallback for the legacy home GUI JSON (``~/.mypyskindose/gui.json``)."""
-    return Path.home() / ".mypyskindose" / "gui.json"
+    return Path.home() / ".mypyskindose" / GUI_CONFIG_FILENAME
+
+
+def previous_config_path() -> Path:
+    """Read fallback for the previous home GUI JSON (``~/.guiskindose/gui.json``)."""
+    return Path.home() / ".guiskindose" / GUI_CONFIG_FILENAME
 
 
 def new_config_path() -> Path:
-    """Preferred read and write path for the home GUI JSON (``~/.guiskindose/gui.json``)."""
-    return Path.home() / ".guiskindose" / "gui.json"
+    """Preferred read and write path for the GUI JSON (Windows LocalAppData, else home)."""
+    return user_config_dir() / GUI_CONFIG_FILENAME
+
+
+def _config_read_paths() -> tuple[Path, ...]:
+    """Return current and legacy GUI config paths in read-preference order."""
+    primary = new_config_path()
+    candidates = [primary]
+    for fallback in (previous_config_path(), config_path()):
+        if fallback not in candidates:
+            candidates.append(fallback)
+    return tuple(candidates)
 
 
 def _backup_bad_gui_config(path: Path) -> None:
     """Best-effort backup for invalid config files."""
-    if not path.exists():
-        return
-    target = path.with_suffix(".json.corrupt")
     try:
-        path.replace(target)
+        if not path.exists():
+            return
+        path.replace(path.with_suffix(".json.corrupt"))
     except Exception as exc:
         safe_error_event(logger, "gui_config_backup", exc, level=logging.DEBUG)
 
 
-def load_gui_config() -> dict[str, Any]:
-    """Load the raw GUI config dict, defaulting safely on missing/invalid files."""
-    new_path = new_config_path()
-    old_path = config_path()
-    target = new_path if new_path.exists() else old_path
+def _load_gui_config_candidate(target: Path, *, allow_backup: bool) -> dict[str, Any] | None:
+    """Return one candidate's config dict, or ``None`` when it is missing or unusable."""
+    try:
+        if not target.exists():
+            return None
+    except OSError as exc:
+        safe_error_event(logger, "gui_config_exists", exc, level=logging.DEBUG)
+        return None
     try:
         data = json.loads(target.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return {}
+        return None
     except Exception as exc:
         safe_error_event(logger, "gui_config_load", exc, level=logging.DEBUG)
-        _backup_bad_gui_config(target)
-        return {}
+        # Older candidates can be outside the MSIX-managed data directory.
+        # Never rename them or overwrite their backups during a read.
+        if allow_backup:
+            _backup_bad_gui_config(target)
+        return None
     if not isinstance(data, dict):
         logger.debug("gui_config_non_object")
-        _backup_bad_gui_config(target)
-        return {}
+        if allow_backup:
+            _backup_bad_gui_config(target)
+        return None
     return data
+
+
+def load_gui_config() -> dict[str, Any]:
+    """Load preferences, preserving legacy files outside the current config directory."""
+    for index, target in enumerate(_config_read_paths()):
+        data = _load_gui_config_candidate(target, allow_backup=index == 0)
+        if data is not None:
+            return data
+    return {}
 
 
 def _parse_boolish(raw: Any) -> bool | None:
@@ -207,7 +241,9 @@ def show_demo_phantoms_enabled(*, start: Path | None = None) -> bool:
     4. Repo ``.env`` key ``MYPYSKINDOSE_SHOW_DEMO_PHANTOMS``
     5. Gitignored ``.guiskindose.local.json`` or ``.mypyskindose.local.json`` in the
        repo root (``{"show_demo_phantoms": true}``)
-    6. ``~/.guiskindose/gui.json`` if present, else ``~/.mypyskindose/gui.json``
+    6. Current GUI config (``%LOCALAPPDATA%/GUISkinDose/gui.json`` on Windows when
+       ``LOCALAPPDATA`` is set, otherwise ``~/.guiskindose/gui.json``), with legacy
+       ``~/.guiskindose/gui.json`` and ``~/.mypyskindose/gui.json`` read fallbacks
        (``show_demo_phantoms``)
 
     Missing / unrecognized values fall through. Default is ``False``.
@@ -352,7 +388,11 @@ def default_normal_bounds(screens: list[ScreenBounds]) -> NativeWindowPrefs:
     x = screen.x + (screen.width - width) // 2
     y = screen.y + (screen.height - height) // 2
     return NativeWindowPrefs(
-        maximized=False, width=width, height=height, x=int(x), y=int(y),
+        maximized=False,
+        width=width,
+        height=height,
+        x=int(x),
+        y=int(y),
     )
 
 

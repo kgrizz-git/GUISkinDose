@@ -37,6 +37,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Self, TypeVar
 
+from guiskindose.app_paths import user_config_dir
 from guiskindose.equipment_profiles.constants import MAX_PROFILES
 from guiskindose.equipment_profiles.errors import EquipmentProfileError, ProfileErrorCode
 from guiskindose.equipment_profiles.models import Profile
@@ -87,10 +88,11 @@ T = TypeVar("T")
 def default_store_path() -> Path:
     """Return the default user-owned store path without creating or reading anything.
 
-    Pure path computation in the existing ``~/.guiskindose`` configuration area (the same area as
-    ``gui/window_prefs.py``): no directory is created, no file is touched, and no platform branch is needed.
+    Pure path computation in the shared user configuration area (Windows
+    ``%LOCALAPPDATA%\\GUISkinDose``; other platforms ``~/.guiskindose``): no directory is
+    created and no file is touched.
     """
-    return Path.home() / ".guiskindose" / STORE_FILENAME
+    return user_config_dir() / STORE_FILENAME
 
 
 def _validate_path(path: str | os.PathLike[str]) -> Path:

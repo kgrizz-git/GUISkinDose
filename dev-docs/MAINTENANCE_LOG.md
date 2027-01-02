@@ -8,6 +8,23 @@ Sections follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categor
 
 ## [Unreleased]
 
+- **GUI mesh-cache test isolation** (2027-01-01) — narrowed the fake STL reader to
+  `gui.helpers` so a concurrent Results-tab placeholder render cannot receive the fake mesh or
+  increment the cache test's read counter. Added a deterministic real STL read while the fake is
+  installed, retaining a single one-read assertion after the real read; it fails with the former
+  shared-class patch.
+  No production rendering or preference behavior changed.
+- **Windows app-data paths for MSIX** (2027-01-01) — added `app_paths.user_config_dir()` so
+  Windows GUI preferences and the default equipment-profile store resolve under
+  `%LOCALAPPDATA%\GUISkinDose` (macOS/Linux remain `~/.guiskindose`), matching the phantom
+  library's Local AppData root and letting MSIX AppData redirection clean up on uninstall.
+  `gui/window_prefs.py` writes to the new path and reads `~/.guiskindose/gui.json` then
+  `~/.mypyskindose/gui.json` fallbacks, skipping invalid files and backing up only the current
+  preferences file. This preserves older files and their existing backups outside MSIX-managed
+  storage. `equipment_profiles/profile_store.default_store_path()` computes the new path without
+  I/O. Added `tests/unittests/test_app_paths.py` and updated window-prefs/profile tests, unit and
+  GUI conftest path isolation, Windows non-GUI test coverage, user help, and docs. The phantom
+  library location is unchanged.
 - **GitHub Sponsors funding links (Phase 1)** (2027-01-01) — GitHub Sponsors account approved;
   uses the existing account-level [FUNDING.yml](https://github.com/kgrizz-git/.github/blob/main/FUNDING.yml)
   (`github: kgrizz-git`); the maintainer confirmed the repository's Sponsorships setting and

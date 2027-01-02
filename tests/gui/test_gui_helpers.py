@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 import pytest
+from stl import mesh as stl_mesh
 
 from guiskindose.gui import helpers
 from guiskindose.gui.state import AppState
@@ -39,11 +41,32 @@ def test_get_mesh_baseline_extents_caches_successful_read(monkeypatch: pytest.Mo
         calls += 1
         return FakeMesh()
 
-    monkeypatch.setattr(helpers.stl_mesh.Mesh, "from_file", fake_from_file)
+    # The Results tab may still render a placeholder on an IO worker. Exercise
+    # a real STL read in the same process while the helper's loader is mocked.
+    preview_path = tmp_path / "preview.stl"
+    preview_path.write_text(
+        "solid synthetic\n"
+        "facet normal 0 0 1\n"
+        "outer loop\n"
+        "vertex 0 0 0\n"
+        "vertex 1 0 0\n"
+        "vertex 0 1 0\n"
+        "endloop\n"
+        "endfacet\n"
+        "endsolid synthetic\n",
+        encoding="ascii",
+    )
+
+    # Patch the helper's imported module binding, not the shared numpy-stl
+    # class that Phantom._load_human_mesh uses on a background worker.
+    monkeypatch.setattr(helpers, "stl_mesh", SimpleNamespace(Mesh=SimpleNamespace(from_file=fake_from_file)))
 
     assert helpers.get_mesh_baseline_extents("sample") == (12.0, 9.0, 12.0)
     assert helpers.get_mesh_baseline_torso_width("sample") == pytest.approx(5.0)
     assert helpers.get_mesh_baseline_extents("sample") == (12.0, 9.0, 12.0)
+    preview_mesh = stl_mesh.Mesh.from_file(str(preview_path))
+    assert preview_mesh.normals.shape == (1, 3)
+    np.testing.assert_allclose(preview_mesh.vectors, [[[0, 0, 0], [1, 0, 0], [0, 1, 0]]])
     assert calls == 1
 
 

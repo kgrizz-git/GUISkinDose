@@ -14,11 +14,13 @@ if str(_REPO_ROOT) not in sys.path:
 
 @pytest.fixture(autouse=True)
 def _isolate_new_gui_config_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep load_gui_config() from reading a real ~/.guiskindose/gui.json.
+    """Keep load_gui_config() from reading real user GUI config files.
 
-    Dual-read in PR 0 checks the new home path first. Tests that only patch
-    ``config_path`` would otherwise leak to the developer's real new file.
-    Tests that need the new path present re-patch ``new_config_path``.
+    Reads check the current path first, then the previous ``~/.guiskindose`` path
+    (used as a Windows fallback), then the legacy ``~/.mypyskindose`` path. Tests
+    that only patch one fallback would otherwise leak to developer files. Tests
+    that need a path present re-patch ``new_config_path`` / ``previous_config_path`` /
+    ``config_path``.
     """
     from guiskindose.gui import window_prefs
 
@@ -26,4 +28,14 @@ def _isolate_new_gui_config_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
         window_prefs,
         "new_config_path",
         lambda: tmp_path / "missing-guiskindose" / "gui.json",
+    )
+    monkeypatch.setattr(
+        window_prefs,
+        "previous_config_path",
+        lambda: tmp_path / "missing-previous-guiskindose" / "gui.json",
+    )
+    monkeypatch.setattr(
+        window_prefs,
+        "config_path",
+        lambda: tmp_path / "missing-legacy-config" / "gui.json",
     )

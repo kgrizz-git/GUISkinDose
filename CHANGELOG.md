@@ -52,6 +52,15 @@ That keeps SemVer and contributor history organized.
 
 ### Changed
 
+- **Windows app-data location** (2027-01-01) — native window preferences and the default
+  equipment-profile database path now live under `%LOCALAPPDATA%\GUISkinDose\` on Windows
+  when `LOCALAPPDATA` is set, falling back to `~/.guiskindose/` otherwise (macOS and Linux
+  stay at `~/.guiskindose/`). When the current preferences file is missing or invalid,
+  older `~/.guiskindose/gui.json` and `~/.mypyskindose/gui.json` are read-only fallbacks;
+  only invalid current preferences are backed up. Phantom mesh libraries were already under
+  `%LOCALAPPDATA%\GUISkinDose\phantoms`. This keeps
+  Microsoft Store MSIX writes inside AppData redirection for clean uninstall.
+
 - **Refreshed app icon** (2027-01-01) — updated the app icon SVG/ICO with a darker navy
   background, brighter teal/indigo palette, and closed torso/table gap; the Microsoft Store
   listing artwork uses the same icon identity.

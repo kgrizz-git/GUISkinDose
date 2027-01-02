@@ -64,7 +64,10 @@ GUISkinDose is organized in layers so settings, dose physics, and presentation s
 **Multi-exam Geometry (GUI):** `gui/tabs/geometry.py` binds offset sliders to `loaded_exam_meta[active_exam_index]`; `gui/geometry_preview.py` slices `rdsr_df` via `EXAM_INDEX_COLUMN`; composite preview pauses via `procedure_live_preview_paused` above 30 events in any `Full procedure` path (single-exam or multi-exam, composite or not). Calculate/Settings summaries use `gui/summary_formatters.py` and `per_exam_offsets_version` on `AppState`.
 
 **Native GUI window state:** `gui/app.py` and `gui/window_prefs.py` persist native-window geometry in
-`~/.guiskindose/gui.json`, falling back to `~/.mypyskindose/gui.json` when the new file is absent.
+`%LOCALAPPDATA%\GUISkinDose\gui.json` on Windows when `LOCALAPPDATA` is set, otherwise
+`~/.guiskindose/gui.json` (also used on macOS/Linux), falling back to `~/.guiskindose/gui.json` or
+`~/.mypyskindose/gui.json` when the current file is absent or invalid (see `app_paths.py`).
+Fallbacks are read-only; only the invalid current file is backed up.
 On macOS, native startup intentionally normalizes a saved
 `"maximized": true` state into a safe titled window sized to the screen's visible desktop area,
 then persists `maximized=False`; Windows/Linux continue to replay the native maximized flag.
