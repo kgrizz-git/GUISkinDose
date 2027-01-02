@@ -94,8 +94,12 @@ changes, with project Semgrep as the blocking source-specific control.
 The 2027-01-01 verification used standalone [HoundDog 5.5.0](https://github.com/hounddogai/hounddog/releases/tag/5.5.0)
 with the official release checksum. The JSON includes a legitimate informational, explicitly
 non-risky GitHub API authentication flow as well as risky flows. The wrapper now requires report
-format 1 and complete, certain, non-ignored non-risk flags at both the flow and element level;
-everything else requires triage. The scanner's own all-severity risk exit is also blocking.
+format 1 and permits exactly the reviewed flow in `scripts/check_action_pins.py`: HTTP auth-token
+flow to the intended GitHub API, with the complete unchanged source hash and exact flow/element
+fingerprints, certain and explicitly non-risky/non-ignored flags. All other flows (including
+scanner-classified informational flows) require triage; synthetic contact-data file, SQLite,
+network, API-key file, and logging examples were verified to block. Any source/fingerprint
+change requires reviewing the exception again. The scanner's own all-severity risk exit is also blocking.
 Use a standalone release supporting `--local`, `--no-error-reports`, `--no-git` and
 `--fail-severity-threshold info` (5.5.0 verified; the earlier 3.3.0 trial lacks these options).
 The wrapper removes `HOUNDDOG_API_KEY` from its child environment and disables cloud and

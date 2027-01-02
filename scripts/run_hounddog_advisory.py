@@ -19,6 +19,7 @@ mistaken for a clean scan.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -96,17 +97,75 @@ def _explicitly_non_risky(entry: object) -> bool:
     )
 
 
-def _non_risky_information(flow: object) -> bool:
-    """Recognize only a fully classified, non-risky informational dataflow."""
+# Reviewed against HoundDog 5.5.0 (format 1). This is deliberately one
+# exact auth flow, not an allowance for scanner-classified "safe" sinks.
+# The checker constructs requests to https://api.github.com and refuses redirects.
+# Pin its complete source as well as the flow identity so a change requires review.
+_REVIEWED_AUTH_PATH = "scripts/check_action_pins.py"
+_REVIEWED_CHECKER_SHA256 = "e7673bfac654901d87ece042787a7b368385cb1916d5221b2f8a4c7ae2bd4ce5"
+_REVIEWED_AUTH_FLOW = "v1:93f7b200ac9634be0bf19d542531e2fa8b9311ae090b21665901ba70629e3cb8"
+_REVIEWED_AUTH_ELEMENTS = frozenset(
+    {
+        "v1:357340ba1ef119e2b0f543fd6dc03b491eb1f9c4bbd9bae5b3b3f48d2befc8ad",
+        "v1:5230b394d155f0c20bc047c00f841d5a14a9ed007564a7d96b80e903b8bb9e23",
+    }
+)
+
+
+def _reviewed_segment(entry: dict[str, object], line: int) -> bool:
+    segment = entry.get("code_segment")
+    if not isinstance(segment, dict):
+        return False
+    path = segment.get("rel_file_path")
+    return (
+        isinstance(path, str)
+        and path.replace("\\", "/") == _REVIEWED_AUTH_PATH
+        and segment.get("line_start") == line
+        and segment.get("line_end") == line
+    )
+
+
+def _reviewed_github_auth(flow: object, scan_root: Path) -> bool:
+    """Permit only the exact, unchanged, reviewed GitHub authentication flow."""
     if not isinstance(flow, dict) or not _explicitly_non_risky(flow):
         return False
-    if flow.get("severity") != "info" or flow.get("scanner_severity") != "info":
+    if (
+        flow.get("fingerprint") != _REVIEWED_AUTH_FLOW
+        or flow.get("scope") != "main"
+        or flow.get("data_sink_id") != "http"
+        or flow.get("data_sink_ids") != ["http"]
+        or flow.get("severity") != "info"
+        or flow.get("scanner_severity") != "info"
+        or not _reviewed_segment(flow, 229)
+    ):
         return False
     elements = flow.get("data_elements")
-    return isinstance(elements, list) and bool(elements) and all(_explicitly_non_risky(e) for e in elements)
+    if not isinstance(elements, list) or len(elements) != len(_REVIEWED_AUTH_ELEMENTS):
+        return False
+    remaining = set(_REVIEWED_AUTH_ELEMENTS)
+    for element in elements:
+        if (
+            not isinstance(element, dict)
+            or not _explicitly_non_risky(element)
+            or element.get("data_element_id") != "auth-token"
+            or not _reviewed_segment(element, 97)
+        ):
+            return False
+        fingerprint = element.get("fingerprint")
+        if not isinstance(fingerprint, str) or fingerprint not in remaining:
+            return False
+        remaining.remove(fingerprint)
+    if remaining:
+        return False
+    try:
+        # Normalize only checkout line endings so the pin also works on Windows.
+        source = (scan_root / _REVIEWED_AUTH_PATH).read_bytes().replace(b"\r\n", b"\n")
+    except OSError:
+        return False
+    return hashlib.sha256(source).hexdigest() == _REVIEWED_CHECKER_SHA256
 
 
-def _report_outcome(returncode: int, payload: object, *, require_installed: bool) -> int:
+def _report_outcome(returncode: int, payload: object, *, scan_root: Path, require_installed: bool) -> int:
     """Render a value-safe scanner outcome from its exit status and JSON shape."""
     if returncode == 3:
         # --fail-severity-threshold info reports a risky flow; the scanner's
@@ -125,15 +184,15 @@ def _report_outcome(returncode: int, payload: object, *, require_installed: bool
     dataflows = payload.get("dataflows")
     if not isinstance(dataflows, list):
         return _not_run("invalid_result", require_installed=require_installed)
-    # Modern reports include informational flows for legitimate operations, e.g.
-    # passing an auth token to its intended service. Missing flags, ignored or
-    # uncertain findings, and ambiguous severities must still require triage.
-    non_risky = sum(_non_risky_information(flow) for flow in dataflows)
-    remaining = len(dataflows) - non_risky
+    # All other flows require triage, even if the scanner labels them informational.
+    reviewed = sum(_reviewed_github_auth(flow, scan_root) for flow in dataflows)
+    remaining = len(dataflows) - reviewed
+    if reviewed > 1:  # duplicated reviewed entries are also unexpected
+        remaining += reviewed
     if remaining:
-        print(f"ADVISORY: HoundDog found {remaining} risky or unclassified dataflow(s); triage is required.")
+        print(f"ADVISORY: HoundDog found {remaining} unreviewed or risky dataflow(s); triage is required.")
         return 1
-    print(f"ADVISORY: HoundDog clean (0 risky dataflows; {non_risky} explicitly non-risky informational).")
+    print(f"ADVISORY: HoundDog clean (0 unreviewed or risky dataflows; {reviewed} reviewed informational).")
     return 0
 
 
@@ -157,7 +216,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         returncode, payload = _scan_report(binary, scan_root)
     except (OSError, json.JSONDecodeError) as exc:
         return _not_run(type(exc).__name__, require_installed=args.require_installed)
-    return _report_outcome(returncode, payload, require_installed=args.require_installed)
+    return _report_outcome(returncode, payload, scan_root=scan_root, require_installed=args.require_installed)
 
 
 if __name__ == "__main__":
