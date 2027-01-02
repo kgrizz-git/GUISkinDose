@@ -540,7 +540,12 @@ def check_new_geometry(data_norm: pd.DataFrame) -> list[bool]:
     logger.info("Checking which irradiation events contain changes in geometry compared to previous event")
 
     logger.debug("Listing all RDSR geometry parameters")
-    geom_params = data_norm[["Tx", "Ty", "Tz", "FS_lat", "FS_long", "Ap1", "Ap2", "Ap3", "At1", "At2", "At3"]]
+    # Include source distances (DSI/DSD/DSIRP): an SID-only change still moves
+    # the source and the IRP reference used by k_isq, even when angles/table/FS
+    # are unchanged. Omitting them reused the prior hits/k_isq and wrong-dosed.
+    geom_params = data_norm[
+        ["Tx", "Ty", "Tz", "FS_lat", "FS_long", "Ap1", "Ap2", "Ap3", "At1", "At2", "At3", "DSI", "DSD", "DSIRP"]
+    ]
 
     logger.debug("Checking which irradiation events that does not have same parameters as previous")
     changed_geometry = [

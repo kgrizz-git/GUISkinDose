@@ -56,6 +56,8 @@ def _two_event_frame() -> pd.DataFrame:
             "At2": [0.0, 0.0],
             "At3": [0.0, 0.0],
             "DSD": [120.0, 120.0],
+            "DSI": [78.5, 78.5],
+            "DSIRP": [63.5, 63.5],
             "DSH": [70.0, 70.0],
             "DSL": [0.0, 0.0],
             "acquisition_plane": ["Single Plane", "Single Plane"],
