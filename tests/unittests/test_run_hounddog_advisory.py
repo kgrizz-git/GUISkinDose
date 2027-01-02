@@ -187,7 +187,8 @@ def test_reviewed_flow_requires_exact_element_identity(monkeypatch, tmp_path, fi
     _copy_reviewed_source(tmp_path)
     flow = _informational_flow()
     elements = flow["data_elements"]
-    assert isinstance(elements, list) and isinstance(elements[0], dict)
+    assert isinstance(elements, list)
+    assert isinstance(elements[0], dict)
     elements[0][field] = value
     assert _run_with_flows(monkeypatch, tmp_path, [flow]) == 1
 
