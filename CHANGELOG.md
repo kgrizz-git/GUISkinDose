@@ -21,7 +21,7 @@ That keeps SemVer and contributor history organized.
 
 ### Added
 
-- **GitHub Sponsors funding links** (2027-01-01) — added `.github/FUNDING.yml` and short
+- **GitHub Sponsors funding links** (2027-01-01) — use the existing account-level funding configuration and add short
   optional-support sections in [README.md](README.md) and [SUPPORT.md](SUPPORT.md) pointing to
   [GitHub Sponsors](https://github.com/sponsors/kgrizz-git), with a matching donation-provider
   disclosure in [PRIVACY.md](PRIVACY.md). The app remains free and fully functional without

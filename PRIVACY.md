@@ -64,7 +64,8 @@ through GUISkinDose. Store package data is kept in the per-user package location
 
 ## Donations and optional support
 
-The repository's funding configuration and its README and SUPPORT pages link to
+The repository's Sponsor button (using the maintainer's account-level funding configuration)
+and its README and SUPPORT pages link to
 [GitHub Sponsors](https://github.com/sponsors/kgrizz-git). The app itself does not currently include
 an in-app support or donation control. Any donations or tips are optional and never unlock
 features or change calculation results. Opening the GitHub Sponsors page, from the repository or a

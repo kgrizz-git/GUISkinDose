@@ -25,13 +25,6 @@ treatment, or regulatory compliance claims.
 
 Support is **best-effort** and may be slow. There is no guaranteed response time.
 
-## Optional financial support
-
-[GitHub Sponsors](https://github.com/sponsors/kgrizz-git) is available for anyone who wants to
-support maintenance of GUISkinDose. Sponsorship is entirely optional, never unlocks features or
-changes calculation results, and does not buy priority support or response times. Never include
-patient data or other sensitive information in a sponsorship message.
-
 GitHub does not provide a general private messaging inbox for maintainers. Public
 Issues/Discussions are for ordinary bugs and questions. The **only supported
 private intake** for security vulnerabilities, suspected PHI/privacy incidents,
@@ -51,3 +44,10 @@ synthetic or documented de-identified fixtures only.
 - [AGENTS.md](AGENTS.md) — project orientation
 - [dev-docs/VENDOR_COORDINATE_SYSTEMS.md](dev-docs/VENDOR_COORDINATE_SYSTEMS.md) — coordinate conventions
 - [dev-docs/FORK_MAINTAINER_GUIDE.md](dev-docs/FORK_MAINTAINER_GUIDE.md) — fork stewardship
+
+## Optional financial support
+
+[GitHub Sponsors](https://github.com/sponsors/kgrizz-git) is available for anyone who wants to
+support maintenance of GUISkinDose. Sponsorship is entirely optional, never unlocks features or
+changes calculation results, and does not buy priority support or response times. Never include
+patient data or other sensitive information in a sponsorship message.
